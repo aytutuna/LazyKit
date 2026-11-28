@@ -72,7 +72,7 @@ struct Slot {
 
 impl Drop for Slot {
     fn drop(&mut self) {
-        let mut held = self.connections.lock().unwrap();
+        let mut held = self.connections.lock().unwrap_or_else(|e| e.into_inner());
         held.total -= 1;
         if let Some(count) = held.per_peer.get_mut(&self.peer) {
             *count -= 1;
@@ -172,18 +172,19 @@ async fn accept_loop(
                 continue;
             }
         };
-        let remote = from.ip();
-        let peer = normalize(remote);
+        // The peer as one address whether it came as IPv4 or as an IPv4-mapped IPv6 one. The app's
+        // check runs outside the lock, and a callback that panics refuses that peer, nothing more.
+        let peer = normalize(from.ip());
+        let allowed = options.allow_peer.as_ref().is_none_or(|allow| {
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| allow(peer))).unwrap_or(false)
+        }) && !limiter.is_blocked(peer, clock());
+        let remote = peer;
         let slot = {
-            let mut held = connections.lock().unwrap();
-            let refused = held.total >= options.max_connections
+            let mut held = connections.lock().unwrap_or_else(|e| e.into_inner());
+            let refused = !allowed
+                || held.total >= options.max_connections
                 || held.per_peer.get(&peer).copied().unwrap_or(0)
-                    >= options.max_connections_per_peer
-                || options
-                    .allow_peer
-                    .as_ref()
-                    .is_some_and(|allow| !allow(remote))
-                || limiter.is_blocked(remote, clock());
+                    >= options.max_connections_per_peer;
             if refused {
                 None
             } else {

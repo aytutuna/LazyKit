@@ -362,3 +362,27 @@ async fn a_guest_that_hangs_up_while_the_person_decides_is_not_paired() {
         "paired with a guest that was gone"
     );
 }
+
+#[tokio::test]
+async fn the_peer_check_sees_one_form_of_the_address_and_a_panic_in_it_refuses_only_that_peer() {
+    let dir = Temp::new("peercheck");
+    let mut config = config(dir.path(), Arc::new(Events::default()));
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let first = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let (log, once) = (seen.clone(), first.clone());
+    config.options.allow_peer = Some(Arc::new(move |address| {
+        log.lock().unwrap().push(address.to_string());
+        assert!(
+            !once.swap(false, std::sync::atomic::Ordering::SeqCst),
+            "the callback fails"
+        );
+        true
+    }));
+    let host = Host::open(config).await.unwrap();
+    let port = host.start(0, None).await.unwrap();
+    let pin = host.fingerprint();
+    assert!(connect(port, pin).await.is_err());
+    assert!(connect(port, pin).await.is_ok());
+    assert_eq!(*seen.lock().unwrap(), ["127.0.0.1", "127.0.0.1"]);
+    host.stop().await;
+}
