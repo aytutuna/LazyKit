@@ -99,13 +99,19 @@ pub(crate) fn decode(
     let pseudo_pixel_context = REUSED_CONTEXTS[template as usize & 3];
     let mut ltp = 0;
     for i in 0..height {
+        if arith.starved_out() {
+            break;
+        }
+        let mut symbols = 0;
         if typical_prediction {
             ltp ^= arith.bit(&mut contexts, pseudo_pixel_context);
+            symbols += 1;
             if ltp != 0 {
                 if i > 0 {
                     let row = i as usize * w;
                     bitmap.pixels.copy_within(row - w..row, row);
                 }
+                arith.spend(symbols);
                 continue;
             }
         }
@@ -138,8 +144,9 @@ pub(crate) fn decode(
                 continue;
             }
             bitmap.pixels[index] = arith.bit(&mut contexts, label as usize) as u8;
+            symbols += 1;
         }
-        arith.spend(width as i64)?;
+        arith.spend(symbols);
     }
     arith.gb = contexts;
     Ok(bitmap)
@@ -213,8 +220,13 @@ pub(crate) fn refine(
     let pseudo_pixel_context = REFINEMENT_REUSED_CONTEXTS[template as usize & 1];
     let mut ltp = 0;
     for i in 0..height {
+        if arith.starved_out() {
+            break;
+        }
+        let mut symbols = 0;
         if typical_prediction {
             ltp ^= arith.bit(&mut contexts, pseudo_pixel_context);
+            symbols += 1;
         }
         for j in 0..width {
             let index = (i * width + j) as usize;
@@ -252,8 +264,9 @@ pub(crate) fn refine(
                     ) as usize;
             }
             bitmap.pixels[index] = arith.bit(&mut contexts, label) as u8;
+            symbols += 1;
         }
-        arith.spend(width as i64)?;
+        arith.spend(symbols);
     }
     arith.gr = contexts;
     Ok(bitmap)
