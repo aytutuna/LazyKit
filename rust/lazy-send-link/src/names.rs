@@ -3,7 +3,7 @@
 
 use sha2::{Digest, Sha256};
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub const MAX_NAME_BYTES: usize = 240;
 
@@ -103,6 +103,32 @@ pub fn unique(directory: &Path, name: &str) -> String {
         n += 1;
     }
     candidate
+}
+
+/// Moves `from` to `to` unless `to` exists; then it fails with `AlreadyExists` and leaves it alone.
+/// A plain rename replaces the target on Windows and on Unix, and the name picked by `unique` can be
+/// taken by another transfer before the move.
+pub fn move_no_replace(from: &Path, to: &Path) -> std::io::Result<()> {
+    // The name is claimed first, atomically; the rename then only replaces our own empty placeholder.
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(to)?;
+    std::fs::rename(from, to).inspect_err(|_| {
+        let _ = std::fs::remove_file(to);
+    })
+}
+
+/// Moves `from` into `directory` under `name`, or `name (2)` and so on when the name is taken, even
+/// when it is taken while this runs. Returns where it went.
+pub fn move_into(directory: &Path, name: &str, from: &Path) -> std::io::Result<PathBuf> {
+    loop {
+        let path = directory.join(unique(directory, name));
+        match move_no_replace(from, &path) {
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            done => return done.map(|()| path),
+        }
+    }
 }
 
 /// Whether `directory` holds a file that is `name` (or one of its numbered copies) with this size
@@ -279,6 +305,49 @@ mod tests {
             "invoice_fdp.exe"
         );
         assert_eq!(clean_file_name(".gitignore", "file"), ".gitignore");
+    }
+
+    #[test]
+    fn a_move_never_replaces_a_file_and_takes_the_next_free_name() {
+        let dir = std::env::temp_dir().join(format!("lazy-names-{}", crate::proto::new_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.txt"), b"first").unwrap();
+        std::fs::write(dir.join("part"), b"second").unwrap();
+        let taken = move_no_replace(&dir.join("part"), &dir.join("a.txt")).unwrap_err();
+        assert_eq!(taken.kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!(std::fs::read(dir.join("a.txt")).unwrap(), b"first");
+        assert!(dir.join("part").exists());
+        let moved = move_into(&dir, "a.txt", &dir.join("part")).unwrap();
+        assert_eq!(moved, dir.join("a (2).txt"));
+        assert_eq!(std::fs::read(&moved).unwrap(), b"second");
+        assert_eq!(std::fs::read(dir.join("a.txt")).unwrap(), b"first");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn transfers_finishing_together_keep_every_file() {
+        let dir = std::env::temp_dir().join(format!("lazy-names-{}", crate::proto::new_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let threads: Vec<_> = (0..8)
+            .map(|i| {
+                let dir = dir.clone();
+                std::thread::spawn(move || {
+                    let part = dir.join(format!("{i}.part"));
+                    std::fs::write(&part, [i as u8]).unwrap();
+                    move_into(&dir, "same.bin", &part).unwrap();
+                })
+            })
+            .collect();
+        for t in threads {
+            t.join().unwrap();
+        }
+        let mut contents: Vec<u8> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| std::fs::read(e.unwrap().path()).unwrap()[0])
+            .collect();
+        contents.sort_unstable();
+        assert_eq!(contents, (0..8).collect::<Vec<u8>>());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

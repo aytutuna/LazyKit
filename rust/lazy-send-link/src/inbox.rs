@@ -796,17 +796,14 @@ fn last_activity(file: &IncomingFile) -> i64 {
 // Another file may take the name between the check and the move, and a virus scanner may hold the
 // part file for a moment.
 async fn move_into_place(file: &IncomingFile, part: &Path) -> std::io::Result<PathBuf> {
-    let directory = Path::new(&file.directory);
+    // A virus scanner may hold the part file for a moment.
     for attempt in 0.. {
-        let path = directory.join(names::unique(directory, &file.name));
-        match std::fs::rename(part, &path) {
-            Ok(()) => return Ok(path),
-            Err(e) if attempt >= 20 => return Err(e),
-            Err(_) => {
-                if !path.exists() {
-                    tokio::time::sleep(Duration::from_millis(100)).await;
-                }
+        match names::move_into(Path::new(&file.directory), &file.name, part) {
+            Err(e) if attempt < 20 => {
+                let _ = e;
+                tokio::time::sleep(Duration::from_millis(100)).await;
             }
+            done => return done,
         }
     }
     unreachable!()

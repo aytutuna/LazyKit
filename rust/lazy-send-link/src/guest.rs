@@ -714,8 +714,7 @@ impl Receiver {
             // Cut short: the part stays and the next try continues from it.
             return Err(LinkError::Io("the file ended early".into()));
         }
-        let target = folder.join(names::unique(folder, name));
-        std::fs::rename(&part, &target).map_err(io)?;
+        let target = names::move_into(folder, name, &part).map_err(io)?;
         if let Some(taken) = taken {
             let when = std::time::UNIX_EPOCH + Duration::from_millis(taken.max(0) as u64);
             let _ = std::fs::OpenOptions::new()
