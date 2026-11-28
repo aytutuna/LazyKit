@@ -11,6 +11,9 @@ use crate::ciphers::{BLOCK, cbc_decrypt, cbc_encrypt, md5, random, rc4};
 use crate::keys;
 use crate::passwords;
 
+/// Real files define one to three crypt filters; a stream asking for one looks through the list.
+const MAX_CRYPT_FILTERS: usize = 64;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Method {
     Identity,
@@ -364,6 +367,9 @@ fn read_filters(encrypt: &Dict, v: i32) -> Result<(Method, Method, Filters), Rea
         return Ok((Method::Rc4, Method::Rc4, filters));
     }
     if let Some(Object::Dict(cf)) = encrypt.get("CF") {
+        if cf.len() > MAX_CRYPT_FILTERS {
+            return Err(unsupported("The file defines too many crypt filters."));
+        }
         for (name, value) in cf.live_entries() {
             if let Object::Dict(filter) = value {
                 filters.push((name.0.clone(), method_of(filter.get("CFM"))?));
