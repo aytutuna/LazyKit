@@ -6,6 +6,7 @@ use std::sync::Arc;
 mod account;
 mod proof;
 mod relay;
+mod send;
 
 uniffi::setup_scaffolding!();
 

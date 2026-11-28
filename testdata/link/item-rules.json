@@ -1,0 +1,97 @@
+{
+  "about": "What the host accepts in the fields of an item. sendIds: 16 to 64 of letters, digits, - and _. sourceIds: 1 to 256 characters (counted as characters) without a control character. urls: absolute http or https addresses of at most 8192 characters. dates: the ISO 8601 times an item may carry, as milliseconds since the epoch (null when they are not read; a date without a time is left out, since the readers disagree on it).",
+  "sendIds": {
+    "valid": [
+      "abcdefghijklmnop",
+      "AAECAwQFBgcICQoLDA0ODw",
+      "with-dash_and_underscore-1234",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "invalid": [
+      "",
+      "short",
+      "aaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "has.a.dot.in.it.abcdef",
+      "has a space in it abcd",
+      "slash/in/it/abcdefgh",
+      "ünicode-send-id-abcdef"
+    ]
+  },
+  "sourceIds": {
+    "valid": [
+      "a",
+      "asset-1",
+      "IMG_0001.HEIC",
+      "ph://3F2A/L0/001",
+      "照片/1",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "invalid": [
+      "",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "line\nbreak",
+      "nul\u0000byte",
+      "tab\tid",
+      "c1control"
+    ]
+  },
+  "urls": {
+    "valid": [
+      "https://example.com",
+      "http://a.b/c?d=e#f",
+      "HTTP://EXAMPLE.COM/PATH",
+      "https://alazy.app/send/?a=b&c=d",
+      "http://192.168.1.5:8080/"
+    ],
+    "invalid": [
+      "",
+      "ftp://example.com/a",
+      "javascript:alert(1)",
+      "example.com",
+      "http://",
+      "https:// spaces.example",
+      "file:///etc/passwd",
+      "mailto:a@b.c",
+      "data:text/plain,hello"
+    ]
+  },
+  "dates": [
+    {
+      "text": "2026-03-15T10:20:30Z",
+      "ms": 1773570030000
+    },
+    {
+      "text": "2026-03-15T10:20:30.123Z",
+      "ms": 1773570030123
+    },
+    {
+      "text": "2026-03-15T11:20:30.123+01:00",
+      "ms": 1773570030123
+    },
+    {
+      "text": "2026-03-15T10:20:30.1234567+00:00",
+      "ms": 1773570030123
+    },
+    {
+      "text": "1970-01-01T00:00:00Z",
+      "ms": 0
+    },
+    {
+      "text": "2000-02-29T23:59:59Z",
+      "ms": 951868799000
+    },
+    {
+      "text": "yesterday",
+      "ms": null
+    },
+    {
+      "text": "2026-13-15T10:20:30Z",
+      "ms": null
+    },
+    {
+      "text": "",
+      "ms": null
+    }
+  ]
+}

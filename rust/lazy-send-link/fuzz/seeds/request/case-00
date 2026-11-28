@@ -1,0 +1,4 @@
+GET /v1/outbox?wait=5 HTTP/1.1
+Host: 192.168.1.5:52734
+Authorization: Bearer abc
+
