@@ -74,7 +74,7 @@ fn error_codes_are_the_ones_in_the_data() {
     let mut want = strings(&data["errorCodes"]);
     let source = include_str!("../src/proto.rs");
     let block = &source[source.find("pub mod code {").unwrap()..];
-    let block = &block[..block.find("\n}\n").unwrap()];
+    let block = &block[..block.find('}').unwrap()];
     let mut have: Vec<&str> = block.lines().filter_map(|l| l.split('"').nth(1)).collect();
     want.sort_unstable();
     have.sort_unstable();
