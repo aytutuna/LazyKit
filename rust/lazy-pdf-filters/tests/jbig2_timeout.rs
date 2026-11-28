@@ -26,3 +26,17 @@ fn second_fuzz_timeout_input_is_quick() {
         "../../../testdata/pdf-filters/jbig2-timeout-2.bin"
     ));
 }
+
+#[test]
+fn third_fuzz_timeout_input_is_quick() {
+    quick(include_bytes!(
+        "../../../testdata/pdf-filters/jbig2-fuzz-timeout-3.bin"
+    ));
+}
+
+#[test]
+fn slow_fuzz_input_is_quick() {
+    quick(include_bytes!(
+        "../../../testdata/pdf-filters/jbig2-fuzz-slow-4.bin"
+    ));
+}
