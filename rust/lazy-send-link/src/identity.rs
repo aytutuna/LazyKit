@@ -5,9 +5,10 @@
 
 use lazy_link::tls::certificate_fingerprint;
 use rcgen::{CertificateParams, KeyPair, PKCS_ECDSA_P256_SHA256};
-use rustls::ServerConfig;
 use rustls::crypto::aws_lc_rs;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+use rustls::sign::{CertifiedKey, Signer, SigningKey};
+use rustls::{ServerConfig, SignatureAlgorithm, SignatureScheme};
 use std::sync::Arc;
 
 #[derive(Debug, thiserror::Error)]
@@ -18,10 +19,57 @@ fn failed(e: impl std::fmt::Display) -> IdentityError {
     IdentityError(e.to_string())
 }
 
+/// Signs for a key that stays where the app keeps it (a store that cannot export it): the app does the
+/// private key operation and the core never sees the key.
+pub trait MessageSigner: Send + Sync {
+    /// ECDSA on P-256 over the SHA-256 of `message`, the signature DER encoded.
+    fn sign(&self, message: &[u8]) -> Result<Vec<u8>, String>;
+}
+
 #[derive(Clone)]
 pub struct Identity {
     cert_der: Vec<u8>,
     key_pkcs8: Vec<u8>,
+    signer: Option<Arc<dyn MessageSigner>>,
+}
+
+struct SignerKey(Arc<dyn MessageSigner>);
+
+impl std::fmt::Debug for SignerKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SignerKey")
+    }
+}
+
+impl SigningKey for SignerKey {
+    fn choose_scheme(&self, offered: &[SignatureScheme]) -> Option<Box<dyn Signer>> {
+        offered
+            .contains(&SignatureScheme::ECDSA_NISTP256_SHA256)
+            .then(|| Box::new(SignerKey(self.0.clone())) as Box<dyn Signer>)
+    }
+
+    fn algorithm(&self) -> SignatureAlgorithm {
+        SignatureAlgorithm::ECDSA
+    }
+}
+
+impl Signer for SignerKey {
+    fn sign(&self, message: &[u8]) -> Result<Vec<u8>, rustls::Error> {
+        self.0.sign(message).map_err(rustls::Error::General)
+    }
+
+    fn scheme(&self) -> SignatureScheme {
+        SignatureScheme::ECDSA_NISTP256_SHA256
+    }
+}
+
+#[derive(Debug)]
+struct OneCertificate(Arc<CertifiedKey>);
+
+impl rustls::server::ResolvesServerCert for OneCertificate {
+    fn resolve(&self, _: rustls::server::ClientHello<'_>) -> Option<Arc<CertifiedKey>> {
+        Some(self.0.clone())
+    }
 }
 
 impl Identity {
@@ -42,6 +90,7 @@ impl Identity {
         Ok(Self {
             cert_der: cert.der().to_vec(),
             key_pkcs8: key_pkcs8.to_vec(),
+            signer: None,
         })
     }
 
@@ -51,6 +100,22 @@ impl Identity {
         Ok(Self {
             cert_der,
             key_pkcs8,
+            signer: None,
+        })
+    }
+
+    /// A certificate whose key is elsewhere: every signature of a handshake is asked of `signer`. The
+    /// fingerprint is the certificate's, so it is the same wherever the key is used from.
+    pub fn from_signer(
+        cert_der: Vec<u8>,
+        signer: Arc<dyn MessageSigner>,
+    ) -> Result<Self, IdentityError> {
+        certificate_fingerprint(&cert_der)
+            .ok_or_else(|| failed("the certificate cannot be read"))?;
+        Ok(Self {
+            cert_der,
+            key_pkcs8: Vec::new(),
+            signer: Some(signer),
         })
     }
 
@@ -58,6 +123,7 @@ impl Identity {
         &self.cert_der
     }
 
+    /// The key's PKCS#8 bytes; empty for an identity whose key is kept by a signer.
     pub fn key_pkcs8_der(&self) -> &[u8] {
         &self.key_pkcs8
     }
@@ -68,6 +134,19 @@ impl Identity {
     }
 
     pub(crate) fn server_config(&self) -> Result<ServerConfig, IdentityError> {
+        if let Some(signer) = &self.signer {
+            let key = CertifiedKey::new(
+                vec![CertificateDer::from(self.cert_der.clone())],
+                Arc::new(SignerKey(signer.clone())),
+            );
+            return Ok(ServerConfig::builder_with_provider(
+                Arc::new(aws_lc_rs::default_provider()),
+            )
+            .with_safe_default_protocol_versions()
+            .map_err(failed)?
+            .with_no_client_auth()
+            .with_cert_resolver(Arc::new(OneCertificate(Arc::new(key)))));
+        }
         let key = PrivateKeyDer::try_from(self.key_pkcs8.clone()).map_err(failed)?;
         ServerConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
             .with_safe_default_protocol_versions()
