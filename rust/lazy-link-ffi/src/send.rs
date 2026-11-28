@@ -645,6 +645,8 @@ impl SendSession {
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct SendCollectedItem {
+    /// The host's id of the item, to tell it from one already in the app's history after a restart.
+    pub id: String,
     /// `text`, `link` or `file`.
     pub kind: String,
     pub text: Option<String>,
@@ -656,7 +658,8 @@ pub struct SendCollectedItem {
 }
 
 /// Hears each item of the host's outbox as soon as it is taken, so a failure later in the batch
-/// loses nothing.
+/// loses nothing. The collector is locked while it calls the sink: a sink must not call back into
+/// the same collector.
 #[uniffi::export(with_foreign)]
 pub trait SendCollectSink: Send + Sync {
     fn item(&self, item: SendCollectedItem);
@@ -722,7 +725,8 @@ impl SendCollector {
 
 fn collected_item(item: Received) -> SendCollectedItem {
     match item {
-        Received::Text { text, clip, .. } => SendCollectedItem {
+        Received::Text { id, text, clip } => SendCollectedItem {
+            id,
             kind: "text".into(),
             text: Some(text),
             url: None,
@@ -731,7 +735,8 @@ fn collected_item(item: Received) -> SendCollectedItem {
             source_id: None,
             clip,
         },
-        Received::Link { url, clip, .. } => SendCollectedItem {
+        Received::Link { id, url, clip } => SendCollectedItem {
+            id,
             kind: "link".into(),
             text: None,
             url: Some(url),
@@ -741,12 +746,13 @@ fn collected_item(item: Received) -> SendCollectedItem {
             clip,
         },
         Received::File {
+            id,
             path,
             size,
             source_id,
             clip,
-            ..
         } => SendCollectedItem {
+            id,
             kind: "file".into(),
             text: None,
             url: None,

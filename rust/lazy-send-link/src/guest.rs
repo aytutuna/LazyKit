@@ -555,7 +555,16 @@ pub struct Receiver {
 
 enum Fail {
     Link(LinkError),
-    Local(std::io::Error),
+    /// The folder or the part file cannot be made: a drive that is not there. The item stays queued.
+    Storage(std::io::Error),
+    /// Writing the file or moving it into place failed.
+    Write(std::io::Error),
+}
+
+/// An answer of the host that will not change however often the item is asked for again. Anything
+/// else (a rate limit, 401, a 5xx, an answer this app cannot read) leaves the item queued.
+fn is_permanent(e: &LinkError) -> bool {
+    matches!(e, LinkError::Refused { status, .. } if matches!(status, 404 | 409 | 416))
 }
 
 impl From<LinkError> for Fail {
@@ -699,9 +708,11 @@ impl Receiver {
                                 clip: clip && !resumed,
                             })
                         }
-                        // The host or the network is not answering, or the disk is full: the item stays queued.
-                        Err(Fail::Link(e)) if e.is_transient() => return Err(e),
-                        Err(Fail::Local(e))
+                        // The item stays queued: the host or the network is not answering well, the
+                        // folder cannot be made, or the disk is full.
+                        Err(Fail::Link(e)) if !is_permanent(&e) => return Err(e),
+                        Err(Fail::Storage(e)) => return Err(LinkError::Io(e.to_string())),
+                        Err(Fail::Write(e))
                             if matches!(
                                 e.kind(),
                                 std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded
@@ -713,7 +724,7 @@ impl Receiver {
                             let _ = std::fs::remove_file(&part);
                             fail(&e.to_string())
                         }
-                        Err(Fail::Local(e)) => {
+                        Err(Fail::Write(e)) => {
                             let _ = std::fs::remove_file(&part);
                             fail(&e.to_string())
                         }
@@ -721,13 +732,16 @@ impl Receiver {
                 }
                 _ => fail("an item of a kind this app does not know"),
             };
-            let handed = matches!(taken, Taken::Item(_));
-            on_item(taken);
-            // Remembered before the acknowledgement, which can fail: the repeat is then only acknowledged.
-            if handed {
+            if matches!(taken, Taken::Item(_)) {
+                on_item(taken);
+                // Remembered before the acknowledgement, which can fail: the repeat is then only acknowledged.
                 self.remember(&id);
+                client.acknowledge(&id).await?;
+            } else {
+                // A failure is reported once it has been acknowledged and cannot come back.
+                client.acknowledge(&id).await?;
+                on_item(taken);
             }
-            client.acknowledge(&id).await?;
         }
         Ok(reply.more == Some(true))
     }
@@ -756,8 +770,9 @@ impl Receiver {
         size: u64,
         taken: Option<i64>,
     ) -> Result<PathBuf, Fail> {
-        let local = Fail::Local;
-        tokio::fs::create_dir_all(folder).await.map_err(local)?;
+        tokio::fs::create_dir_all(folder)
+            .await
+            .map_err(Fail::Storage)?;
         let part = folder.join(format!("{id}.part"));
         let have = std::fs::metadata(&part).map_or(0, |m| m.len());
         let from = if have <= size { have } else { 0 };
@@ -779,10 +794,10 @@ impl Receiver {
             .truncate(start == 0)
             .open(&part)
             .await
-            .map_err(local)?;
+            .map_err(Fail::Storage)?;
         file.seek(std::io::SeekFrom::Start(start))
             .await
-            .map_err(local)?;
+            .map_err(Fail::Write)?;
         let mut written = start;
         let mut buffer = vec![0u8; 256 * 1024];
         loop {
@@ -790,16 +805,18 @@ impl Receiver {
             if n == 0 {
                 break;
             }
-            file.write_all(&buffer[..n]).await.map_err(local)?;
+            file.write_all(&buffer[..n]).await.map_err(Fail::Write)?;
             written += n as u64;
         }
-        file.flush().await.map_err(local)?;
+        file.flush().await.map_err(Fail::Write)?;
         drop(file);
         if written != size {
             // Cut short: the part stays and the next try continues from it.
             return Err(LinkError::Io("the file ended early".into()).into());
         }
-        let target = names::move_into(folder, name, &part).map_err(local)?;
+        let target = names::move_into_retrying(folder, name, &part)
+            .await
+            .map_err(Fail::Write)?;
         names::mark_downloaded(&target);
         if let Some(taken) = taken {
             let when = std::time::UNIX_EPOCH + Duration::from_millis(taken.max(0) as u64);
