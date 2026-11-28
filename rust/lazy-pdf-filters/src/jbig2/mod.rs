@@ -1067,3 +1067,30 @@ fn symbol_id_table(reader: &mut Reader, count: usize) -> Result<Huffman> {
     reader.byte_align();
     Huffman::for_lengths(&lengths)
 }
+
+#[cfg(test)]
+mod budget_tests {
+    use super::*;
+    use crate::DEFAULT_MAX_SIZE;
+
+    // With no picture size from outside, the page the stream declares ties the budget. These streams
+    // declare small pages, so the decoder must be left no more than a small multiple of them to work in;
+    // they once ran for seconds on the whole default budget.
+    fn left_after(data: &[u8]) -> (i64, i64) {
+        let mut decoder = Decoder::new(DEFAULT_MAX_SIZE, 0, 0, false);
+        let _ = decoder.read(data, false);
+        decoder.budget.left()
+    }
+
+    #[test]
+    fn declared_page_ties_the_budget() {
+        for data in [
+            &include_bytes!("../../../../testdata/pdf-filters/jbig2-timeout.bin")[..],
+            &include_bytes!("../../../../testdata/pdf-filters/jbig2-timeout-2.bin")[..],
+        ] {
+            let (total, work) = left_after(data);
+            assert!(total <= 1 << 25, "total {total}");
+            assert!(work <= 1 << 27, "work {work}");
+        }
+    }
+}

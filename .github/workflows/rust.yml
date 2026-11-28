@@ -35,6 +35,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Build environment
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/rust/scripts/build-env.sh" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: rust
@@ -49,6 +52,7 @@ jobs:
         working-directory: .
         run: |
           python3 tools/check_pins.py
+          python3 tools/notices.py --check .
           python3 -m unittest discover -s tools/tests
       - uses: actions/cache@v4
         with:
@@ -65,6 +69,9 @@ jobs:
         target: [x86_64-pc-windows-msvc, aarch64-pc-windows-msvc]
     steps:
       - uses: actions/checkout@v7
+      - name: Build environment
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/rust/scripts/build-env.sh" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: rust
@@ -82,6 +89,9 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Build environment
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/rust/scripts/build-env.sh" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: rust
@@ -115,6 +125,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Build environment
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/rust/scripts/build-env.sh" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: rust
@@ -135,6 +148,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Build environment
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/rust/scripts/build-env.sh" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -177,6 +193,9 @@ jobs:
       LAZY_SCAN_REQUIRE_MODEL: 1
     steps:
       - uses: actions/checkout@v7
+      - name: Build environment
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/rust/scripts/build-env.sh" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: rust
@@ -201,6 +220,9 @@ jobs:
       RUSTFLAGS: -C target-feature=+simd128
     steps:
       - uses: actions/checkout@v7
+      - name: Build environment
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/rust/scripts/build-env.sh" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -225,6 +247,9 @@ jobs:
       LAZY_SCAN_REQUIRE_MODEL: 1
     steps:
       - uses: actions/checkout@v7
+      - name: Build environment
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/rust/scripts/build-env.sh" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: rust
@@ -261,6 +286,9 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Build environment
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/rust/scripts/build-env.sh" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: rust

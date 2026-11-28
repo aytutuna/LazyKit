@@ -3,7 +3,9 @@
 
 use std::sync::Arc;
 
+mod account;
 mod proof;
+mod relay;
 
 uniffi::setup_scaffolding!();
 
@@ -230,6 +232,15 @@ impl PairingSession {
     pub fn end(&self) {
         self.inner.close();
     }
+}
+
+/// Trusts one more certificate authority (DER) for the relay and account connections made from now
+/// on. Only in the builds the native tests use (the `dev-roots` feature), for a relay that runs on a
+/// developer's machine with an authority of its own.
+#[cfg(feature = "dev-roots")]
+#[uniffi::export]
+pub fn trust_development_root(der: Vec<u8>) {
+    lazy_link::tls::trust_development_root(&der);
 }
 
 #[cfg(test)]

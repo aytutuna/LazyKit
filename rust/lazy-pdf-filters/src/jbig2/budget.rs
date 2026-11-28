@@ -40,6 +40,11 @@ impl Budget {
         }
     }
 
+    #[cfg(test)]
+    pub fn left(&self) -> (i64, i64) {
+        (self.total, self.work)
+    }
+
     /// The globals of an image may be shared by many; they make symbols and tables, not pages.
     pub fn for_globals(&mut self) {
         self.total = self.total.min(1 << 26);
