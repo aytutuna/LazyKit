@@ -3,7 +3,7 @@
 //!
 //! Differences from the reference engines that are meant to stay:
 //! - Regular expressions use the `regex` crate: no lookaround or backreferences (a bad pattern), a pattern limit, a
-//!   two second limit per page checked between matches (none in WebAssembly), and whole word is run without lookaround.
+//!   two second limit per page checked between matches in `matches_limited` (the reference limits each match; none on wasm32), and whole word is run without lookaround.
 //!   In regex mode `ß` is not folded to `ss` when diacritics are folded; the text is folded the way plain search folds
 //!   it, which does not cover it, and the pattern's dotted capital I is turned into `i`.
 //! - Unicode data comes from three places: the bidi tables are UCD 17.0.0, general categories are Unicode 16.0.0

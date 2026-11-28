@@ -3,10 +3,13 @@
 //! Regular expressions run on the `regex` crate, which has no lookaround or backreferences: a pattern the reference
 //! engines (ICU's and .NET's) accept and this one does not is a bad pattern here, and so is a pattern longer than
 //! `MAX_PATTERN` characters or compiling to more than `REGEX_SIZE` bytes. It matches in linear time per match, but a
-//! pattern that makes every match scan far ahead can still add up over a long page, so as in the reference a search
-//! stops after two seconds on a page (checked between matches) and the page is reported; it also stops when asked to.
+//! pattern that makes every match scan far ahead can still add up over a long page. `matches_limited` therefore stops
+//! after a time per page (two seconds by default, checked between matches; the reference limits each match instead,
+//! which is an intended difference) or when asked to, and says so. `find`, `find_all` and `matches` have no limit, so a
+//! replacement never silently skips a hit.
 //! The whole word option, which the reference wraps in lookarounds, is run as a match that takes one neighbour on each
-//! side and is searched again from the last character of each hit. In WebAssembly there is no clock, so no time limit.
+//! side and is searched again from the last character of each hit. Where there is no clock (wasm32, with or without
+//! WASI) the time limit is off; the cancel flag still works.
 
 use std::fmt;
 use std::sync::Arc;
@@ -234,11 +237,14 @@ impl TextSearch {
     }
 
     pub fn matches(&self, page: &TextPage, all: bool) -> Vec<SearchMatch> {
-        self.matches_limited(page, all, &SearchLimits::default())
-            .matches
+        let unlimited = SearchLimits {
+            time: Duration::MAX,
+            cancel: None,
+        };
+        self.matches_limited(page, all, &unlimited).matches
     }
 
-    /// As `matches`, with the limits and the account of whether they were reached.
+    /// As `matches`, which has no limit, with the limits and the account of whether they were reached.
     pub fn matches_limited(
         &self,
         page: &TextPage,
