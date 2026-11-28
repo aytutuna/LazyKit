@@ -160,7 +160,8 @@ impl TextSearch {
             } else {
                 query.to_string()
             };
-            // The text is folded the way plain search folds it, so a dotted capital I in the pattern is an i.
+            // The text is folded the way plain search folds it, so a dotted capital I written in the pattern is an i (see the
+            // differences in lib.rs for what this does not cover).
             let folded = if options.match_case {
                 folded
             } else {
