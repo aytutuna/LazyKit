@@ -64,14 +64,21 @@ pub fn parse(data: &[u8]) -> Parsed {
 pub struct HeadScanner {
     line_start: usize,
     at: usize,
+    scanned: usize,
     lines: Vec<String>,
 }
 
 impl HeadScanner {
+    /// How many bytes the scanner has looked at in all its calls: never more than the head's length.
+    pub fn scanned(&self) -> usize {
+        self.scanned
+    }
+
     pub fn feed(&mut self, data: &[u8]) -> Parsed {
         // Lines end in CRLF; a bare CR or LF is refused as soon as it is seen.
         let mut line_start = self.line_start;
         let mut i = self.at;
+        let from = i;
         let lines = &mut self.lines;
         while i < data.len() {
             let b = data[i];
@@ -354,11 +361,43 @@ mod tests {
                 }
             }
             assert_eq!(last, whole, "{text:?}");
+            assert!(scanner.scanned() <= text.len());
         }
+        // The first is a real request, so the comparison above is not between two refusals.
+        assert!(matches!(
+            parse(heads_first().as_bytes()),
+            Parsed::Complete(_, _)
+        ));
     }
 
-    const CR: &str = "
-";
+    fn heads_first() -> String {
+        format!("PUT /v1/items/x/data HTTP/1.1{CR}Host: x{CR}Content-Length: 3{CR}{CR}abc")
+    }
+
+    // A head that comes a byte at a time costs one look at each byte, not one look at the whole of it per byte.
+    #[test]
+    fn a_head_fed_a_byte_at_a_time_is_scanned_once() {
+        let mut text = format!("GET /v1/outbox HTTP/1.1{CR}Host: x{CR}");
+        for i in 0..60 {
+            text.push_str(&format!("X-Header-{i}: {}{CR}", "v".repeat(200)));
+        }
+        text.push_str(CR);
+        assert!(text.len() < MAX_HEAD_BYTES);
+        let mut scanner = HeadScanner::default();
+        let mut last = Parsed::Incomplete;
+        for end in 1..=text.len() {
+            last = scanner.feed(&text.as_bytes()[..end]);
+        }
+        assert!(matches!(last, Parsed::Complete(_, used) if used == text.len()));
+        assert!(
+            scanner.scanned() <= text.len(),
+            "{} looks at {} bytes",
+            scanner.scanned(),
+            text.len()
+        );
+    }
+
+    const CR: &str = "\r\n";
 
     #[test]
     fn the_limits_hold() {
