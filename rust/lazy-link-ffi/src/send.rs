@@ -19,11 +19,11 @@ pub enum SendFailure {
     Network { reason: String },
     /// The other side refused: its status, error code, the sentence to show and, for
     /// `offsetMismatch`, where to continue.
-    #[error("{message}")]
+    #[error("{reason}")]
     Refused {
         status: u16,
         code: String,
-        message: String,
+        reason: String,
         offset: Option<i64>,
     },
     #[error("{reason}")]
@@ -44,7 +44,7 @@ impl From<InnerError> for SendFailure {
             } => Self::Refused {
                 status,
                 code,
-                message,
+                reason: message,
                 offset,
             },
         }
@@ -136,6 +136,9 @@ pub trait SendHostEvents: Send + Sync {
     fn device_removed(&self, device: SendDevice);
     fn text_received(&self, item: SendReceivedText);
     fn file_received(&self, file: SendReceivedFile);
+    /// The question of `approve_pairing` is over, answered or not (a timeout, a guest that hung
+    /// up): a dialog that is still open can close.
+    fn approval_settled(&self);
 }
 
 struct Events(Arc<dyn SendHostEvents>);
@@ -175,6 +178,10 @@ impl lazy_send_link::HostEvents for Events {
             url: item.url.clone(),
             clip: item.clip == Some(true),
         });
+    }
+
+    fn approval_settled(&self) {
+        self.0.approval_settled();
     }
 
     fn file_received(&self, file: &inbox::ReceivedFile) {
@@ -258,7 +265,7 @@ pub struct SendHost {
     inner: Host,
 }
 
-#[uniffi::export]
+#[uniffi::export(async_runtime = "tokio")]
 impl SendHost {
     #[uniffi::constructor]
     pub async fn open(
@@ -456,7 +463,7 @@ impl TryFrom<SendHostRecord> for HostRecord {
 }
 
 /// Pairs with the host a pairing link names; the connection is pinned to its key from the start.
-#[uniffi::export]
+#[uniffi::export(async_runtime = "tokio")]
 pub async fn send_pair_with_link(
     guest: SendGuestInfo,
     link: String,
@@ -474,7 +481,7 @@ pub trait SendMatchConfirm: Send + Sync {
 
 /// Pairs with the host at `addresses` by the short code on its screen. On "no" nothing is sent
 /// and the answer is `None`.
-#[uniffi::export]
+#[uniffi::export(async_runtime = "tokio")]
 pub async fn send_pair_with_code(
     guest: SendGuestInfo,
     addresses: Vec<String>,
@@ -547,7 +554,7 @@ pub struct SendSession {
     sender: Mutex<Sender>,
 }
 
-#[uniffi::export]
+#[uniffi::export(async_runtime = "tokio")]
 impl SendSession {
     #[uniffi::constructor]
     pub fn new(host: SendHostRecord, guest_id: String) -> Result<Arc<Self>, SendFailure> {
@@ -660,7 +667,7 @@ pub struct SendCollector {
     receiver: Mutex<Receiver>,
 }
 
-#[uniffi::export]
+#[uniffi::export(async_runtime = "tokio")]
 impl SendCollector {
     /// Files go under `root`, and the source ids received from this host are kept in `index_dir`.
     #[uniffi::constructor]
@@ -804,6 +811,38 @@ mod tests {
         fn file_received(&self, file: SendReceivedFile) {
             self.files.lock().unwrap().push(file);
         }
+
+        fn approval_settled(&self) {}
+    }
+
+    // The generated calls are polled by the foreign side's own executor, which has no Tokio
+    // reactor; an export that does network work has to name the runtime that runs it.
+    #[test]
+    fn every_export_with_an_async_fn_names_the_runtime() {
+        let source = include_str!("send.rs");
+        let source = &source[..source.find("#[cfg(test)]").unwrap()];
+        for chunk in source.split("#[uniffi::export").skip(1) {
+            let chunk = chunk.split("#[derive").next().unwrap();
+            if chunk.starts_with(']') && chunk.contains("async fn") {
+                panic!(
+                    "an export without async_runtime: {}",
+                    chunk.lines().nth(1).unwrap_or("")
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_refusal_carries_its_sentence_as_reason() {
+        let failure = SendFailure::from(InnerError::Refused {
+            status: 409,
+            code: "offsetMismatch".into(),
+            message: "continue from the offset".into(),
+            offset: Some(5),
+        });
+        assert!(
+            matches!(&failure, SendFailure::Refused { reason, .. } if reason == "continue from the offset")
+        );
     }
 
     struct Yes;
