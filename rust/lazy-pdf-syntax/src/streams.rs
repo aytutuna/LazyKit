@@ -53,10 +53,31 @@ impl Document {
         if let Some(memory) = &stream.data {
             return memory.clone();
         }
-        match self.raw_span(stream) {
-            Some((start, length)) => self.data[start..start + length].to_vec(),
-            None => Vec::new(),
+        let Some((start, length)) = self.raw_span(stream) else {
+            return Vec::new();
+        };
+        let Some(security) = self.security.clone().filter(|_| stream.number != 0) else {
+            return self.data[start..start + length].to_vec();
+        };
+        let view = self.crypt_view(&stream.dict);
+        security.decrypt_stream(
+            stream.number,
+            stream.generation,
+            &self.data[start..start + length],
+            &view,
+        )
+    }
+
+    /// The parts of a stream dictionary the security handler reads, with references followed.
+    pub(crate) fn crypt_view(&mut self, dict: &Dict) -> Dict {
+        let mut view = Dict::new();
+        for key in ["Type", "Filter", "DecodeParms", "DP"] {
+            if let Some(value) = dict.get(key) {
+                let flat = self.flatten(Some(value), 3, false).unwrap_or(Object::Null);
+                view.add(crate::object::Name::new(key), flat);
+            }
         }
+        view
     }
 
     /// How many bytes `stream` stores, filters applied.
@@ -142,7 +163,11 @@ impl Document {
                 });
             }
             if stage.filter == b"Crypt" {
-                // Decryption is the crypt layer's; /Identity leaves the data alone (ISO 32000-1 7.4.10).
+                // With a handler the data is decrypted as it is read; /Identity leaves the data alone (ISO 32000-1
+                // 7.4.10), and a name nobody can resolve is refused.
+                if self.security.is_some() {
+                    continue;
+                }
                 let named = stage.parms.iter().rev().find(|(k, _)| k == b"Name");
                 if let Some((_, Parm::Name(name))) = named
                     && name != b"Identity"

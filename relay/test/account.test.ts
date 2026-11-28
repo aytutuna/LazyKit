@@ -1,9 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { identityName } from "../src/account/core/account";
-import { canonicalEmail } from "../src/account/core/email";
-import { hmac } from "../src/account/core/util";
+import { identityName, canonicalEmail, hmac } from "@sharedkit/kit/auth";
 import { NotConfiguredError, services, useServices } from "../src/services";
 import { DEVICE_A, account, inside, codeIn, fakes, idToken, mailed, newNonce, sent, signUp, who , tweak, ipHeader } from "./helpers";
 

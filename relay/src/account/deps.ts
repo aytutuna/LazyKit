@@ -1,6 +1,5 @@
 import { services } from "../services";
-import type { Deps } from "./core/store";
-import { DEFAULT_STAGES } from "./core/password";
+import { type Deps, DEFAULT_STAGES } from "@sharedkit/kit/auth";
 import { devMailUrl, devMailer } from "./dev";
 import { resendMailer } from "./resend";
 

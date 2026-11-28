@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { durableStore } from "./account";
-import { IdentityCore } from "./core/identity";
+import { IdentityCore } from "@sharedkit/kit/auth";
 
 export class Identity extends DurableObject<Cloudflare.Env> {
   private core: IdentityCore;

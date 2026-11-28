@@ -1,6 +1,6 @@
 mod common;
 
-use common::{escape, golden, unescape};
+use common::{escape, golden, golden_bytes, unescape};
 use lazy_pdf_syntax::{Lexer, Name, Number, Object, PdfString, ReadError};
 use sha2::{Digest, Sha256};
 
@@ -10,8 +10,8 @@ fn golden_files_are_the_ones_that_were_copied() {
     assert!(!sums.is_empty());
     for line in sums.lines() {
         let (sum, name) = line.split_once(" *").unwrap();
-        let file = golden(name);
-        let hex: String = Sha256::digest(file.as_bytes())
+        let file = golden_bytes(name);
+        let hex: String = Sha256::digest(&file)
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();

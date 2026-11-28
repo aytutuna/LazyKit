@@ -517,10 +517,13 @@ fn many_listed_objects_that_run_to_the_end_of_the_data_are_not_each_parsed_to_it
     }
     let started = Instant::now();
     let mut document = open(pdf.finish());
-    let saved = document.save_rewrite(&lazy_pdf_syntax::SaveOptions {
-        use_object_streams: false,
-        document_id: None,
-    });
+    let saved = document
+        .save_rewrite(&lazy_pdf_syntax::SaveOptions {
+            use_object_streams: false,
+            document_id: None,
+            security: None,
+        })
+        .unwrap();
     assert_eq!(
         open(saved.bytes).pages().len(),
         1,
@@ -549,10 +552,13 @@ fn many_members_that_run_to_the_end_of_their_object_stream_are_not_each_parsed_t
         );
     let started = Instant::now();
     let mut document = open(pdf.finish_without_xref());
-    let saved = document.save_rewrite(&lazy_pdf_syntax::SaveOptions {
-        use_object_streams: false,
-        document_id: None,
-    });
+    let saved = document
+        .save_rewrite(&lazy_pdf_syntax::SaveOptions {
+            use_object_streams: false,
+            document_id: None,
+            security: None,
+        })
+        .unwrap();
     assert_eq!(open(saved.bytes).pages().len(), 1);
     must_finish_within(Duration::from_secs(20), started);
 }
@@ -838,10 +844,13 @@ fn the_deepest_allowed_nesting_and_page_tree_fit_a_1_mb_stack() {
                     .iter()
                     .any(|r| r.contains("found by scanning"))
             );
-            let _ = document.save_rewrite(&lazy_pdf_syntax::SaveOptions {
-                use_object_streams: false,
-                document_id: None,
-            });
+            let _ = document
+                .save_rewrite(&lazy_pdf_syntax::SaveOptions {
+                    use_object_streams: false,
+                    document_id: None,
+                    security: None,
+                })
+                .unwrap();
         })
         .unwrap()
         .join()
@@ -878,10 +887,13 @@ fn streams_that_share_their_bytes_do_not_make_a_rewrite_grow_with_the_square() {
     }
     let file = pdf.finish();
     let mut document = open(file.clone());
-    let saved = document.save_rewrite(&lazy_pdf_syntax::SaveOptions {
-        use_object_streams: false,
-        document_id: None,
-    });
+    let saved = document
+        .save_rewrite(&lazy_pdf_syntax::SaveOptions {
+            use_object_streams: false,
+            document_id: None,
+            security: None,
+        })
+        .unwrap();
     assert!(saved.bytes.len() < 2 * file.len(), "{}", saved.bytes.len());
 }
 
@@ -973,10 +985,13 @@ fn streams_that_inflate_twice_are_not_decoded_for_a_rewrite() {
         "/Contents [20 0 R 21 0 R 22 0 R 23 0 R 24 0 R 25 0 R 26 0 R 27 0 R 28 0 R 29 0 R]",
     );
     let mut document = open(file);
-    let saved = document.save_rewrite(&lazy_pdf_syntax::SaveOptions {
-        use_object_streams: false,
-        document_id: None,
-    });
+    let saved = document
+        .save_rewrite(&lazy_pdf_syntax::SaveOptions {
+            use_object_streams: false,
+            document_id: None,
+            security: None,
+        })
+        .unwrap();
     must_finish_within(Duration::from_secs(2), started);
     let found = saved
         .bytes
