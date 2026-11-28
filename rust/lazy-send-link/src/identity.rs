@@ -25,7 +25,8 @@ pub struct Identity {
 }
 
 impl Identity {
-    /// A new key and a certificate for it, good for ten years.
+    /// A new key and a certificate for it, dated 2024 to 2124. Guests pin the key and never look at
+    /// the dates, so the certificate is only renewed to change its name.
     pub fn generate(name: &str) -> Result<Self, IdentityError> {
         let key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).map_err(failed)?;
         Self::self_signed(name, &key.serialize_der())
