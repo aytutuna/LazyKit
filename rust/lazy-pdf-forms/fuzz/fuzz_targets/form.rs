@@ -1,5 +1,6 @@
 #![no_main]
 
+use lazy_pdf_annots::{annotation, builder, flatten};
 use lazy_pdf_fonts::StandardFilters;
 use lazy_pdf_forms::{Form, detect};
 use lazy_pdf_syntax::Document;
@@ -22,5 +23,13 @@ fuzz_target!(|data: &[u8]| {
     let _ = form.export_csv();
     let _ = lazy_pdf_annots::fdf::write(&form.export_fdf(Some("a.pdf")));
     let _ = detect::detect(&mut doc);
+    // Annotations of any kind: read, drawn again from their keys, and flattened.
+    let pages = doc.pages();
+    for page in pages.iter() {
+        for a in annotation::read_page(&mut doc, page) {
+            let _ = builder::draw(&mut doc, &a.dict);
+        }
+    }
     let _ = form.flatten(&mut doc, None);
+    let _ = flatten::flatten_all(&mut doc, None);
 });

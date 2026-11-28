@@ -134,6 +134,9 @@ fn underline(doc: &mut Document, c: &mut Canvas, a: &Annotation, strike: bool) {
 fn squiggly(doc: &mut Document, c: &mut Canvas, a: &Annotation) {
     const STEP: f64 = 2.0;
     const MAX_STEPS: f64 = 20_000.0;
+    // The steps of all the quads together stay within one budget, so that a file with a million quads is not a
+    // minute of drawing (the reference only limits each quad).
+    let mut budget: usize = 200_000;
     c.transparency(doc, a.opacity, false);
     if !c.color(Some(a.color.as_deref().unwrap_or(&BLACK)), true) {
         return;
@@ -143,7 +146,8 @@ fn squiggly(doc: &mut Document, c: &mut Canvas, a: &Annotation) {
         let length = ((q[6] - q[4]) * (q[6] - q[4]) + (q[7] - q[5]) * (q[7] - q[5])).sqrt();
         let (dx, dy) = unit(q[6] - q[4], q[7] - q[5]);
         let (ux, uy) = unit(q[0] - q[4], q[1] - q[5]);
-        let steps = (length / STEP).ceil().min(MAX_STEPS) as usize;
+        let steps = ((length / STEP).ceil().min(MAX_STEPS) as usize).min(budget);
+        budget -= steps;
         for i in 0..=steps {
             let t = (i as f64 * STEP).min(length);
             let lift = if i % 2 == 0 { 0.4 } else { 1.8 };
@@ -155,6 +159,9 @@ fn squiggly(doc: &mut Document, c: &mut Canvas, a: &Annotation) {
             }
         }
         c.w.stroke();
+        if budget == 0 {
+            break;
+        }
     }
 }
 

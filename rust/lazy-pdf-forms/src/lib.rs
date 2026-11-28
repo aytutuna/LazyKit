@@ -1,5 +1,18 @@
 //! AcroForm forms: the field tree, filling and flattening, the AF functions of form actions and the blanks of a
 //! page.
+//!
+//! Differences from the reference engines that are meant to stay or are still open:
+//! - A field or widget written as a direct dictionary can be read but not changed; nothing names it.
+//! - Text that none of the form's fonts can show (and every right-to-left text) needs a font added to the file, which
+//!   waits for the font embedder and the line shaper: the call fails with `FormError::NoFont`. A standard font the
+//!   form lacks is added, as the reference does.
+//! - Authoring fields (`AddField` and the rest of the reference's author calls), button actions, FDF import and
+//!   reading blanks from the pixels of a scanned page are not ported yet.
+//! - Dates are read by a fixed list of patterns that stands for .NET's exact and loose parsers; a text only the loose
+//!   parser accepts (other layouts, other cultures) reads as no date.
+//! - Scripts are found in /AA actions of the field and its widgets, with /Next chains; the document-level script
+//!   listing of the reference is not ported.
+//!
 //! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
 
 pub mod appearance;
