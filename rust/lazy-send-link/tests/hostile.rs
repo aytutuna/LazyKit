@@ -332,7 +332,7 @@ async fn an_approval_that_fails_leaves_nothing_counted_and_nobody_paired() {
 #[tokio::test]
 async fn a_guest_that_hangs_up_while_the_person_decides_is_not_paired() {
     let rig = Rig::start().await;
-    *rig.events.delay.lock().unwrap() = Duration::from_millis(800);
+    *rig.events.delay.lock().unwrap() = Duration::from_secs(5);
     let offer = rig.host.open_pairing(vec!["127.0.0.1".into()]).unwrap();
     let body = format!(
         "{{\"token\":\"{}\",\"phoneId\":\"abcdefgh12\",\"phoneName\":\"Gone\",\"platform\":\"windows\",\"appVersion\":\"1\"}}",
@@ -350,8 +350,13 @@ async fn a_guest_that_hangs_up_while_the_person_decides_is_not_paired() {
     }
     let _ = tls.shutdown().await;
     drop(tls);
-    tokio::time::sleep(Duration::from_millis(1200)).await;
-    settled(&rig).await;
+    // The question is still open for seconds, but the request ends as soon as the guest is gone.
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    assert_eq!(
+        rig.host.awaiting_approval(),
+        0,
+        "still waiting for a guest that is gone"
+    );
     assert!(
         rig.host.devices().is_empty(),
         "paired with a guest that was gone"
