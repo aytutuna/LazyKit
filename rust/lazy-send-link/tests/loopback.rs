@@ -791,3 +791,56 @@ async fn a_gallery_file_already_in_its_folder_is_noted_and_not_downloaded() {
     assert!(rig.host.outbox().pending(&phone.id).is_empty());
     assert!(GalleryIndex::open(dest.path().join("guest-index")).contains(&record.id, "asset-9"));
 }
+
+#[tokio::test]
+async fn looking_for_a_copy_of_a_big_file_does_not_hold_up_the_other_connections() {
+    let rig = Rig::start().await;
+    let phone = guest("Test iPhone");
+    let record = pair(&rig, &phone).await;
+    let size = 96 * 1024 * 1024;
+    let folder = rig
+        .received()
+        .join("Test iPhone")
+        .join("Gallery")
+        .join("2026-03");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("big.mov"), vec![1u8; size]).unwrap();
+    let client = Connector::new(record, &phone.id).connect().await.unwrap();
+    // The longest time between two ticks of a task that only sleeps is the time the runtime stood still.
+    let origin = std::time::Instant::now();
+    let last = Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let longest = Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let (seen, gap) = (last.clone(), longest.clone());
+    let ticker = tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+            let now = origin.elapsed().as_millis() as u64;
+            gap.fetch_max(
+                now - seen.load(std::sync::atomic::Ordering::SeqCst),
+                std::sync::atomic::Ordering::SeqCst,
+            );
+            seen.store(now, std::sync::atomic::Ordering::SeqCst);
+        }
+    });
+    // The same size under another content: the host has to hash the file it holds to tell.
+    let request = proto::ItemRequest {
+        kind: "file".into(),
+        name: Some("big.mov".into()),
+        size: Some(size as i64),
+        modified: Some("2026-03-15T10:20:30Z".into()),
+        source_id: Some("asset-big".into()),
+        sha256: Some(proto::hex(&[7u8; 32])),
+        ..Default::default()
+    };
+    let state = client.post_item(&request).await.unwrap();
+    ticker.abort();
+    assert!(!state.done);
+    // A stall that ended with the answer is not seen by the ticker, which never got to run again.
+    let after =
+        origin.elapsed().as_millis() as u64 - last.load(std::sync::atomic::Ordering::SeqCst);
+    let stood = longest.load(std::sync::atomic::Ordering::SeqCst).max(after);
+    assert!(
+        stood < 300,
+        "the runtime stood still for {stood} ms while the file was hashed"
+    );
+}

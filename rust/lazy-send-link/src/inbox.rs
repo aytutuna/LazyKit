@@ -281,7 +281,14 @@ impl Inbox {
         let clean_name = names::clean_file_name(request.name.as_deref().unwrap_or(""), "file");
         // A guest that lost its record of what it sent (a reinstall) offers its library again; what is already here is only noted.
         if let Some(listed) = request.source_id.as_deref()
-            && names::has_copy(&folder, &clean_name, size, sha256.as_deref())
+            && {
+                let (dir, name, want) = (folder.clone(), clean_name.clone(), sha256.clone());
+                tokio::task::spawn_blocking(move || {
+                    names::has_copy(&dir, &name, size, want.as_deref())
+                })
+                .await
+                .unwrap_or(false)
+            }
         {
             let _ = self.index.add(&device.id, listed);
             return Ok((duplicate(size), false));
