@@ -1203,6 +1203,7 @@ dependencies = [
 name = "lazy-pdf-annots"
 version = "0.1.0"
 dependencies = [
+ "getrandom 0.4.3",
  "lazy-pdf-crypt",
  "lazy-pdf-filters",
  "lazy-pdf-fonts",

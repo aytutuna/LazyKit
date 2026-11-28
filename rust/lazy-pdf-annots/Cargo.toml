@@ -9,8 +9,13 @@ publish.workspace = true
 [dependencies]
 lazy-pdf-fonts = { path = "../lazy-pdf-fonts" }
 miniz_oxide = "0.9"
+getrandom = "0.4"
 lazy-pdf-syntax = { path = "../lazy-pdf-syntax" }
 
 [dev-dependencies]
 lazy-pdf-filters = { path = "../lazy-pdf-filters" }
 lazy-pdf-crypt = { path = "../lazy-pdf-crypt" }
+
+# The browser has random bytes but, for the file, no clock this crate may read.
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+getrandom = { version = "0.4", features = ["wasm_js"] }
