@@ -568,9 +568,12 @@ impl Rewriter<'_> {
     /// The first /ID string: a given one, else the file's own, which names the document across its versions
     /// (ISO 32000-1 14.4.1), else one made from the content.
     fn first_id(&mut self, written: &[u8], keep: bool) -> Vec<u8> {
-        // The older handlers make their key from the first string, so a kept handler keeps it.
+        // The older handlers make their key from the first string, so a kept handler keeps it, and a new one decides.
         if keep {
             return self.document.first_id().unwrap_or_default();
+        }
+        if let Some(id) = self.options.security.as_ref().and_then(|s| s.document_id()) {
+            return id.to_vec();
         }
         if let Some(id) = &self.options.document_id {
             return id.clone();

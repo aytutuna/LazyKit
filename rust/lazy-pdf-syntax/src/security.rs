@@ -18,6 +18,18 @@ pub trait Security: Send + Sync + fmt::Debug {
     /// The revision of the standard handler. A file with 4 is written as PDF 1.6 at least, with 5 or more as 1.7.
     fn revision(&self) -> i32;
 
+    /// The first /ID string the handler's key was made with; a file locked with it has to carry the same one, or
+    /// nobody can open it.
+    fn document_id(&self) -> Option<&[u8]> {
+        None
+    }
+
+    /// Whether the password that opened the file leaves its permissions binding: the user's, with /P restricting
+    /// something. Changing or removing the encryption of such a file is refused.
+    fn restricts_reader(&self) -> bool {
+        false
+    }
+
     fn decrypt_string(&self, number: u32, generation: u16, data: &[u8]) -> Vec<u8>;
 
     fn decrypt_stream(&self, number: u32, generation: u16, data: &[u8], dict: &Dict) -> Vec<u8>;

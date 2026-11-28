@@ -74,6 +74,7 @@ pub struct Standard {
     streams: Method,
     embedded: Method,
     filters: Vec<(Vec<u8>, Method)>,
+    id: Vec<u8>,
 }
 
 // The key stays out of every message.
@@ -186,12 +187,14 @@ impl Standard {
             streams,
             embedded,
             filters,
+            id: first_id.to_vec(),
         }))
     }
 
     /// A handler for a new file. An empty `owner` password becomes random bytes nobody knows, so the permissions bind
     /// everyone who opens the file. `first_id` is the first string of the trailer's /ID, which
-    /// [`Strength::Aes128`] mixes into the key; save with the same one as the document id.
+    /// [`Strength::Aes128`] mixes into the key. A save with this handler writes that string as the document's first
+    /// /ID, whatever else it was given, so the file opens.
     pub fn create(
         user: &str,
         owner: &str,
@@ -203,7 +206,7 @@ impl Standard {
         let p = (0xFFFF_F0C0u32 | (permissions.0 & Permissions::ALL.0)) as i32;
         match strength {
             Strength::Aes128 => create_aes128(user, owner, p, first_id),
-            Strength::Aes256 => create_aes256(user, owner, p),
+            Strength::Aes256 => create_aes256(user, owner, p, first_id),
         }
     }
 
@@ -299,6 +302,14 @@ impl Security for Standard {
 
     fn revision(&self) -> i32 {
         self.revision
+    }
+
+    fn document_id(&self) -> Option<&[u8]> {
+        Some(&self.id)
+    }
+
+    fn restricts_reader(&self) -> bool {
+        !self.opened_as_owner && self.permissions() != Permissions::ALL
     }
 
     fn decrypt_string(&self, number: u32, generation: u16, data: &[u8]) -> Vec<u8> {
@@ -519,7 +530,7 @@ fn hex(bytes: Vec<u8>) -> Object {
     Object::String(PdfString { bytes, hex: true })
 }
 
-fn create_aes256(user: &str, owner: &str, p: i32) -> Standard {
+fn create_aes256(user: &str, owner: &str, p: i32, id: &[u8]) -> Standard {
     let user = passwords::prepare(user);
     let mut owner = passwords::prepare(owner);
     let file_key = random_bytes(32);
@@ -548,7 +559,7 @@ fn create_aes256(user: &str, owner: &str, p: i32) -> Standard {
     dictionary.add(Name::new("UE"), hex(ue));
     dictionary.add(Name::new("Perms"), hex(perms));
     dictionary.add(Name::new("EncryptMetadata"), Object::Bool(true));
-    new_handler(dictionary, file_key, 6, p, Method::Aes256)
+    new_handler(dictionary, file_key, 6, p, Method::Aes256, id)
 }
 
 fn create_aes128(user: &str, owner: &str, p: i32, id: &[u8]) -> Standard {
@@ -566,10 +577,17 @@ fn create_aes128(user: &str, owner: &str, p: i32, id: &[u8]) -> Standard {
     u.extend_from_slice(&[0; 16]);
 
     let dictionary = standard_dictionary(4, 4, 128, p, o, u, "AESV2", 16);
-    new_handler(dictionary, key, 4, p, Method::Aes128)
+    new_handler(dictionary, key, 4, p, Method::Aes128, id)
 }
 
-fn new_handler(dictionary: Dict, key: Vec<u8>, revision: i32, p: i32, method: Method) -> Standard {
+fn new_handler(
+    dictionary: Dict,
+    key: Vec<u8>,
+    revision: i32,
+    p: i32,
+    method: Method,
+    id: &[u8],
+) -> Standard {
     Standard {
         dictionary,
         key,
@@ -582,6 +600,7 @@ fn new_handler(dictionary: Dict, key: Vec<u8>, revision: i32, p: i32, method: Me
         streams: method,
         embedded: method,
         filters: vec![(b"StdCF".to_vec(), method)],
+        id: id.to_vec(),
     }
 }
 

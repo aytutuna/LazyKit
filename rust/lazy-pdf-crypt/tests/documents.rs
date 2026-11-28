@@ -433,3 +433,54 @@ fn an_encrypt_entry_that_names_nothing_usable_is_damage() {
 
     assert_eq!(refused.problem, Problem::Damaged);
 }
+
+fn no_id_file() -> Vec<u8> {
+    let mut file = File::new("1.4");
+    file.obj(1, "<</Type /Catalog /Pages 2 0 R>>")
+        .obj(
+            2,
+            "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 300]>>",
+        )
+        .obj(3, "<</Type /Page /Parent 2 0 R /Contents 4 0 R>>")
+        .stream(4, "", CONTENT.as_bytes())
+        .obj(5, &format!("<</Title ({TITLE})>>"));
+    file.finish("/Root 1 0 R /Info 5 0 R")
+}
+
+#[test]
+fn a_handler_made_for_a_file_without_an_id_still_opens_it() {
+    for id in [&[][..], &ID[..]] {
+        let mut document = Document::open(no_id_file(), Box::new(TestFilters)).unwrap();
+        let handler = Standard::create("user", "owner", Permissions::ALL, Strength::Aes128, id);
+
+        let saved = document
+            .save_rewrite(&SaveOptions {
+                security: Some(Arc::new(handler)),
+                ..SaveOptions::default()
+            })
+            .bytes;
+
+        for password in ["user", "owner"] {
+            let mut again = open(saved.clone(), password);
+            assert_eq!(title(&mut again), TITLE.as_bytes());
+        }
+    }
+}
+
+#[test]
+fn the_id_the_handler_was_made_with_beats_the_one_given_to_the_save() {
+    let mut document = Document::open(plain_file(), Box::new(TestFilters)).unwrap();
+    let handler = Standard::create("user", "owner", Permissions::ALL, Strength::Aes128, &ID);
+
+    let saved = document
+        .save_rewrite(&SaveOptions {
+            document_id: Some(vec![9; 16]),
+            security: Some(Arc::new(handler)),
+            ..SaveOptions::default()
+        })
+        .bytes;
+
+    let mut again = open(saved, "user");
+    assert_eq!(again.id()[0], ID);
+    assert_eq!(title(&mut again), TITLE.as_bytes());
+}
