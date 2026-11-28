@@ -412,3 +412,15 @@ fn the_script_and_function_ops_are_the_golden_file() {
     }
     assert_eq!(checked, 129);
 }
+
+// The fuzzer starts from the standard form; the file is made here so that it follows the fixture.
+#[test]
+fn the_fuzz_seed_is_the_standard_form() {
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fuzz/seeds/form/standard.pdf");
+    let bytes = common::fixtures::standard("");
+    if std::env::var_os("LAZY_WRITE_SEED").is_some() {
+        std::fs::write(&path, &bytes).unwrap();
+    }
+    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+}
