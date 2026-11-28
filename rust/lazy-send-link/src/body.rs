@@ -52,6 +52,13 @@ impl<'a> Body<'a> {
         &mut *self.stream
     }
 
+    /// Resolves when the other side has closed the connection (or it broke), reading and dropping
+    /// whatever else it sends. For waiting on a person while the guest may give up.
+    pub async fn closed(&mut self) {
+        let mut buf = [0u8; 512];
+        while matches!(self.stream.read(&mut buf).await, Ok(n) if n > 0) {}
+    }
+
     /// The bytes not read yet.
     pub fn remaining(&self) -> u64 {
         self.remaining

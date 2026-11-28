@@ -32,6 +32,11 @@ impl Drop for Temp {
 
 #[derive(Default)]
 pub struct Events {
+    /// How long the person takes to answer.
+    pub delay: Mutex<std::time::Duration>,
+    /// The approval question fails.
+    pub fail: std::sync::atomic::AtomicBool,
+    pub settled: std::sync::atomic::AtomicUsize,
     pub approve: Mutex<Option<bool>>,
     pub asked: Mutex<Vec<(String, String)>>,
     pub texts: Mutex<Vec<ReceivedItem>>,
@@ -47,7 +52,18 @@ impl HostEvents for Events {
             .lock()
             .unwrap()
             .push((request.phone_name.clone(), match_code.into()));
+        let delay = *self.delay.lock().unwrap();
+        tokio::time::sleep(delay).await;
+        assert!(
+            !self.fail.load(std::sync::atomic::Ordering::SeqCst),
+            "the approval dialog failed"
+        );
         self.approve.lock().unwrap().unwrap_or(true)
+    }
+
+    fn approval_settled(&self) {
+        self.settled
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     }
 
     fn device_paired(&self, device: &PairedDevice) {

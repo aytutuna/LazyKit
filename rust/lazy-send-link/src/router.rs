@@ -275,13 +275,12 @@ impl Router {
             return Ok(bad_request());
         }
         // Counted from before the token is used until the guest is stored (or refused), so the host
-        // never stops listening in between.
-        self.awaiting_approval.fetch_add(1, Ordering::SeqCst);
+        // never stops listening in between. The guard settles it however this ends.
+        let approval = Approval::begin(self);
         let peer = Some(Peer::from(remote));
         match session.redeem(Some(&pair.token), now, peer) {
             RedeemResult::Accepted => {}
             other => {
-                self.settle_approval();
                 return Ok(match other {
                     RedeemResult::WrongToken => {
                         self.limiter.record_failure(remote, now);
@@ -303,27 +302,22 @@ impl Router {
             Some(code) => match_code(&self.fingerprint, &code),
             None => check_code(&self.fingerprint),
         };
-        let reply = self.approve_and_pair(pair, &digits).await;
-        if reply.written.is_none() {
-            self.settle_approval();
-        }
-        Ok(reply)
-    }
-
-    fn settle_approval(&self) {
-        self.awaiting_approval.fetch_sub(1, Ordering::SeqCst);
-        self.events.approval_settled();
+        Ok(self.approve_and_pair(pair, &digits, body, approval).await)
     }
 
     async fn approve_and_pair(
         self: &Arc<Self>,
         pair: proto::PairRequest,
         digits: &str,
+        body: &mut Body<'_>,
+        mut approval: Approval,
     ) -> Response {
         let asked = self.events.approve_pairing(&pair, digits);
-        let approved = tokio::time::timeout(self.approval_timeout, asked)
-            .await
-            .unwrap_or(false);
+        // A guest that hangs up while the person decides is not paired: nobody would hold the secret.
+        let approved = tokio::select! {
+            answer = tokio::time::timeout(self.approval_timeout, asked) => answer.unwrap_or(false),
+            () = body.closed() => false,
+        };
         if !approved {
             return Response::error(403, ErrorBody::declined());
         }
@@ -349,17 +343,10 @@ impl Router {
                 device_secret: secret,
             },
         );
-        // The guest counts as paired once it has the secret; when the reply never got to it, it is forgotten again.
-        let router = self.clone();
-        let id = pair.phone_id;
-        reply.written = Some(Box::new(move |delivered| {
-            if !delivered {
-                router.devices.remove(&id);
-            } else if let Some(device) = router.devices.devices().into_iter().find(|d| d.id == id) {
-                router.events.device_paired(&device);
-            }
-            router.settle_approval();
-        }));
+        // The guest counts as paired once it has the secret; when the reply never got to it (or was
+        // dropped before it was written), it is forgotten again when the guard goes.
+        approval.paired = Some(pair.phone_id);
+        reply.written = Some(Box::new(move |delivered| approval.finish(delivered)));
         reply
     }
 
@@ -705,5 +692,46 @@ impl Router {
         };
         self.outbox.acknowledge(&device.id, id);
         Response::empty(204)
+    }
+}
+
+// A pairing request that presented a valid token and has not ended yet.
+struct Approval {
+    router: Arc<Router>,
+    // The guest stored before its reply was written; forgotten again unless the reply got through.
+    paired: Option<String>,
+}
+
+impl Approval {
+    fn begin(router: &Arc<Router>) -> Self {
+        router.awaiting_approval.fetch_add(1, Ordering::SeqCst);
+        Self {
+            router: router.clone(),
+            paired: None,
+        }
+    }
+
+    fn finish(mut self, delivered: bool) {
+        if delivered
+            && let Some(id) = self.paired.take()
+            && let Some(device) = self
+                .router
+                .devices
+                .devices()
+                .into_iter()
+                .find(|d| d.id == id)
+        {
+            self.router.events.device_paired(&device);
+        }
+    }
+}
+
+impl Drop for Approval {
+    fn drop(&mut self) {
+        if let Some(id) = self.paired.take() {
+            self.router.devices.remove(&id);
+        }
+        self.router.awaiting_approval.fetch_sub(1, Ordering::SeqCst);
+        self.router.events.approval_settled();
     }
 }

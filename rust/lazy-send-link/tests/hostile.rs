@@ -296,3 +296,64 @@ fn any_text_becomes_a_safe_name_and_dates_round_trip() {
         assert_eq!(names::parse_iso(&names::format_iso(ms)), Some(ms));
     }
 }
+
+async fn settled(rig: &Rig) {
+    for _ in 0..100 {
+        if rig.host.awaiting_approval() == 0
+            && rig.events.settled.load(std::sync::atomic::Ordering::SeqCst) > 0
+        {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!(
+        "the approval never settled: {} waiting",
+        rig.host.awaiting_approval()
+    );
+}
+
+#[tokio::test]
+async fn an_approval_that_fails_leaves_nothing_counted_and_nobody_paired() {
+    let rig = Rig::start().await;
+    rig.events
+        .fail
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let offer = rig.host.open_pairing(vec!["127.0.0.1".into()]).unwrap();
+    assert!(
+        guest("Test iPhone")
+            .pair_with_link(&offer.uri)
+            .await
+            .is_err()
+    );
+    settled(&rig).await;
+    assert!(rig.host.devices().is_empty());
+}
+
+#[tokio::test]
+async fn a_guest_that_hangs_up_while_the_person_decides_is_not_paired() {
+    let rig = Rig::start().await;
+    *rig.events.delay.lock().unwrap() = Duration::from_millis(800);
+    let offer = rig.host.open_pairing(vec!["127.0.0.1".into()]).unwrap();
+    let body = format!(
+        "{{\"token\":\"{}\",\"phoneId\":\"abcdefgh12\",\"phoneName\":\"Gone\",\"platform\":\"windows\",\"appVersion\":\"1\"}}",
+        offer.uri.token
+    );
+    let request = format!(
+        "POST /v1/pair HTTP/1.1\r\nHost: x\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    let mut tls = connect(rig.port, rig.host.fingerprint()).await.unwrap();
+    tls.write_all(request.as_bytes()).await.unwrap();
+    tls.flush().await.unwrap();
+    while rig.events.asked.lock().unwrap().is_empty() {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let _ = tls.shutdown().await;
+    drop(tls);
+    tokio::time::sleep(Duration::from_millis(1200)).await;
+    settled(&rig).await;
+    assert!(
+        rig.host.devices().is_empty(),
+        "paired with a guest that was gone"
+    );
+}
