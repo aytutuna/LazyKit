@@ -5,7 +5,9 @@ mod common;
 use common::{Rig, Temp, guest, pattern};
 use lazy_link::{match_code, spaced};
 use lazy_send_link::client::{Credentials, LinkClient};
-use lazy_send_link::guest::{Connector, FileOptions, GalleryAsset, Receiver, Sender};
+use lazy_send_link::guest::{
+    Connector, FileOptions, GalleryAsset, Received, Receiver, Sender, Taken,
+};
 use lazy_send_link::store::{GalleryIndex, system_clock};
 use lazy_send_link::{Guest, HostRecord, proto};
 use std::sync::Arc;
@@ -471,11 +473,12 @@ async fn the_outbox_hands_text_links_and_files_to_a_guest_that_acknowledges_them
         Arc::new(|_| 0),
     );
     let client = Connector::new(record, &phone.id).connect().await.unwrap();
-    let got = receiver.collect(&client, "Test PC", 0).await.unwrap();
-    assert_eq!(got.items.len(), 3);
-    assert!(!got.more);
+    let (batch, more) = receiver.collect_vec(&client, "Test PC", 0).await;
+    let got = items_of(batch);
+    assert_eq!(got.len(), 3);
+    assert!(!more.unwrap());
     assert!(rig.host.outbox().pending(&phone.id).is_empty());
-    let file = got.items.iter().find_map(|r| match r {
+    let file = got.iter().find_map(|r| match r {
         lazy_send_link::guest::Received::File {
             path, source_id, ..
         } => Some((path.clone(), source_id.clone())),
@@ -512,8 +515,8 @@ async fn the_outbox_hands_text_links_and_files_to_a_guest_that_acknowledges_them
             false,
         )
         .unwrap();
-    let again = receiver.collect(&client, "Test PC", 0).await.unwrap();
-    assert!(again.items.is_empty());
+    let (again, _) = receiver.collect_vec(&client, "Test PC", 0).await;
+    assert!(again.is_empty());
     assert!(rig.host.outbox().pending(&phone.id).is_empty());
 }
 
@@ -648,4 +651,143 @@ async fn one_listener_answers_on_ipv4_and_ipv6() {
         assert!(v6.health().await.is_ok());
     }
     host.stop().await;
+}
+
+fn items_of(taken: Vec<Taken>) -> Vec<Received> {
+    taken
+        .into_iter()
+        .filter_map(|t| match t {
+            Taken::Item(item) => Some(item),
+            Taken::Failed { .. } => None,
+        })
+        .collect()
+}
+
+fn receiver_in(dir: &Temp, host_id: &str) -> Receiver {
+    let index = Arc::new(GalleryIndex::open(dir.path().join("guest-index")));
+    Receiver::new(
+        dir.path().join("got"),
+        index,
+        host_id,
+        system_clock(),
+        Arc::new(|_| 0),
+    )
+}
+
+#[tokio::test]
+async fn a_file_that_changed_after_it_was_queued_is_reported_and_does_not_block_the_rest() {
+    let rig = Rig::start().await;
+    let phone = guest("Test iPhone");
+    let record = pair(&rig, &phone).await;
+    let src = Temp::new("src");
+    let path = src.path().join("edited.bin");
+    std::fs::write(&path, pattern(5000)).unwrap();
+    rig.host.queue_text(&phone.id, "first", false).unwrap();
+    rig.host
+        .queue_file(&phone.id, &path, None, None, None, false)
+        .unwrap();
+    rig.host.queue_text(&phone.id, "last", false).unwrap();
+    std::fs::write(&path, pattern(10)).unwrap();
+
+    let dest = Temp::new("dest");
+    let mut receiver = receiver_in(&dest, &record.id);
+    let client = Connector::new(record, &phone.id).connect().await.unwrap();
+    let (taken, more) = receiver.collect_vec(&client, "Test PC", 0).await;
+    assert!(!more.unwrap());
+    assert_eq!(taken.len(), 3);
+    assert!(matches!(&taken[0], Taken::Item(Received::Text { text, .. }) if text == "first"));
+    assert!(matches!(&taken[1], Taken::Failed { why, .. } if why.contains("changed")));
+    assert!(matches!(&taken[2], Taken::Item(Received::Text { text, .. }) if text == "last"));
+    assert!(rig.host.outbox().pending(&phone.id).is_empty());
+    let (again, more) = receiver.collect_vec(&client, "Test PC", 0).await;
+    assert!(again.is_empty() && !more.unwrap());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_text_whose_acknowledgement_was_lost_is_not_delivered_twice() {
+    let rig = Rig::start().await;
+    let phone = guest("Test iPhone");
+    let record = pair(&rig, &phone).await;
+    rig.host.queue_text(&phone.id, "once", false).unwrap();
+    let dest = Temp::new("dest");
+    let mut receiver = receiver_in(&dest, &record.id);
+    let client = Connector::new(record.clone(), &phone.id)
+        .connect()
+        .await
+        .unwrap();
+    let mut delivered = 0;
+    let handle = tokio::runtime::Handle::current();
+    let host = &rig.host;
+    let first = receiver
+        .collect(&client, "Test PC", 0, &mut |t| {
+            delivered += usize::from(matches!(t, Taken::Item(_)));
+            // The host goes away before the acknowledgement is sent.
+            tokio::task::block_in_place(|| handle.block_on(host.stop()));
+        })
+        .await;
+    assert!(first.is_err());
+    assert_eq!(rig.host.outbox().pending(&phone.id).len(), 1);
+    let port = rig
+        .host
+        .start(0, Some("127.0.0.1".parse().unwrap()))
+        .await
+        .unwrap();
+    let client = LinkClient::new(
+        "127.0.0.1",
+        port,
+        Some(record.fingerprint),
+        Some(Credentials {
+            device_id: phone.id.clone(),
+            secret: record.secret,
+        }),
+    )
+    .unwrap();
+    receiver
+        .collect(&client, "Test PC", 0, &mut |t| {
+            delivered += usize::from(matches!(t, Taken::Item(_)))
+        })
+        .await
+        .unwrap();
+    assert_eq!(delivered, 1);
+    assert!(rig.host.outbox().pending(&phone.id).is_empty());
+}
+
+#[tokio::test]
+async fn a_gallery_file_already_in_its_folder_is_noted_and_not_downloaded() {
+    let rig = Rig::start().await;
+    let phone = guest("Test iPhone");
+    let record = pair(&rig, &phone).await;
+    let src = Temp::new("src");
+    let path = src.path().join("p.jpg");
+    std::fs::write(&path, pattern(3000)).unwrap();
+    let taken_at = lazy_send_link::names::parse_iso("2026-03-15T10:20:30Z").unwrap();
+    rig.host
+        .queue_file(
+            &phone.id,
+            &path,
+            None,
+            Some("asset-9"),
+            Some(taken_at),
+            false,
+        )
+        .unwrap();
+    let dest = Temp::new("dest");
+    let folder = dest
+        .path()
+        .join("got")
+        .join("Test PC")
+        .join("Gallery")
+        .join("2026-03");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("p.jpg"), pattern(3000)).unwrap();
+    let mut receiver = receiver_in(&dest, &record.id);
+    let client = Connector::new(record.clone(), &phone.id)
+        .connect()
+        .await
+        .unwrap();
+    let (taken, _) = receiver.collect_vec(&client, "Test PC", 0).await;
+    assert!(taken.is_empty());
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1);
+    assert!(rig.host.outbox().pending(&phone.id).is_empty());
+    assert!(GalleryIndex::open(dest.path().join("guest-index")).contains(&record.id, "asset-9"));
 }

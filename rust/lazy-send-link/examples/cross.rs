@@ -6,7 +6,7 @@
 use async_trait::async_trait;
 use lazy_link::parse_pairing_uri;
 use lazy_send_link::guest::{
-    Collected, Connector, FileOptions, GalleryAsset, Received, Receiver, Sender,
+    Connector, FileOptions, GalleryAsset, Received, Receiver, Sender, Taken,
 };
 use lazy_send_link::inbox::ReceivedFile;
 use lazy_send_link::store::{GalleryIndex, PairedDevice, ReceivedItem, system_clock};
@@ -205,18 +205,25 @@ async fn run_host(a: HashMap<String, String>) {
     host.stop().await;
 }
 
-fn collected_json(collected: &Collected) -> Vec<Value> {
-    collected
-        .items
-        .iter()
-        .map(|r| match r {
-            Received::Text { text, clip, .. } => json!({"kind": "text", "text": text, "clip": clip}),
-            Received::Link { url, clip, .. } => json!({"kind": "link", "url": url, "clip": clip}),
-            Received::File { path, size, source_id, clip, .. } => {
-                json!({"kind": "file", "path": path, "size": size, "sourceId": source_id, "clip": clip})
-            }
-        })
-        .collect()
+fn taken_json(taken: &Taken) -> Value {
+    match taken {
+        Taken::Item(Received::Text { text, clip, .. }) => {
+            json!({"kind": "text", "text": text, "clip": clip})
+        }
+        Taken::Item(Received::Link { url, clip, .. }) => {
+            json!({"kind": "link", "url": url, "clip": clip})
+        }
+        Taken::Item(Received::File {
+            path,
+            size,
+            source_id,
+            clip,
+            ..
+        }) => {
+            json!({"kind": "file", "path": path, "size": size, "sourceId": source_id, "clip": clip})
+        }
+        Taken::Failed { id, why } => json!({"kind": "failed", "id": id, "why": why}),
+    }
 }
 
 async fn run_guest(a: HashMap<String, String>) {
@@ -367,13 +374,12 @@ async fn run_guest(a: HashMap<String, String>) {
             .unwrap();
         let mut all = Vec::new();
         loop {
-            let got = receiver.collect(&client, &record.name, 0).await.unwrap();
-            all.extend(collected_json(&got));
-            if !got.more {
+            let (taken, more) = receiver.collect_vec(&client, &record.name, 0).await;
+            all.extend(taken.iter().map(taken_json));
+            if !more.unwrap() {
                 break;
             }
         }
-        // What the host queues again after an acknowledgement was lost is only acknowledged.
         result["collected"] = all.into();
     }
     result["cut"] = cut.load(Ordering::SeqCst).into();

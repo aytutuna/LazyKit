@@ -528,23 +528,40 @@ pub enum Received {
     },
 }
 
-#[derive(Debug, Default)]
-pub struct Collected {
-    pub items: Vec<Received>,
-    /// The host holds more than one answer carries; ask again.
-    pub more: bool,
+/// What one item of the outbox came to. Each is handed over as it arrives, before the next one is
+/// looked at, so a failure later in the batch loses nothing.
+#[derive(Debug, Clone)]
+pub enum Taken {
+    Item(Received),
+    /// An item that cannot be received however often it is asked for (the file changed after it was
+    /// queued, it is gone, it is empty). It has been acknowledged, so it does not block the queue.
+    Failed {
+        id: String,
+        why: String,
+    },
 }
 
 /// Takes what waits in a host's outbox: texts and links as they are, files into
 /// `<root>/<host name>/` (a gallery file, one with a source id, into `Gallery/YYYY-MM/`), continued
-/// with `Range` after a drop, and acknowledges each item once it is stored.
+/// with `Range` after a drop, and acknowledges each item once it is stored or cannot be.
 pub struct Receiver {
     root: PathBuf,
     index: Arc<GalleryIndex>,
     host_id: String,
     clock: Clock,
     local_offset: LocalOffset,
-    finished: VecDeque<String>,
+    handled: VecDeque<String>,
+}
+
+enum Fail {
+    Link(LinkError),
+    Local(std::io::Error),
+}
+
+impl From<LinkError> for Fail {
+    fn from(e: LinkError) -> Self {
+        Self::Link(e)
+    }
 }
 
 impl Receiver {
@@ -561,21 +578,29 @@ impl Receiver {
             host_id: host_id.into(),
             clock,
             local_offset,
-            finished: VecDeque::new(),
+            handled: VecDeque::new(),
         }
     }
 
+    fn remember(&mut self, id: &str) {
+        self.handled.push_back(id.to_string());
+        if self.handled.len() > FINISHED_KEPT {
+            self.handled.pop_front();
+        }
+    }
+
+    /// Asks the host once and takes everything in the answer, calling `on_item` for each item as
+    /// it is done. Returns whether the host holds more than the answer carried; ask again then.
+    /// A network failure (or a full disk) leaves the rest queued and is returned; what was taken
+    /// before it has been handed over already.
     pub async fn collect(
         &mut self,
         client: &LinkClient,
         host_name: &str,
         wait_seconds: u64,
-    ) -> Result<Collected, LinkError> {
+        on_item: &mut (dyn FnMut(Taken) + Send),
+    ) -> Result<bool, LinkError> {
         let reply = client.outbox(wait_seconds).await?;
-        let mut collected = Collected {
-            more: reply.more == Some(true),
-            ..Default::default()
-        };
         let host_dir = self
             .root
             .join(names::clean_file_name(host_name, "Computer"));
@@ -583,83 +608,143 @@ impl Receiver {
             if !proto::is_valid_id(&item.id) {
                 continue;
             }
+            let id = item.id.clone();
+            let fail = |why: &str| Taken::Failed {
+                id: id.clone(),
+                why: why.into(),
+            };
             let clip = item.clip == Some(true);
             let gallery = item
                 .source_id
-                .as_deref()
+                .clone()
                 .filter(|s| proto::is_valid_source_id(s));
-            let received = match item.kind.as_str() {
-                proto::KIND_TEXT => {
-                    item.text
-                        .clone()
-                        .filter(|t| !t.is_empty())
-                        .map(|text| Received::Text {
-                            id: item.id.clone(),
-                            text,
-                            clip,
-                        })
-                }
-                proto::KIND_LINK => item
-                    .url
-                    .clone()
-                    .filter(|u| proto::is_acceptable_url(u))
-                    .map(|url| Received::Link {
-                        id: item.id.clone(),
-                        url,
+            // A repeat after a lost acknowledgement is only acknowledged.
+            let done = self.handled.contains(&id)
+                || (item.kind == proto::KIND_FILE
+                    && gallery
+                        .as_deref()
+                        .is_some_and(|s| self.index.contains(&self.host_id, s)));
+            if done {
+                client.acknowledge(&id).await?;
+                continue;
+            }
+            let taken = match item.kind.as_str() {
+                proto::KIND_TEXT => match item.text.clone().filter(|t| !t.is_empty()) {
+                    Some(text) => Taken::Item(Received::Text {
+                        id: id.clone(),
+                        text,
                         clip,
                     }),
-                proto::KIND_FILE => {
-                    if self.finished.contains(&item.id)
-                        || gallery.is_some_and(|s| self.index.contains(&self.host_id, s))
-                    {
-                        // The acknowledgement was lost: only acknowledge again.
-                        client.acknowledge(&item.id).await?;
-                        continue;
+                    None => fail("an empty text"),
+                },
+                proto::KIND_LINK => {
+                    match item.url.clone().filter(|u| proto::is_acceptable_url(u)) {
+                        Some(url) => Taken::Item(Received::Link {
+                            id: id.clone(),
+                            url,
+                            clip,
+                        }),
+                        None => fail("an address that is not http or https"),
                     }
-                    let size = item.size.filter(|&s| s >= 0).map(|s| s as u64);
-                    let Some(size) = size else { continue };
-                    let taken = item
+                }
+                proto::KIND_FILE => {
+                    let Some(size) = item.size.filter(|&s| s >= 0).map(|s| s as u64) else {
+                        client.acknowledge(&id).await?;
+                        on_item(fail("a file without a size"));
+                        continue;
+                    };
+                    let when = item
                         .taken
                         .as_deref()
                         .and_then(names::parse_iso)
                         .filter(|&t| names::is_plausible_year(t));
                     let mut folder = host_dir.clone();
                     if gallery.is_some() {
-                        let at = taken.unwrap_or_else(|| (self.clock)());
+                        let at = when.unwrap_or_else(|| (self.clock)());
                         folder = folder
                             .join("Gallery")
                             .join(names::month_folder(at, (self.local_offset)(at)));
                     }
                     let name = names::clean_file_name(item.name.as_deref().unwrap_or(""), "file");
-                    let resumed = std::fs::metadata(folder.join(format!("{}.part", item.id)))
-                        .is_ok_and(|m| m.len() > 0);
-                    let path = self
-                        .download_file(client, &item.id, &folder, &name, size, taken)
-                        .await?;
-                    if let Some(source) = gallery {
-                        let _ = self.index.add(&self.host_id, source);
+                    if let Some(source) = &gallery {
+                        // The phone that lost its record offers what is already here again: only note it.
+                        let (dir, file) = (folder.clone(), name.clone());
+                        let have = tokio::task::spawn_blocking(move || {
+                            names::has_copy(&dir, &file, size, None)
+                        })
+                        .await
+                        .unwrap_or(false);
+                        if have {
+                            let _ = self.index.add(&self.host_id, source);
+                            client.acknowledge(&id).await?;
+                            self.remember(&id);
+                            continue;
+                        }
                     }
-                    Some(Received::File {
-                        id: item.id.clone(),
-                        path,
-                        size,
-                        source_id: gallery.map(String::from),
-                        clip: clip && !resumed,
-                    })
+                    let part = folder.join(format!("{id}.part"));
+                    let resumed = std::fs::metadata(&part).is_ok_and(|m| m.len() > 0);
+                    match self
+                        .download_file(client, &id, &folder, &name, size, when)
+                        .await
+                    {
+                        Ok(path) => {
+                            if let Some(source) = &gallery {
+                                let _ = self.index.add(&self.host_id, source);
+                            }
+                            Taken::Item(Received::File {
+                                id: id.clone(),
+                                path,
+                                size,
+                                source_id: gallery.clone(),
+                                clip: clip && !resumed,
+                            })
+                        }
+                        // The host or the network is not answering, or the disk is full: the item stays queued.
+                        Err(Fail::Link(e)) if e.is_transient() => return Err(e),
+                        Err(Fail::Local(e))
+                            if matches!(
+                                e.kind(),
+                                std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded
+                            ) =>
+                        {
+                            return Err(LinkError::Io(e.to_string()));
+                        }
+                        Err(Fail::Link(e)) => {
+                            let _ = std::fs::remove_file(&part);
+                            fail(&e.to_string())
+                        }
+                        Err(Fail::Local(e)) => {
+                            let _ = std::fs::remove_file(&part);
+                            fail(&e.to_string())
+                        }
+                    }
                 }
-                _ => None,
+                _ => fail("an item of a kind this app does not know"),
             };
-            let Some(received) = received else { continue };
-            client.acknowledge(&item.id).await?;
-            if matches!(received, Received::File { .. }) {
-                self.finished.push_back(item.id.clone());
-                if self.finished.len() > FINISHED_KEPT {
-                    self.finished.pop_front();
-                }
+            let handed = matches!(taken, Taken::Item(_));
+            on_item(taken);
+            // Remembered before the acknowledgement, which can fail: the repeat is then only acknowledged.
+            if handed {
+                self.remember(&id);
             }
-            collected.items.push(received);
+            client.acknowledge(&id).await?;
         }
-        Ok(collected)
+        Ok(reply.more == Some(true))
+    }
+
+    /// `collect` with everything it handed over gathered, failures included: the items come back
+    /// even when the host stopped answering part of the way.
+    pub async fn collect_vec(
+        &mut self,
+        client: &LinkClient,
+        host_name: &str,
+        wait_seconds: u64,
+    ) -> (Vec<Taken>, Result<bool, LinkError>) {
+        let mut taken = Vec::new();
+        let more = self
+            .collect(client, host_name, wait_seconds, &mut |t| taken.push(t))
+            .await;
+        (taken, more)
     }
 
     async fn download_file(
@@ -670,9 +755,9 @@ impl Receiver {
         name: &str,
         size: u64,
         taken: Option<i64>,
-    ) -> Result<PathBuf, LinkError> {
-        let io = |e: std::io::Error| LinkError::Io(e.to_string());
-        tokio::fs::create_dir_all(folder).await.map_err(io)?;
+    ) -> Result<PathBuf, Fail> {
+        let local = Fail::Local;
+        tokio::fs::create_dir_all(folder).await.map_err(local)?;
         let part = folder.join(format!("{id}.part"));
         let have = std::fs::metadata(&part).map_or(0, |m| m.len());
         let from = if have <= size { have } else { 0 };
@@ -684,7 +769,7 @@ impl Receiver {
             {
                 client.download(id, 0).await?
             }
-            Err(e) => return Err(e),
+            Err(e) => return Err(e.into()),
         };
         // Without a Range answer the whole file comes again.
         let start = if download.status == 206 { from } else { 0 };
@@ -694,10 +779,10 @@ impl Receiver {
             .truncate(start == 0)
             .open(&part)
             .await
-            .map_err(io)?;
+            .map_err(local)?;
         file.seek(std::io::SeekFrom::Start(start))
             .await
-            .map_err(io)?;
+            .map_err(local)?;
         let mut written = start;
         let mut buffer = vec![0u8; 256 * 1024];
         loop {
@@ -705,16 +790,16 @@ impl Receiver {
             if n == 0 {
                 break;
             }
-            file.write_all(&buffer[..n]).await.map_err(io)?;
+            file.write_all(&buffer[..n]).await.map_err(local)?;
             written += n as u64;
         }
-        file.flush().await.map_err(io)?;
+        file.flush().await.map_err(local)?;
         drop(file);
         if written != size {
             // Cut short: the part stays and the next try continues from it.
-            return Err(LinkError::Io("the file ended early".into()));
+            return Err(LinkError::Io("the file ended early".into()).into());
         }
-        let target = names::move_into(folder, name, &part).map_err(io)?;
+        let target = names::move_into(folder, name, &part).map_err(local)?;
         if let Some(taken) = taken {
             let when = std::time::UNIX_EPOCH + Duration::from_millis(taken.max(0) as u64);
             let _ = std::fs::OpenOptions::new()

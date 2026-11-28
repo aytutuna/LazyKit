@@ -5,7 +5,9 @@
 
 use async_trait::async_trait;
 use lazy_send_link::client::LinkError as InnerError;
-use lazy_send_link::guest::{Connector, FileOptions, GalleryAsset, Received, Receiver, Sender};
+use lazy_send_link::guest::{
+    Connector, FileOptions, GalleryAsset, Received, Receiver, Sender, Taken,
+};
 use lazy_send_link::store::{GalleryIndex, PairedDevice, ReceivedItem, system_clock};
 use lazy_send_link::{Guest, Host, HostConfig, HostRecord, Identity, inbox};
 use std::path::{Path, PathBuf};
@@ -653,11 +655,13 @@ pub struct SendCollectedItem {
     pub clip: bool,
 }
 
-#[derive(Debug, Clone, uniffi::Record)]
-pub struct SendCollected {
-    pub items: Vec<SendCollectedItem>,
-    /// The host holds more than one answer carries; ask again.
-    pub more: bool,
+/// Hears each item of the host's outbox as soon as it is taken, so a failure later in the batch
+/// loses nothing.
+#[uniffi::export(with_foreign)]
+pub trait SendCollectSink: Send + Sync {
+    fn item(&self, item: SendCollectedItem);
+    /// An item that cannot be received however often it is asked for. It has been acknowledged.
+    fn failed(&self, id: String, reason: String);
 }
 
 /// Takes what waits in a host's outbox.
@@ -693,66 +697,65 @@ impl SendCollector {
     }
 
     /// Asks the host once; with nothing pending it holds the request open up to `wait_seconds`.
-    pub async fn collect(&self, wait_seconds: u64) -> Result<SendCollected, SendFailure> {
+    /// Every item goes to `sink` as it is taken. Returns whether the host holds more than one
+    /// answer carries; ask again then.
+    pub async fn collect(
+        &self,
+        wait_seconds: u64,
+        sink: Arc<dyn SendCollectSink>,
+    ) -> Result<bool, SendFailure> {
         let mut connector = self.connector.lock().await;
         let client = connector.connect().await?;
         let name = connector.host.name.clone();
-        let collected = self
+        let more = self
             .receiver
             .lock()
             .await
-            .collect(&client, &name, wait_seconds)
-            .await?;
-        let items = collected
-            .items
-            .into_iter()
-            .map(|item| match item {
-                Received::Text { text, clip, .. } => SendCollectedItem {
-                    kind: "text".into(),
-                    text: Some(text),
-                    url: None,
-                    path: None,
-                    size: 0,
-                    source_id: None,
-                    clip,
-                },
-                Received::Link { url, clip, .. } => SendCollectedItem {
-                    kind: "link".into(),
-                    text: None,
-                    url: Some(url),
-                    path: None,
-                    size: 0,
-                    source_id: None,
-                    clip,
-                },
-                Received::File {
-                    path,
-                    size,
-                    source_id,
-                    clip,
-                    ..
-                } => SendCollectedItem {
-                    kind: "file".into(),
-                    text: None,
-                    url: None,
-                    path: Some(path.to_string_lossy().into_owned()),
-                    size,
-                    source_id,
-                    clip,
-                },
+            .collect(&client, &name, wait_seconds, &mut |taken| match taken {
+                Taken::Item(item) => sink.item(collected_item(item)),
+                Taken::Failed { id, why } => sink.failed(id, why),
             })
-            .collect();
-        Ok(SendCollected {
-            items,
-            more: collected.more,
-        })
+            .await?;
+        Ok(more)
     }
 }
 
-/// The port a host tries first.
-#[uniffi::export]
-pub fn send_default_port() -> u16 {
-    lazy_send_link::proto::DEFAULT_PORT
+fn collected_item(item: Received) -> SendCollectedItem {
+    match item {
+        Received::Text { text, clip, .. } => SendCollectedItem {
+            kind: "text".into(),
+            text: Some(text),
+            url: None,
+            path: None,
+            size: 0,
+            source_id: None,
+            clip,
+        },
+        Received::Link { url, clip, .. } => SendCollectedItem {
+            kind: "link".into(),
+            text: None,
+            url: Some(url),
+            path: None,
+            size: 0,
+            source_id: None,
+            clip,
+        },
+        Received::File {
+            path,
+            size,
+            source_id,
+            clip,
+            ..
+        } => SendCollectedItem {
+            kind: "file".into(),
+            text: None,
+            url: None,
+            path: Some(path.to_string_lossy().into_owned()),
+            size,
+            source_id,
+            clip,
+        },
+    }
 }
 
 #[cfg(test)]
@@ -845,6 +848,19 @@ mod tests {
         );
     }
 
+    #[derive(Default)]
+    struct Sink {
+        items: StdMutex<Vec<SendCollectedItem>>,
+    }
+
+    impl SendCollectSink for Sink {
+        fn item(&self, item: SendCollectedItem) {
+            self.items.lock().unwrap().push(item);
+        }
+
+        fn failed(&self, _id: String, _reason: String) {}
+    }
+
     struct Yes;
 
     #[async_trait]
@@ -917,8 +933,12 @@ mod tests {
             Arc::new(Platform),
         )
         .unwrap();
-        let got = collector.collect(0).await.unwrap();
-        assert_eq!(got.items[0].text.as_deref(), Some("back to you"));
+        let sink = Arc::new(Sink::default());
+        collector.collect(0, sink.clone()).await.unwrap();
+        assert_eq!(
+            sink.items.lock().unwrap()[0].text.as_deref(),
+            Some("back to you")
+        );
 
         let again = host.open_pairing(vec!["127.0.0.1".into()]).unwrap();
         let by_code = send_pair_with_code(
