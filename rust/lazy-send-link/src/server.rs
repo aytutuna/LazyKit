@@ -172,20 +172,16 @@ async fn accept_loop(
                 continue;
             }
         };
-        // The peer as one address whether it came as IPv4 or as an IPv4-mapped IPv6 one. The app's
-        // check runs outside the lock, and a callback that panics refuses that peer, nothing more.
+        // The peer as one address whether it came as IPv4 or as an IPv4-mapped IPv6 one.
         let peer = normalize(from.ip());
-        let allowed = options.allow_peer.as_ref().is_none_or(|allow| {
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| allow(peer))).unwrap_or(false)
-        }) && !limiter.is_blocked(peer, clock());
         let remote = peer;
+        // The caps come first, so a flood is turned away without asking the app's check each time.
         let slot = {
             let mut held = connections.lock().unwrap_or_else(|e| e.into_inner());
-            let refused = !allowed
-                || held.total >= options.max_connections
+            if held.total >= options.max_connections
                 || held.per_peer.get(&peer).copied().unwrap_or(0)
-                    >= options.max_connections_per_peer;
-            if refused {
+                    >= options.max_connections_per_peer
+            {
                 None
             } else {
                 held.total += 1;
@@ -197,6 +193,14 @@ async fn accept_loop(
             }
         };
         let Some(slot) = slot else { continue };
+        // The app's check runs outside the lock, and a callback that panics refuses that peer,
+        // nothing more. A refused peer gives its slot back as it is dropped.
+        let allowed = options.allow_peer.as_ref().is_none_or(|allow| {
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| allow(peer))).unwrap_or(false)
+        }) && !limiter.is_blocked(peer, clock());
+        if !allowed {
+            continue;
+        }
         let (acceptor, router, options) = (acceptor.clone(), router.clone(), options.clone());
         serving.spawn(async move {
             let _slot = slot;

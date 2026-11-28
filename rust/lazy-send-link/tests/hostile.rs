@@ -403,3 +403,31 @@ async fn only_a_request_that_was_asked_about_settles_an_approval() {
     settled(&rig).await;
     assert_eq!(*rig.events.settled_ids.lock().unwrap(), [phone.id]);
 }
+
+#[tokio::test]
+async fn a_flood_is_turned_away_before_the_peer_check_is_asked() {
+    let dir = Temp::new("flood");
+    let mut config = config(dir.path(), Arc::new(Events::default()));
+    let asked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counter = asked.clone();
+    config.options.allow_peer = Some(Arc::new(move |_| {
+        counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        true
+    }));
+    let host = Host::open(config).await.unwrap();
+    let port = host
+        .start(0, Some("127.0.0.1".parse().unwrap()))
+        .await
+        .unwrap();
+    let pin = host.fingerprint();
+    let mut held = Vec::new();
+    for _ in 0..6 {
+        held.push(connect(port, pin).await.unwrap());
+    }
+    for _ in 0..10 {
+        assert!(connect(port, pin).await.is_err());
+    }
+    assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 6);
+    drop(held);
+    host.stop().await;
+}
