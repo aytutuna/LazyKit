@@ -12,6 +12,7 @@ pub mod functions;
 pub mod model;
 pub mod script;
 pub mod scripts;
+pub mod style;
 mod text;
 
 pub use fill::{FillResult, FormError};

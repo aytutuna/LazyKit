@@ -11,7 +11,7 @@ use lazy_pdf_forms::script::{self, Arg, FormCall};
 use lazy_pdf_forms::{Form, FormError};
 use lazy_pdf_syntax::{Dict, Document, Object};
 
-const PENDING: [&str; 3] = ["author", "style", "detect"];
+const PENDING: [&str; 2] = ["author", "detect"];
 
 fn arg(value: &Arg) -> String {
     match value {
@@ -219,8 +219,38 @@ fn export() -> Vec<String> {
     ]
 }
 
+fn style() -> Vec<String> {
+    let mut doc = common::fixtures::open_standard();
+    let mut form = Form::read(&mut doc);
+    form.set_values(
+        &mut doc,
+        &[
+            ("name".to_string(), Some("Ada".to_string())),
+            ("agree".to_string(), Some("Yes".to_string())),
+        ],
+    )
+    .unwrap();
+    let name = form.find_all("name")[0];
+    form.set_font(&mut doc, name, "TiRo").unwrap();
+    let name = form.find_all("name")[0];
+    form.set_font_size(&mut doc, name, 18.0).unwrap();
+    let name = form.find_all("name")[0];
+    form.set_text_color(&mut doc, name, &[1.0, 0.0, 0.0])
+        .unwrap();
+    let agree = form.find_all("agree")[0];
+    form.set_text_color(&mut doc, agree, &[0.2, 0.4, 0.6])
+        .unwrap();
+    let agree = form.find_all("agree")[0];
+    form.set_export_value(&mut doc, agree, 0, "Accepted")
+        .unwrap();
+    let mut lines = dump(&form, &mut doc, Some("name"));
+    lines.extend(dump(&form, &mut doc, Some("agree")));
+    lines
+}
+
 fn run(op: &str, rest: &str) -> Vec<String> {
     match op {
+        "style" => style(),
         "flatten" => flatten(),
         "export" => export(),
         "fill" => fill(rest),
@@ -338,5 +368,5 @@ fn the_script_and_function_ops_are_the_golden_file() {
         assert_eq!(&run(op, rest), expected, "{command}");
         checked += 1;
     }
-    assert_eq!(checked, 123);
+    assert_eq!(checked, 124);
 }

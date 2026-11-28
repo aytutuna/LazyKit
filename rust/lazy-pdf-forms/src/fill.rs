@@ -491,24 +491,31 @@ impl Form {
         needs
     }
 
-    // Each font name the fields use, kept when it shows all their text. A text it cannot show needs a font added to
-    // the file, which is not done here.
+    // Each font name the fields use, kept when it shows all their text. A standard font the form does not have yet is
+    // added to its resources; text that needs a font file is not drawn by this layer yet.
     fn resolve_fonts(
         &self,
         doc: &mut Document,
         needs: &[(String, Vec<String>)],
     ) -> Result<HashMap<String, FormFont>, FormError> {
         let mut result = HashMap::new();
-        let resources = acro_form(doc)
-            .and_then(|a| util::dict(doc, &a, "DR"))
-            .unwrap_or_default();
         for (name, texts) in needs {
+            let resources = acro_form(doc)
+                .and_then(|a| util::dict(doc, &a, "DR"))
+                .unwrap_or_default();
             let current = FormFont::from_resource(doc, name, &resources);
             match current {
                 Some(font) if texts.iter().all(|t| font.can_show(t) && !needs_bidi(t)) => {
                     result.insert(name.clone(), font);
                 }
                 None if texts.iter().all(String::is_empty) => {}
+                None if default_appearance::is_standard(name)
+                    && !util::dict(doc, &resources, "Font")
+                        .is_some_and(|f| f.contains_key(name)) =>
+                {
+                    let added = add_standard_font(doc, name, texts)?;
+                    result.insert(name.clone(), added);
+                }
                 _ => return Err(FormError::NoFont),
             }
         }
@@ -775,6 +782,50 @@ impl Form {
             d.remove("NeedsRendering");
         });
         self.xfa_removed = true;
+    }
+}
+
+// A Standard 14 font for a DA font name, added to the form's resources under that name.
+fn add_standard_font(
+    doc: &mut Document,
+    name: &str,
+    texts: &[String],
+) -> Result<FormFont, FormError> {
+    let format = default_appearance::format_of(name, &lazy_pdf_annots::rich::TextFormat::default());
+    let base = standard_name(&format.family, format.bold, format.italic);
+    let mut font = Dict::new();
+    font.insert("Type", Object::name("Font"));
+    font.insert("Subtype", Object::name("Type1"));
+    font.insert("BaseFont", Object::name(base));
+    font.insert("Encoding", Object::name("WinAnsiEncoding"));
+    let reference = doc.add(Object::Dict(font)).map_err(|_| FormError::NoFont)?;
+    let root = catalog_number(doc).ok_or(FormError::NoFont)?;
+    util::edit_path(doc, root, &["AcroForm", "DR", "Font"], |fonts| {
+        fonts.insert(name, Object::Ref(reference))
+    });
+    let resources = acro_form(doc)
+        .and_then(|a| util::dict(doc, &a, "DR"))
+        .unwrap_or_default();
+    match FormFont::from_resource(doc, name, &resources) {
+        Some(font) if texts.iter().all(|t| font.can_show(t) && !needs_bidi(t)) => Ok(font),
+        _ => Err(FormError::NoFont),
+    }
+}
+
+fn standard_name(family: &str, bold: bool, italic: bool) -> &'static str {
+    match (family, bold, italic) {
+        ("Times New Roman", false, false) => "Times-Roman",
+        ("Times New Roman", true, false) => "Times-Bold",
+        ("Times New Roman", false, true) => "Times-Italic",
+        ("Times New Roman", true, true) => "Times-BoldItalic",
+        ("Courier New", false, false) => "Courier",
+        ("Courier New", true, false) => "Courier-Bold",
+        ("Courier New", false, true) => "Courier-Oblique",
+        ("Courier New", true, true) => "Courier-BoldOblique",
+        (_, false, false) => "Helvetica",
+        (_, true, false) => "Helvetica-Bold",
+        (_, false, true) => "Helvetica-Oblique",
+        (_, true, true) => "Helvetica-BoldOblique",
     }
 }
 

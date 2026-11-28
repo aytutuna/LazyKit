@@ -137,3 +137,46 @@ pub fn add_resource(
     }
     name
 }
+
+fn rewrite(
+    doc: &mut Document,
+    mut dict: Dict,
+    path: &[&str],
+    change: &mut dyn FnMut(&mut Dict),
+) -> Dict {
+    let Some((key, rest)) = path.split_first() else {
+        change(&mut dict);
+        return dict;
+    };
+    match dict.get(key).cloned() {
+        Some(Object::Ref(r)) => {
+            let child = resolve_dict(doc, &Object::Ref(r)).unwrap_or_default();
+            let new = rewrite(doc, child, rest, change);
+            edit(doc, r.number, |d| *d = new);
+        }
+        Some(Object::Dict(child)) => {
+            let new = rewrite(doc, child, rest, change);
+            dict.insert(key, Object::Dict(new));
+        }
+        _ => {
+            let new = rewrite(doc, Dict::new(), rest, change);
+            dict.insert(key, Object::Dict(new));
+        }
+    }
+    dict
+}
+
+/// Changes the dictionary at `path` below object `number`, following references and writing direct dictionaries
+/// back into their holders; dictionaries missing on the way are made.
+pub fn edit_path(
+    doc: &mut Document,
+    number: u32,
+    path: &[&str],
+    mut change: impl FnMut(&mut Dict),
+) -> bool {
+    let Some(Object::Dict(start)) = doc.get(number).as_deref().cloned() else {
+        return false;
+    };
+    let new = rewrite(doc, start, path, &mut change);
+    edit(doc, number, |d| *d = new)
+}
