@@ -17,7 +17,6 @@ use rustls_platform_verifier::{BuilderVerifierExt, Verifier};
 use std::future::Future;
 use std::net::SocketAddr;
 use std::sync::Arc;
-#[cfg(feature = "dev-roots")]
 use std::sync::Mutex as StdMutex;
 use std::time::Duration;
 use subtle::ConstantTimeEq;
@@ -86,18 +85,7 @@ impl TlsTransport {
     /// For a device with a self-made certificate: the connection is made only to the server whose
     /// public key hashes to `pin` (see [`spki_fingerprint`]); names and dates are not looked at.
     pub fn pinned(pin: [u8; 32]) -> Result<Self, TransportError> {
-        let provider = provider();
-        let verifier = Arc::new(Pinned {
-            pin,
-            algorithms: provider.signature_verification_algorithms,
-        });
-        let config = ClientConfig::builder_with_provider(provider)
-            .with_safe_default_protocol_versions()
-            .map_err(failed)?
-            .dangerous()
-            .with_custom_certificate_verifier(verifier)
-            .with_no_client_auth();
-        Ok(Self::with_config(config))
+        Ok(Self::with_config(pinned_config(pin)?.0))
     }
 
     /// For a config made elsewhere (tests with a certificate of their own).
@@ -134,6 +122,39 @@ impl Transport for TlsTransport {
             write: Mutex::new(write),
         }))
     }
+}
+
+/// The fingerprint of the last certificate a connection met.
+pub type Seen = Arc<StdMutex<Option<[u8; 32]>>>;
+
+/// A client config for a device with a self-made certificate: only the key whose fingerprint is
+/// `pin` gets through. The fingerprint of the certificate met is left in the returned cell.
+pub fn pinned_config(pin: [u8; 32]) -> Result<(ClientConfig, Seen), TransportError> {
+    verifying_config(Some(pin))
+}
+
+/// A client config that trusts what it meets, for the first contact of a pairing by short code:
+/// the fingerprint is left in the returned cell and the person confirms it by the match code
+/// before anything is sent. It must never be used for a connection that carries a secret.
+pub fn first_contact_config() -> Result<(ClientConfig, Seen), TransportError> {
+    verifying_config(None)
+}
+
+fn verifying_config(pin: Option<[u8; 32]>) -> Result<(ClientConfig, Seen), TransportError> {
+    let provider = provider();
+    let seen: Seen = Arc::new(StdMutex::new(None));
+    let verifier = Arc::new(Pinned {
+        pin,
+        seen: seen.clone(),
+        algorithms: provider.signature_verification_algorithms,
+    });
+    let config = ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(failed)?
+        .dangerous()
+        .with_custom_certificate_verifier(verifier)
+        .with_no_client_auth();
+    Ok((config, seen))
 }
 
 struct TlsConnection {
@@ -174,7 +195,8 @@ impl Connection for TlsConnection {
 // still checked, so only the holder of the key gets through.
 #[derive(Debug)]
 struct Pinned {
-    pin: [u8; 32],
+    pin: Option<[u8; 32]>,
+    seen: Seen,
     algorithms: WebPkiSupportedAlgorithms,
 }
 
@@ -182,6 +204,11 @@ struct Pinned {
 fn spki_of(cert: &[u8]) -> Option<Vec<u8>> {
     let cert = x509_cert::Certificate::from_der(cert).ok()?;
     cert.tbs_certificate.subject_public_key_info.to_der().ok()
+}
+
+/// The fingerprint of a DER certificate's public key (see [`spki_fingerprint`]).
+pub fn certificate_fingerprint(cert: &[u8]) -> Option<[u8; 32]> {
+    spki_of(cert).map(|spki| spki_fingerprint(&spki))
 }
 
 impl ServerCertVerifier for Pinned {
@@ -195,7 +222,12 @@ impl ServerCertVerifier for Pinned {
     ) -> Result<ServerCertVerified, Error> {
         let spki = spki_of(end_entity)
             .ok_or_else(|| Error::General("the certificate cannot be read".into()))?;
-        if bool::from(spki_fingerprint(&spki).as_slice().ct_eq(&self.pin)) {
+        let met = spki_fingerprint(&spki);
+        *self.seen.lock().unwrap() = Some(met);
+        if self
+            .pin
+            .is_none_or(|pin| bool::from(met.as_slice().ct_eq(&pin)))
+        {
             Ok(ServerCertVerified::assertion())
         } else {
             Err(Error::General(
@@ -260,7 +292,7 @@ fn system_verified(
 
 // Resolves the name and connects the way RFC 8305 asks, so a network whose IPv6 (or IPv4) path
 // drops packets costs a quarter of a second, not the whole connect time.
-async fn connect_tcp(host: &str, port: u16) -> Result<TcpStream, TransportError> {
+pub async fn connect_tcp(host: &str, port: u16) -> Result<TcpStream, TransportError> {
     let found: Vec<SocketAddr> = tokio::net::lookup_host((host, port))
         .await
         .map_err(failed)?

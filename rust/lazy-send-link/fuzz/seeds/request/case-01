@@ -1,0 +1,7 @@
+PUT /v1/items/x/data HTTP/1.1
+Host: x
+Content-Length: 3
+Expect: 100-continue
+X-Offset: 0
+
+abc

@@ -263,7 +263,8 @@
       "name": "a resume after the host restarts",
       "readers": [
         "csharp",
-        "swift"
+        "swift",
+        "rust"
       ],
       "steps": [
         {

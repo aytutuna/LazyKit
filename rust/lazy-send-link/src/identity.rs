@@ -1,0 +1,79 @@
+//! The host's own certificate: a self-signed ECDSA P-256 pair. Guests do not trust an authority;
+//! they trust the one key whose fingerprint came in the pairing code, so the certificate can be
+//! renewed on the same key without breaking a pairing.
+//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+
+use lazy_link::tls::certificate_fingerprint;
+use rcgen::{CertificateParams, KeyPair, PKCS_ECDSA_P256_SHA256};
+use rustls::ServerConfig;
+use rustls::crypto::aws_lc_rs;
+use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+use std::sync::Arc;
+
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+pub struct IdentityError(String);
+
+fn failed(e: impl std::fmt::Display) -> IdentityError {
+    IdentityError(e.to_string())
+}
+
+#[derive(Clone)]
+pub struct Identity {
+    cert_der: Vec<u8>,
+    key_pkcs8: Vec<u8>,
+}
+
+impl Identity {
+    /// A new key and a certificate for it, dated 2024 to 2124. Guests pin the key and never look at
+    /// the dates, so the certificate is only renewed to change its name.
+    pub fn generate(name: &str) -> Result<Self, IdentityError> {
+        let key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).map_err(failed)?;
+        Self::self_signed(name, &key.serialize_der())
+    }
+
+    /// A fresh certificate on an existing key (PKCS#8 DER), which keeps every pin.
+    pub fn self_signed(name: &str, key_pkcs8: &[u8]) -> Result<Self, IdentityError> {
+        let key = KeyPair::try_from(key_pkcs8).map_err(failed)?;
+        let mut params = CertificateParams::new(vec![name.to_string()]).map_err(failed)?;
+        params.not_before = rcgen::date_time_ymd(2024, 1, 1);
+        params.not_after = rcgen::date_time_ymd(2124, 1, 1);
+        let cert = params.self_signed(&key).map_err(failed)?;
+        Ok(Self {
+            cert_der: cert.der().to_vec(),
+            key_pkcs8: key_pkcs8.to_vec(),
+        })
+    }
+
+    pub fn from_der(cert_der: Vec<u8>, key_pkcs8: Vec<u8>) -> Result<Self, IdentityError> {
+        certificate_fingerprint(&cert_der)
+            .ok_or_else(|| failed("the certificate cannot be read"))?;
+        Ok(Self {
+            cert_der,
+            key_pkcs8,
+        })
+    }
+
+    pub fn certificate_der(&self) -> &[u8] {
+        &self.cert_der
+    }
+
+    pub fn key_pkcs8_der(&self) -> &[u8] {
+        &self.key_pkcs8
+    }
+
+    /// The SHA-256 of the certificate's SubjectPublicKeyInfo.
+    pub fn fingerprint(&self) -> [u8; 32] {
+        certificate_fingerprint(&self.cert_der).expect("checked when the identity was made")
+    }
+
+    pub(crate) fn server_config(&self) -> Result<ServerConfig, IdentityError> {
+        let key = PrivateKeyDer::try_from(self.key_pkcs8.clone()).map_err(failed)?;
+        ServerConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
+            .with_safe_default_protocol_versions()
+            .map_err(failed)?
+            .with_no_client_auth()
+            .with_single_cert(vec![CertificateDer::from(self.cert_der.clone())], key)
+            .map_err(failed)
+    }
+}

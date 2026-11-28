@@ -13,9 +13,13 @@ crate-type = ["cdylib", "staticlib", "lib"]
 # The native tests trust the development relay's authority; no app build turns this on.
 dev-roots = ["lazy-link/dev-roots"]
 
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "io-util"] }
+
 [dependencies]
 async-trait = "0.1"
 lazy-link = { path = "../lazy-link", features = ["relay"] }
+lazy-send-link = { path = "../lazy-send-link" }
 sha2 = "0.10"
 thiserror = "2"
 tokio = { version = "1.54.1", features = ["sync", "io-util", "macros"] }

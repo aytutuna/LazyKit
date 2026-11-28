@@ -182,3 +182,30 @@ async fn a_development_authority_makes_the_system_transport_trust_a_relay_of_its
             .is_ok()
     );
 }
+
+#[tokio::test]
+async fn only_the_first_contact_config_takes_any_key_and_it_says_which_it_met() {
+    use lazy_link::tls::{first_contact_config, pinned_config};
+    let server = serve().await;
+    let key = spki_fingerprint(&server.spki);
+    let connect = |config: ClientConfig| async move {
+        let tcp = tokio::net::TcpStream::connect(("127.0.0.1", server.port))
+            .await
+            .unwrap();
+        let name = rustls::pki_types::ServerName::try_from("127.0.0.1").unwrap();
+        tokio_rustls::TlsConnector::from(Arc::new(config))
+            .connect(name, tcp)
+            .await
+    };
+    let mut wrong = key;
+    wrong[0] ^= 1;
+    let (config, seen) = pinned_config(wrong).unwrap();
+    assert!(connect(config).await.is_err());
+    let (config, seen_first) = first_contact_config().unwrap();
+    assert!(connect(config).await.is_ok());
+    assert_eq!(*seen_first.lock().unwrap(), Some(key));
+    // The refused attempt still shows which key it met.
+    assert_eq!(*seen.lock().unwrap(), Some(key));
+    let (config, _) = pinned_config(key).unwrap();
+    assert!(connect(config).await.is_ok());
+}
