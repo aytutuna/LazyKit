@@ -169,7 +169,10 @@ async fn a_folder_that_cannot_be_made_leaves_everything_queued() {
     let client = Connector::new(record, &phone.id).connect().await.unwrap();
     let (taken, result) = receiver.collect_vec(&client, "Test PC", 0).await;
     assert!(taken.is_empty());
-    assert!(result.is_err());
+    assert!(
+        matches!(result, Err(lazy_send_link::LinkError::FolderUnusable(_))),
+        "{result:?}"
+    );
     assert_eq!(rig.host.outbox().pending(&phone.id).len(), 2);
     // The drive comes back: everything arrives.
     let mut receiver = self::receiver(temp.path().join("back"), &temp);

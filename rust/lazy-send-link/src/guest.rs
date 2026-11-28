@@ -561,6 +561,13 @@ enum Fail {
     Write(std::io::Error),
 }
 
+fn is_disk_full(e: &std::io::Error) -> bool {
+    matches!(
+        e.kind(),
+        std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded
+    )
+}
+
 /// An answer of the host that will not change however often the item is asked for again. Anything
 /// else (a rate limit, 401, a 5xx, an answer this app cannot read) leaves the item queued.
 fn is_permanent(e: &LinkError) -> bool {
@@ -711,19 +718,23 @@ impl Receiver {
                         // The item stays queued: the host or the network is not answering well, the
                         // folder cannot be made, or the disk is full.
                         Err(Fail::Link(e)) if !is_permanent(&e) => return Err(e),
-                        Err(Fail::Storage(e)) => return Err(LinkError::Io(e.to_string())),
-                        Err(Fail::Write(e))
-                            if matches!(
-                                e.kind(),
-                                std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded
-                            ) =>
-                        {
-                            return Err(LinkError::Io(e.to_string()));
+                        Err(Fail::Storage(e)) => {
+                            return Err(if is_disk_full(&e) {
+                                LinkError::DiskFull(e.to_string())
+                            } else {
+                                LinkError::FolderUnusable(e.to_string())
+                            });
+                        }
+                        Err(Fail::Write(e)) if is_disk_full(&e) => {
+                            return Err(LinkError::DiskFull(e.to_string()));
                         }
                         Err(Fail::Link(e)) => {
                             let _ = std::fs::remove_file(&part);
                             fail(&e.to_string())
                         }
+                        // TODO: a write that fails because the drive went away (EIO, ERROR_NOT_READY,
+                        // ERROR_NETNAME_DELETED) is final here, as it is in the C# receiver; it should
+                        // stay queued like a folder that cannot be made.
                         Err(Fail::Write(e)) => {
                             let _ = std::fs::remove_file(&part);
                             fail(&e.to_string())

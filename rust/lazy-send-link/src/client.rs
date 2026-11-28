@@ -39,6 +39,12 @@ pub enum LinkError {
     /// The network failed: no answer, a reset, a timeout.
     #[error("{0}")]
     Io(String),
+    /// This device is out of room for what the host sent. The item stays queued.
+    #[error("{0}")]
+    DiskFull(String),
+    /// The receive folder cannot be made or opened (a drive that is not there). The item stays queued.
+    #[error("{0}")]
+    FolderUnusable(String),
     /// The host refused: its status, error code, the sentence to show and, for `offsetMismatch`, where to continue.
     #[error("{message}")]
     Refused {
@@ -66,14 +72,14 @@ impl LinkError {
     pub fn code(&self) -> Option<&str> {
         match self {
             Self::Refused { code, .. } => Some(code),
-            Self::Io(_) => None,
+            Self::Io(_) | Self::DiskFull(_) | Self::FolderUnusable(_) => None,
         }
     }
 
     pub fn status(&self) -> Option<u16> {
         match self {
             Self::Refused { status, .. } => Some(*status),
-            Self::Io(_) => None,
+            Self::Io(_) | Self::DiskFull(_) | Self::FolderUnusable(_) => None,
         }
     }
 

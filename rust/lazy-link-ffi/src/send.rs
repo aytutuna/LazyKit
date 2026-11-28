@@ -28,6 +28,12 @@ pub enum SendFailure {
         reason: String,
         offset: Option<i64>,
     },
+    /// This device has no room for what the host sent; the item stays queued on the host.
+    #[error("{reason}")]
+    DiskFull { reason: String },
+    /// The receive folder cannot be made or opened (a drive that is not there); the item stays queued.
+    #[error("{reason}")]
+    FolderUnusable { reason: String },
     #[error("{reason}")]
     Invalid { reason: String },
     #[error("unexpected error in native code: {reason}")]
@@ -38,6 +44,8 @@ impl From<InnerError> for SendFailure {
     fn from(e: InnerError) -> Self {
         match e {
             InnerError::Io(reason) => Self::Network { reason },
+            InnerError::DiskFull(reason) => Self::DiskFull { reason },
+            InnerError::FolderUnusable(reason) => Self::FolderUnusable { reason },
             InnerError::Refused {
                 status,
                 code,
@@ -701,6 +709,8 @@ impl SendCollector {
     }
 
     /// Asks the host once; with nothing pending it holds the request open up to `wait_seconds`.
+    /// On an error the rest stays queued on the host: callers must back off before asking again,
+    /// or a host that is down or a folder that is not there is asked in a tight loop.
     /// Every item goes to `sink` as it is taken. Returns whether the host holds more than one
     /// answer carries; ask again then.
     pub async fn collect(
@@ -840,6 +850,18 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_full_disk_and_an_unusable_folder_are_their_own_failures() {
+        assert!(matches!(
+            SendFailure::from(InnerError::DiskFull("no room".into())),
+            SendFailure::DiskFull { reason } if reason == "no room"
+        ));
+        assert!(matches!(
+            SendFailure::from(InnerError::FolderUnusable("not there".into())),
+            SendFailure::FolderUnusable { .. }
+        ));
     }
 
     #[test]
