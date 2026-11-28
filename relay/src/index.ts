@@ -11,6 +11,8 @@ export { Quota } from "./quota";
 export { Purchase } from "./purchase";
 export { Account, Address, Budget, Spent } from "./account/account";
 export { Identity } from "./account/identity";
+export { Entitlement } from "./account/entitlements";
+export { AccountRpc } from "./account/rpc";
 
 const sessionOf = (req: Request, env: Cloudflare.Env) => accountService(env).session(req.headers.get("Authorization"));
 

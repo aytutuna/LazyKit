@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { NotConfiguredError, ReceiptRejectedError, services, type Store } from "./services";
 import { purchaseKey } from "./purchase";
 import { weekOf } from "./week";
+import { entitlementOf } from "./account/entitlements";
 
 export const WEEKLY_CAP = 5_000_000_000;
 export const MAX_GROUPS = 16;
@@ -18,11 +19,11 @@ export interface QuotaStatus {
   accountToken: string;
 }
 
-// What the relay keeps for one Lazy account: this week's bytes across all its groups, the time a
-// purchase lifts the cap until, and which groups are its own. Named by the account id.
+// What the relay keeps for one Lazy account: this week's bytes across all its groups and which
+// groups are its own. Named by the account id. What the account has paid for lives with the
+// account service (Entitlement): the relay add-on and the Alazy plan both lift the cap.
 export class Quota extends DurableObject<Cloudflare.Env> {
   private usage: Record<string, number> = {};
-  private paidUntil = 0;
   private groups: string[] = [];
   private token = "";
 
@@ -31,10 +32,23 @@ export class Quota extends DurableObject<Cloudflare.Env> {
     ctx.blockConcurrencyWhile(async () => {
       const kept = await ctx.storage.get(["usage", "paidUntil", "groups", "token"]);
       this.usage = (kept.get("usage") as Record<string, number> | undefined) ?? {};
-      this.paidUntil = (kept.get("paidUntil") as number | undefined) ?? 0;
+      // Paid time used to be kept here; it moves to the account's entitlements the first time the object wakes.
+      const legacy = (kept.get("paidUntil") as number | undefined) ?? 0;
+      if (kept.has("paidUntil")) {
+        if (legacy > Date.now()) await entitlementOf(env, this.account).grant("relay", legacy);
+        await ctx.storage.delete("paidUntil");
+      }
       this.groups = (kept.get("groups") as string[] | undefined) ?? [];
       this.token = (kept.get("token") as string | undefined) ?? "";
     });
+  }
+
+  private get account(): string {
+    return this.ctx.id.name!;
+  }
+
+  private paid(now = Date.now()) {
+    return entitlementOf(this.env, this.account).get(now);
   }
 
   // Adds forwarded bytes to the week they were sent in. Returns false once the account is over its cap.
@@ -54,8 +68,10 @@ export class Quota extends DurableObject<Cloudflare.Env> {
     }
     const week = weekOf(now);
     const used = this.usage[week] ?? 0;
-    const paid = this.paidUntil > now;
-    return { week, used, cap: WEEKLY_CAP, paidUntil: this.paidUntil, paid, capped: !paid && used >= WEEKLY_CAP, accountToken: this.token };
+    const held = await this.paid(now);
+    const paidUntil = Math.max(held.relay ?? 0, held.alazy ?? 0);
+    const paid = paidUntil > now;
+    return { week, used, cap: WEEKLY_CAP, paidUntil, paid, capped: !paid && used >= WEEKLY_CAP, accountToken: this.token };
   }
 
   async addGroup(group: string): Promise<boolean> {
@@ -79,10 +95,7 @@ export class Quota extends DurableObject<Cloudflare.Env> {
       const { until, purchase } = await services().verifier.verify(store, receipt, this.token);
       const owner = this.env.PURCHASES.get(this.env.PURCHASES.idFromName(await purchaseKey(store, purchase)));
       if (!(await owner.bind(account, until))) return "bound";
-      if (until > this.paidUntil) {
-        this.paidUntil = until;
-        await this.ctx.storage.put("paidUntil", until);
-      }
+      await entitlementOf(this.env, this.account).grant("relay", until);
       return "ok";
     } catch (e) {
       if (e instanceof NotConfiguredError) return "not-configured";
@@ -94,17 +107,16 @@ export class Quota extends DurableObject<Cloudflare.Env> {
   async export() {
     const groups = [];
     for (const g of this.groups) groups.push(await this.env.GROUPS.get(this.env.GROUPS.idFromName(g)).export(g));
-    return { usage: this.usage, paidUntil: this.paidUntil, accountToken: this.token || undefined, groups };
+    return { usage: this.usage, paidUntil: (await this.paid()).relay ?? 0, accountToken: this.token || undefined, groups };
   }
 
   // The purchase record stays elsewhere, as a hash, until its paid time ends.
   async erase(): Promise<{ groups: number; pushTokens: number; usageWeeks: number; purchaseKeptUntil?: number }> {
     let pushTokens = 0;
     for (const g of this.groups) pushTokens += await this.env.GROUPS.get(this.env.GROUPS.idFromName(g)).erase();
-    const gone = { groups: this.groups.length, pushTokens, usageWeeks: Object.keys(this.usage).length, purchaseKeptUntil: this.paidUntil > Date.now() ? this.paidUntil : undefined };
+    const gone = { groups: this.groups.length, pushTokens, usageWeeks: Object.keys(this.usage).length, purchaseKeptUntil: (await this.paid()).relay };
     await this.ctx.storage.deleteAll();
     this.usage = {};
-    this.paidUntil = 0;
     this.groups = [];
     this.token = "";
     return gone;

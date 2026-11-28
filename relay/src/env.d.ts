@@ -12,6 +12,7 @@ declare namespace Cloudflare {
     BUDGET: DurableObjectNamespace<import("./account/account").Budget>;
     SPENT: DurableObjectNamespace<import("./account/account").Spent>;
     ADDRESSES: DurableObjectNamespace<import("./account/account").Address>;
+    ENTITLEMENTS: DurableObjectNamespace<import("./account/entitlements").Entitlement>;
     APPLE_APP_IDS?: string;
     APPLE_ATTEST_ENV?: string;
     PLAY_PACKAGES?: string;
