@@ -5,7 +5,7 @@
 //! - Regular expressions use the `regex` crate: no lookaround or backreferences (a bad pattern), a pattern limit, a
 //!   two second limit per page checked between matches in `matches_limited` (the reference limits each match; none on wasm32), and whole word is run without lookaround.
 //!   In regex mode `ß` is not folded to `ss` when diacritics are folded; the text is folded the way plain search folds
-//!   it, which does not cover it, and a dotted capital I written out in the pattern is turned into `i`. That is a replacement in the pattern text, so it also changes one inside a character class (a range ending at U+0130 reads as ending at `i`) and does not see the escape `x{130}`.
+//!   it, which does not cover it, and a dotted capital I written out in the pattern is turned into `i`. That is a replacement in the pattern text, so it also changes one inside a character class (a range ending at U+0130 reads as ending at `i`) and does not see the escape `\x{130}`.
 //! - Unicode data comes from three places: the bidi tables are UCD 17.0.0, general categories are Unicode 16.0.0
 //!   (`unicode-general-category`), and white space, lower case, NFD and NFKC come from Rust's standard library and
 //!   `unicode-normalization`. A character added in Unicode 16 or 17 can be classified differently from the Swift or C#
