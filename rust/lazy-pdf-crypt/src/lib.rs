@@ -8,6 +8,7 @@
 //! - An R 6 file is written as PDF 1.7 without the ADBE extension level 8 entry.
 //! - An indirect /ID in an encrypted file reads back garbled through `Document::id()`; saves use the string the key
 //!   was made with.
+//!
 //! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
 
 mod ciphers;
