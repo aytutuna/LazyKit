@@ -63,6 +63,34 @@ describe("session and alive over a service binding", () => {
   });
 });
 
+describe("quota naming", () => {
+  const inside = runInDurableObject as unknown as (stub: unknown, f: (o: any) => Promise<unknown>) => Promise<unknown>;
+
+  it("refuses an object that is not named by an account id", async () => {
+    for (const stub of [env.QUOTAS.get(env.QUOTAS.newUniqueId()), env.QUOTAS.get(env.QUOTAS.idFromName("not an account id"))]) {
+      expect(await inside(stub, async (o) => (() => { try { return o.account; } catch (e) { return (e as Error).message; } })())).toBe("a quota is named by its account id");
+    }
+  });
+
+  it("does not count bytes twice when the entitlement read fails once", async () => {
+    const id = idOf(await signUp(who.email, PASSWORD));
+    await quotaOf(id).record(100);
+    const outcome = await inside(quotaOf(id), async (o) => {
+      const real = o.paid;
+      o.paid = async () => {
+        throw new Error("entitlements unavailable");
+      };
+      const failed = await o.record(50).then(() => "counted", (e: Error) => e.message);
+      o.paid = real;
+      return failed;
+    });
+    expect(outcome).toBe("entitlements unavailable");
+    expect((await quotaOf(id).status()).used).toBe(100);
+    await quotaOf(id).record(50);
+    expect((await quotaOf(id).status()).used).toBe(150);
+  });
+});
+
 describe("entitlements", () => {
   it("is empty for an account that paid for nothing, or that does not exist", async () => {
     const token = await signUp(who.email, PASSWORD);
@@ -184,7 +212,10 @@ describe("other apps' data over a binding", () => {
   it("does not delete the account when the bound app fails, and finishes on a second try", async () => {
     const token = await signUp(who.email, PASSWORD);
     await fake.fail(true);
-    await expect(account("me", "DELETE", { confirm: "delete" }, token)).rejects.toThrow("erase failed");
+    const failed = await account("me", "DELETE", { confirm: "delete" }, token);
+    expect(failed.status).toBe(503);
+    expect(await failed.json()).toEqual({ error: "retry" });
+    expect(failed.headers.get("Retry-After")).toBe("60");
     expect((await account("me", "GET", undefined, token)).status).toBe(200);
     await fake.fail(false);
     const again = await account("me", "DELETE", { confirm: "delete" }, token);
@@ -192,10 +223,27 @@ describe("other apps' data over a binding", () => {
     expect((await account("me", "GET", undefined, token)).status).toBe(401);
   });
 
+  it("says the same about the paid relay time when a deletion is retried", async () => {
+    const until = Date.now() + hour;
+    fakes({ verifier: { verify: async () => ({ until, purchase: "retried-delete" }) } });
+    const token = await signUp(who.email, PASSWORD);
+    const group = "e".repeat(32);
+    const headers = { Authorization: `Bearer ${token}` };
+    await exports.default.fetch(`https://alazy.app/relay/v1/group/${group}`, { method: "PUT", body: JSON.stringify({ platform: "apple" }), headers });
+    await exports.default.fetch(`https://alazy.app/relay/v1/group/${group}/paid`, { method: "POST", body: JSON.stringify({ store: "apple", receipt: "r" }), headers });
+    await fake.fail(true);
+    expect((await account("me", "DELETE", { confirm: "delete" }, token)).status).toBe(503);
+    await fake.fail(false);
+    const done = (await (await account("me", "DELETE", { confirm: "delete" }, token)).json()) as any;
+    expect(done.deleted.apps.relay).toMatchObject({ groups: 1, purchaseKeptUntil: until });
+  });
+
   it("does not report an export when the bound app fails", async () => {
     const token = await signUp(who.email, PASSWORD);
     await fake.fail(true);
-    await expect(account("export", "GET", undefined, token)).rejects.toThrow("export failed");
+    const res = await account("export", "GET", undefined, token);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "retry" });
   });
 
   it("works without any binding", () => {
