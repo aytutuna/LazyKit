@@ -629,6 +629,7 @@ impl Inbox {
             }
         }
         let path = move_into_place(&file, &part).await.map_err(server_failed)?;
+        names::mark_downloaded(&path);
         // The file is in place: record that first, so nothing below can make the guest send it again.
         file.path = Some(path.to_string_lossy().into_owned());
         file.finished = Some((self.clock)());
@@ -651,7 +652,6 @@ impl Inbox {
             return Ok(());
         }
         let _ = self.save(&file);
-        names::mark_downloaded(&path);
         if let Some(modified) = file.modified {
             let when = std::time::UNIX_EPOCH + Duration::from_millis(modified.max(0) as u64);
             let _ = std::fs::OpenOptions::new()
@@ -804,17 +804,7 @@ fn last_activity(file: &IncomingFile) -> i64 {
 // Another file may take the name between the check and the move, and a virus scanner may hold the
 // part file for a moment.
 async fn move_into_place(file: &IncomingFile, part: &Path) -> std::io::Result<PathBuf> {
-    // A virus scanner may hold the part file for a moment.
-    for attempt in 0.. {
-        match names::move_into(Path::new(&file.directory), &file.name, part) {
-            Err(e) if attempt < 20 => {
-                let _ = e;
-                tokio::time::sleep(Duration::from_millis(100)).await;
-            }
-            done => return done,
-        }
-    }
-    unreachable!()
+    names::move_into_retrying(Path::new(&file.directory), &file.name, part).await
 }
 
 async fn discard_body(body: &mut Body<'_>, length: u64) {

@@ -93,12 +93,23 @@ pub fn clean_file_name(name: &str, fallback: &str) -> String {
     )
 }
 
+/// Whether anything is at `path`, a dangling symbolic link included.
+fn taken(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok()
+}
+
+/// How many numbered names are tried before a random one is used.
+const MAX_NUMBERED: u32 = 10_000;
+
 /// The first of `name`, `name (2)`, `name (3)` that does not exist in `directory`.
 pub fn unique(directory: &Path, name: &str) -> String {
     let (stem, extension) = split_extension(name);
     let mut candidate = name.to_string();
     let mut n = 2;
-    while directory.join(&candidate).exists() {
+    while taken(&directory.join(&candidate)) {
+        if n > MAX_NUMBERED {
+            return format!("{stem} ({}){extension}", &crate::proto::new_id()[..8]);
+        }
         candidate = format!("{stem} ({n}){extension}");
         n += 1;
     }
@@ -109,6 +120,23 @@ pub fn unique(directory: &Path, name: &str) -> String {
 /// A plain rename replaces the target on Windows and on Unix, and the name picked by `unique` can be
 /// taken by another transfer before the move.
 pub fn move_no_replace(from: &Path, to: &Path) -> std::io::Result<()> {
+    // A hard link fails when the target exists and is atomic where the file system has them.
+    match std::fs::hard_link(from, to) {
+        Ok(()) => {
+            let _ = std::fs::remove_file(from);
+            return Ok(());
+        }
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::AlreadyExists | std::io::ErrorKind::NotFound
+            ) =>
+        {
+            return Err(e);
+        }
+        // FAT and exFAT have no hard links.
+        Err(_) => {}
+    }
     // The name is claimed first, atomically; the rename then only replaces our own empty placeholder.
     std::fs::OpenOptions::new()
         .write(true)
@@ -122,11 +150,39 @@ pub fn move_no_replace(from: &Path, to: &Path) -> std::io::Result<()> {
 /// Moves `from` into `directory` under `name`, or `name (2)` and so on when the name is taken, even
 /// when it is taken while this runs. Returns where it went.
 pub fn move_into(directory: &Path, name: &str, from: &Path) -> std::io::Result<PathBuf> {
-    loop {
+    for _ in 0..100 {
         let path = directory.join(unique(directory, name));
         match move_no_replace(from, &path) {
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
             done => return done.map(|()| path),
+        }
+    }
+    Err(std::io::ErrorKind::AlreadyExists.into())
+}
+
+/// `move_into` on a blocking thread, tried again up to 20 times 100 ms apart: a virus scanner may
+/// hold the file for a moment.
+pub async fn move_into_retrying(
+    directory: &Path,
+    name: &str,
+    from: &Path,
+) -> std::io::Result<PathBuf> {
+    let mut attempt = 0;
+    loop {
+        let (dir, file, source) = (
+            directory.to_path_buf(),
+            name.to_string(),
+            from.to_path_buf(),
+        );
+        let moved = tokio::task::spawn_blocking(move || move_into(&dir, &file, &source))
+            .await
+            .map_err(std::io::Error::other)?;
+        match moved {
+            Err(_) if attempt < 20 => {
+                attempt += 1;
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            }
+            done => return done,
         }
     }
 }
@@ -151,7 +207,7 @@ pub fn has_copy(directory: &Path, name: &str, size: u64, sha256: Option<&str>) -
     let (stem, extension) = split_extension(name);
     let mut candidate = name.to_string();
     let mut n = 2;
-    while directory.join(&candidate).exists() {
+    while taken(&directory.join(&candidate)) && n <= MAX_NUMBERED {
         let path = directory.join(&candidate);
         if std::fs::metadata(&path).is_ok_and(|m| m.len() == size) {
             match sha256 {
@@ -335,6 +391,30 @@ mod tests {
         assert_eq!(moved, dir.join("a (2).txt"));
         assert_eq!(std::fs::read(&moved).unwrap(), b"second");
         assert_eq!(std::fs::read(dir.join("a.txt")).unwrap(), b"first");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // A link that points nowhere is a name in use, and it never makes the search spin.
+    #[cfg(unix)]
+    #[test]
+    fn a_dangling_link_counts_as_a_taken_name() {
+        let dir = std::env::temp_dir().join(format!("lazy-names-{}", crate::proto::new_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::os::unix::fs::symlink(dir.join("nowhere"), dir.join("a.txt")).unwrap();
+        assert_eq!(unique(&dir, "a.txt"), "a (2).txt");
+        std::fs::write(dir.join("part"), b"x").unwrap();
+        let moved = move_into(&dir, "a.txt", &dir.join("part")).unwrap();
+        assert_eq!(moved, dir.join("a (2).txt"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn the_retrying_move_gives_up_with_an_error_when_the_source_is_gone() {
+        let dir = std::env::temp_dir().join(format!("lazy-names-{}", crate::proto::new_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        tokio::time::pause();
+        let moved = move_into_retrying(&dir, "a.txt", &dir.join("missing")).await;
+        assert!(moved.is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
