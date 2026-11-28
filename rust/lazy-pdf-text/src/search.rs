@@ -97,7 +97,7 @@ pub struct SearchOutcome {
 
 struct Watch<'a> {
     #[cfg(not(target_arch = "wasm32"))]
-    deadline: std::time::Instant,
+    deadline: Option<std::time::Instant>,
     cancel: Option<&'a AtomicBool>,
     timed_out: bool,
     cancelled: bool,
@@ -107,7 +107,7 @@ impl<'a> Watch<'a> {
     fn new(limits: &'a SearchLimits) -> Self {
         Watch {
             #[cfg(not(target_arch = "wasm32"))]
-            deadline: std::time::Instant::now() + limits.time,
+            deadline: std::time::Instant::now().checked_add(limits.time),
             cancel: limits.cancel.as_deref(),
             timed_out: false,
             cancelled: false,
@@ -119,7 +119,10 @@ impl<'a> Watch<'a> {
             self.cancelled = true;
         }
         #[cfg(not(target_arch = "wasm32"))]
-        if std::time::Instant::now() > self.deadline {
+        if self
+            .deadline
+            .is_some_and(|d| std::time::Instant::now() >= d)
+        {
             self.timed_out = true;
         }
         self.cancelled || self.timed_out

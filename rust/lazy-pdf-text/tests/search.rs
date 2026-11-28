@@ -114,3 +114,21 @@ fn regex_mode_folds_the_dotted_capital_i_like_plain_mode() {
     let found = TextSearch::find(&page, "\u{130}stanbul", &options).unwrap();
     assert_eq!(found.len(), 1);
 }
+
+#[test]
+fn a_limit_too_large_for_the_clock_is_no_limit() {
+    use lazy_pdf_text::SearchLimits;
+    use std::time::Duration;
+
+    let page = page(&["abc abc"]);
+    let search = TextSearch::new("abc", &TextSearchOptions::default())
+        .unwrap()
+        .unwrap();
+    let limits = SearchLimits {
+        time: Duration::MAX,
+        cancel: None,
+    };
+    let out = search.matches_limited(&page, false, &limits);
+    assert_eq!(out.matches.len(), 2);
+    assert!(!out.timed_out);
+}
