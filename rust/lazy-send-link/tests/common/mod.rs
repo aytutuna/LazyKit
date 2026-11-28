@@ -37,6 +37,7 @@ pub struct Events {
     /// The approval question fails.
     pub fail: std::sync::atomic::AtomicBool,
     pub settled: std::sync::atomic::AtomicUsize,
+    pub settled_ids: Mutex<Vec<String>>,
     pub approve: Mutex<Option<bool>>,
     pub asked: Mutex<Vec<(String, String)>>,
     pub texts: Mutex<Vec<ReceivedItem>>,
@@ -61,7 +62,8 @@ impl HostEvents for Events {
         self.approve.lock().unwrap().unwrap_or(true)
     }
 
-    fn approval_settled(&self) {
+    fn approval_settled(&self, guest_id: &str) {
+        self.settled_ids.lock().unwrap().push(guest_id.to_string());
         self.settled
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     }

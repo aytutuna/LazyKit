@@ -386,3 +386,20 @@ async fn the_peer_check_sees_one_form_of_the_address_and_a_panic_in_it_refuses_o
     assert_eq!(*seen.lock().unwrap(), ["127.0.0.1", "127.0.0.1"]);
     host.stop().await;
 }
+
+#[tokio::test]
+async fn only_a_request_that_was_asked_about_settles_an_approval() {
+    let rig = Rig::start().await;
+    let offer = rig.host.open_pairing(vec!["127.0.0.1".into()]).unwrap();
+    let mut wrong = offer.uri.clone();
+    wrong.token = lazy_send_link::proto::base64url(&[9u8; 16]);
+    let stranger = guest("Stranger");
+    let refused = stranger.pair_with_link(&wrong).await.unwrap_err();
+    assert_eq!(refused.code(), Some("tokenInvalid"));
+    assert!(rig.events.settled_ids.lock().unwrap().is_empty());
+    assert_eq!(rig.host.awaiting_approval(), 0);
+    let phone = guest("Test iPhone");
+    phone.pair_with_link(&offer.uri).await.unwrap();
+    settled(&rig).await;
+    assert_eq!(*rig.events.settled_ids.lock().unwrap(), [phone.id]);
+}

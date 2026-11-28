@@ -138,9 +138,10 @@ pub trait SendHostEvents: Send + Sync {
     fn device_removed(&self, device: SendDevice);
     fn text_received(&self, item: SendReceivedText);
     fn file_received(&self, file: SendReceivedFile);
-    /// The question of `approve_pairing` is over, answered or not (a timeout, a guest that hung
-    /// up): a dialog that is still open can close.
-    fn approval_settled(&self);
+    /// The question of `approve_pairing` for this guest is over, answered or not (a timeout, a
+    /// guest that hung up): its dialog, if still open, can close. Only called for a guest that was
+    /// asked about, so a request with a wrong or used token does not close another guest's dialog.
+    fn approval_settled(&self, guest_id: String);
 }
 
 struct Events(Arc<dyn SendHostEvents>);
@@ -182,8 +183,8 @@ impl lazy_send_link::HostEvents for Events {
         });
     }
 
-    fn approval_settled(&self) {
-        self.0.approval_settled();
+    fn approval_settled(&self, guest_id: &str) {
+        self.0.approval_settled(guest_id.into());
     }
 
     fn file_received(&self, file: &inbox::ReceivedFile) {
@@ -821,7 +822,7 @@ mod tests {
             self.files.lock().unwrap().push(file);
         }
 
-        fn approval_settled(&self) {}
+        fn approval_settled(&self, _guest_id: String) {}
     }
 
     // The generated calls are polled by the foreign side's own executor, which has no Tokio

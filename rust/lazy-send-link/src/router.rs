@@ -40,8 +40,10 @@ pub trait HostEvents: Send + Sync {
 
     fn file_received(&self, _file: &crate::inbox::ReceivedFile) {}
 
-    /// A guest that presented a valid token waits for the answer, or stopped waiting.
-    fn approval_settled(&self) {}
+    /// The question of `approve_pairing` for this guest is over, answered or not (a timeout, a
+    /// guest that hung up). Only called for a request that was asked about, so a request that
+    /// failed on its token does not close another guest's open dialog.
+    fn approval_settled(&self, _guest_id: &str) {}
 }
 
 pub struct NoEvents;
@@ -312,6 +314,7 @@ impl Router {
         body: &mut Body<'_>,
         mut approval: Approval,
     ) -> Response {
+        approval.asked = Some(pair.phone_id.clone());
         let asked = self.events.approve_pairing(&pair, digits);
         // A guest that hangs up while the person decides is not paired: nobody would hold the secret.
         let approved = tokio::select! {
@@ -700,6 +703,8 @@ struct Approval {
     router: Arc<Router>,
     // The guest stored before its reply was written; forgotten again unless the reply got through.
     paired: Option<String>,
+    // The guest the host's question was asked about, once it has been asked.
+    asked: Option<String>,
 }
 
 impl Approval {
@@ -708,6 +713,7 @@ impl Approval {
         Self {
             router: router.clone(),
             paired: None,
+            asked: None,
         }
     }
 
@@ -732,6 +738,8 @@ impl Drop for Approval {
             self.router.devices.remove(&id);
         }
         self.router.awaiting_approval.fetch_sub(1, Ordering::SeqCst);
-        self.router.events.approval_settled();
+        if let Some(id) = self.asked.take() {
+            self.router.events.approval_settled(&id);
+        }
     }
 }
