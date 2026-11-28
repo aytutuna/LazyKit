@@ -41,8 +41,8 @@ impl Budget {
     }
 
     #[cfg(test)]
-    pub fn left(&self) -> (i64, i64) {
-        (self.total, self.work)
+    pub fn left(&self) -> (i64, i64, i64) {
+        (self.total, self.work, self.kept)
     }
 
     /// The globals of an image may be shared by many; they make symbols and tables, not pages.

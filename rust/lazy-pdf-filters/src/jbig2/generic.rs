@@ -139,6 +139,7 @@ pub(crate) fn decode(
             }
             bitmap.pixels[index] = arith.bit(&mut contexts, label as usize) as u8;
         }
+        arith.spend(width as i64)?;
     }
     arith.gb = contexts;
     Ok(bitmap)
@@ -252,6 +253,7 @@ pub(crate) fn refine(
             }
             bitmap.pixels[index] = arith.bit(&mut contexts, label) as u8;
         }
+        arith.spend(width as i64)?;
     }
     arith.gr = contexts;
     Ok(bitmap)

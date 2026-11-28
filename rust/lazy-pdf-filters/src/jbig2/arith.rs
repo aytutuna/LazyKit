@@ -60,6 +60,11 @@ pub(crate) const IARDX: usize = 11;
 pub(crate) const IARDY: usize = 12;
 const INTEGER_COUNT: usize = 13;
 
+/// How many pixels may be decoded from the 0xFF fill after the data has ended. A stream that is cut off
+/// still yields pixels, and a dictionary or region can ask for tens of millions; the tail of a whole
+/// stream, where the last bytes of an almost all-one-colour region are read ahead, stays far below this.
+const MAX_STARVED: i64 = 1 << 20;
+
 /// The MQ arithmetic decoder of T.88 Annex E (the QM coder of JPEG 2000 Annex C) with the context sets
 /// one segment needs: the generic and refinement region contexts and the integer procedures of Annex A.
 /// A context is one byte, the state index in the upper seven bits and the more probable symbol in bit 0.
@@ -71,6 +76,7 @@ pub(crate) struct Arith<'a> {
     clow: i32,
     a: i32,
     ct: i32,
+    starved: i64,
     iaid: Vec<u8>,
     integers: [Option<Vec<u8>>; INTEGER_COUNT],
     /// Generic region contexts (the largest template has 16 bits).
@@ -110,6 +116,7 @@ impl<'a> Arith<'a> {
             clow: 0,
             a: 0x8000,
             ct: 0,
+            starved: 0,
             iaid: Vec::new(),
             integers: Default::default(),
             gb,
@@ -129,6 +136,17 @@ impl<'a> Arith<'a> {
         } else {
             0xff
         }
+    }
+
+    /// Counts `pixels` just decoded against the allowance of fill, once the data is used up.
+    pub fn spend(&mut self, pixels: i64) -> Result<()> {
+        if self.at(self.bp) == 0xff && self.at(self.bp + 1) > 0x8f {
+            self.starved += pixels;
+            if self.starved > MAX_STARVED {
+                return Err(FilterError::damaged("A JBIG2 stream runs out of data."));
+            }
+        }
+        Ok(())
     }
 
     /// E.3.4 BYTEIN

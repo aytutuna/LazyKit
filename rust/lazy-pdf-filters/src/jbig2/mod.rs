@@ -1079,7 +1079,8 @@ mod budget_tests {
     fn left_after(data: &[u8]) -> (i64, i64) {
         let mut decoder = Decoder::new(DEFAULT_MAX_SIZE, 0, 0, false);
         let _ = decoder.read(data, false);
-        decoder.budget.left()
+        let (total, work, _) = decoder.budget.left();
+        (total, work)
     }
 
     #[test]
@@ -1091,6 +1092,21 @@ mod budget_tests {
             let (total, work) = left_after(data);
             assert!(total <= 1 << 25, "total {total}");
             assert!(work <= 1 << 27, "work {work}");
+        }
+    }
+
+    // The data of these two runs out long before the pixels they ask for; the decoder gives up on them
+    // instead of drawing the rest from fill, which took tens of seconds under the fuzzer.
+    #[test]
+    fn data_that_ran_out_is_not_decoded_from_fill() {
+        for data in [
+            &include_bytes!("../../../../testdata/pdf-filters/jbig2-fuzz-timeout-3.bin")[..],
+            &include_bytes!("../../../../testdata/pdf-filters/jbig2-fuzz-slow-4.bin")[..],
+        ] {
+            let mut decoder = Decoder::new(1 << 24, 0, 0, false);
+            let _ = decoder.read(data, false);
+            let made = (1 << 26) - decoder.budget.left().2;
+            assert!(made <= 1 << 22, "made {made}");
         }
     }
 }
