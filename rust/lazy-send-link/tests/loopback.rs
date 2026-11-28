@@ -844,3 +844,37 @@ async fn looking_for_a_copy_of_a_big_file_does_not_hold_up_the_other_connections
         "the runtime stood still for {stood} ms while the file was hashed"
     );
 }
+
+// Files from another device are tagged as coming from the internet, as a browser download is.
+#[cfg(windows)]
+#[tokio::test]
+async fn received_files_carry_the_internet_zone_mark_on_windows() {
+    let rig = Rig::start().await;
+    let phone = guest("Test iPhone");
+    let record = pair(&rig, &phone).await;
+    let src = Temp::new("src");
+    let path = src.path().join("tool.exe");
+    std::fs::write(&path, pattern(2000)).unwrap();
+    let mut send = sender(record.clone(), &phone);
+    send.send_file(&path, FileOptions::default(), None)
+        .await
+        .unwrap();
+    let zone = |file: &std::path::Path| {
+        let mut stream = file.as_os_str().to_owned();
+        stream.push(":Zone.Identifier");
+        std::fs::read_to_string(std::path::PathBuf::from(stream)).unwrap_or_default()
+    };
+    assert!(zone(&rig.received().join("Test iPhone").join("tool.exe")).contains("ZoneId=3"));
+
+    rig.host
+        .queue_file(&phone.id, &path, None, None, None, false)
+        .unwrap();
+    let dest = Temp::new("dest");
+    let mut receiver = receiver_in(&dest, &record.id);
+    let client = Connector::new(record, &phone.id).connect().await.unwrap();
+    let (batch, _) = receiver.collect_vec(&client, "Test PC", 0).await;
+    let Some(Received::File { path: got, .. }) = items_of(batch).into_iter().next() else {
+        panic!("nothing was received");
+    };
+    assert!(zone(&got).contains("ZoneId=3"));
+}

@@ -651,6 +651,7 @@ impl Inbox {
             return Ok(());
         }
         let _ = self.save(&file);
+        names::mark_downloaded(&path);
         if let Some(modified) = file.modified {
             let when = std::time::UNIX_EPOCH + Duration::from_millis(modified.max(0) as u64);
             let _ = std::fs::OpenOptions::new()

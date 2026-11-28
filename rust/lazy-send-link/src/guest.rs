@@ -800,6 +800,7 @@ impl Receiver {
             return Err(LinkError::Io("the file ended early".into()).into());
         }
         let target = names::move_into(folder, name, &part).map_err(local)?;
+        names::mark_downloaded(&target);
         if let Some(taken) = taken {
             let when = std::time::UNIX_EPOCH + Duration::from_millis(taken.max(0) as u64);
             let _ = std::fs::OpenOptions::new()

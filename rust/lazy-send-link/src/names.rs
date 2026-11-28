@@ -131,6 +131,20 @@ pub fn move_into(directory: &Path, name: &str, from: &Path) -> std::io::Result<P
     }
 }
 
+/// Tags a file that came from another device as coming from the internet zone, as a browser does,
+/// so SmartScreen and Office checks apply to it (an `.exe`, `.lnk`, `.url`). Windows only.
+pub fn mark_downloaded(path: &Path) {
+    #[cfg(windows)]
+    {
+        let mut stream = path.as_os_str().to_owned();
+        stream.push(":Zone.Identifier");
+        // A file system without alternate streams just keeps the file as it is.
+        let _ = std::fs::write(PathBuf::from(stream), "[ZoneTransfer]\r\nZoneId=3\r\n");
+    }
+    #[cfg(not(windows))]
+    let _ = path;
+}
+
 /// Whether `directory` holds a file that is `name` (or one of its numbered copies) with this size
 /// and, when given, this SHA-256.
 pub fn has_copy(directory: &Path, name: &str, size: u64, sha256: Option<&str>) -> bool {
