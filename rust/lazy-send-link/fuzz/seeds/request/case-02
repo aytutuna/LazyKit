@@ -1,0 +1,5 @@
+POST /v1/pair HTTP/1.1
+hOsT: x
+content-length: 10
+AUTHORIZATION: bearer tok
+
