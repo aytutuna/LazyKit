@@ -18,6 +18,21 @@ pdf.js have their own section. The file is made by tools/notices.py from rust/Ca
 UniFFI (MPL-2.0) is used unmodified; its source is at https://github.com/mozilla/uniffi-rs.
 """
 
+# What the apps are built for. A crate that no build for these reaches (a dependency of another system, a feature
+# that is off) does not ship, so it has no place in the notices.
+TARGETS = [
+    "x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc", "aarch64-apple-darwin", "x86_64-apple-darwin",
+    "aarch64-apple-ios", "aarch64-apple-ios-sim", "aarch64-linux-android", "x86_64-linux-android",
+]
+# The web part has no TLS of its own: the browser does it, so it is looked at alone.
+WASM = ["-p", "lazy-link-wasm", "--target", "wasm32-unknown-unknown"]
+
+# Licence texts of code a crate bundles but leaves out of its package, kept under tools/licences/<crate>-<version>/ next
+# to the crate's own files; one that is missing is an error.
+BUNDLED = {
+    "aws-lc-sys": ["LICENSE-jitterentropy", "LICENSE-s2n-bignum"],
+}
+
 LICENCE_FILE = re.compile(r"(LICEN[CS]E|COPYING|NOTICE|UNLICENSE)", re.I)
 
 NATIVE = """ONNX Runtime {ort} (MIT), the library the scanner loads, from the Microsoft.ML.OnnxRuntime NuGet package
@@ -71,11 +86,26 @@ def native_text(pins_text):
     )
 
 
+def used_packages(metadata):
+    """The packages a workspace crate ships with: reached through normal and build dependencies, not test-only ones. The lock
+    file also lists the optional dependencies nothing turns on."""
+    nodes = {n["id"]: n for n in (metadata.get("resolve") or {}).get("nodes", [])}
+    if not nodes:
+        return metadata["packages"]
+    reached, todo = set(), list(metadata["workspace_members"])
+    while todo:
+        id = todo.pop()
+        if id not in reached:
+            reached.add(id)
+            todo += [d["pkg"] for d in nodes.get(id, {}).get("deps", []) if any(k["kind"] != "dev" for k in d["dep_kinds"])]
+    return [p for p in metadata["packages"] if p["id"] in reached]
+
+
 def crate_rows(metadata):
     members = set(metadata["workspace_members"])
     rows = {
         (p["name"], p["version"], p.get("license") or "see source", p.get("repository") or "https://crates.io/crates/" + p["name"])
-        for p in metadata["packages"]
+        for p in used_packages(metadata)
         if p["id"] not in members
     }
     return sorted(rows)
@@ -102,10 +132,17 @@ def licence_texts(metadata, fallback=FALLBACK):
     a crate with neither is an error."""
     members = set(metadata["workspace_members"])
     found, missing = {}, []
-    for p in metadata["packages"]:
+    for p in used_packages(metadata):
         if p["id"] in members:
             continue
-        files = read_files(Path(p["manifest_path"]).parent, lambda n: LICENCE_FILE.match(n))
+        folder = Path(p["manifest_path"]).parent
+        files = read_files(folder, lambda n: LICENCE_FILE.match(n))
+        for name in BUNDLED.get(p["name"], []):
+            kept = fallback / f"{p['name']}-{p['version']}" / name
+            if kept.is_file():
+                files.append((name, kept.read_text(encoding="utf-8", errors="replace")))
+            else:
+                missing.append(f"{p['name']} {p['version']} ({name})")
         extra = fallback / f"{p['name']}-{p['version']}"
         if not files and extra.is_dir():
             files = read_files(extra, lambda n: n != "SOURCE")
@@ -146,15 +183,37 @@ def render(metadata, pins_text, texts=None):
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
+def shipped(root):
+    """Metadata whose packages are the ones the apps' builds link: what `cargo tree` shows for the normal dependencies
+    of each target. (`cargo metadata` joins features of test-only dependencies into the same graph, so it shows
+    crates, ring among them, that no build links.)"""
+    manifest = str(root / "rust" / "Cargo.toml")
+    out = subprocess.run(
+        ["cargo", "metadata", "--format-version", "1", "--locked", "--all-features", "--manifest-path", manifest],
+        check=True, capture_output=True, text=True,
+    ).stdout
+    metadata = json.loads(out)
+    linked = set()
+    for scope in [["--workspace", "--target", t] for t in TARGETS] + [WASM]:
+        tree = subprocess.run(
+            ["cargo", "tree", "--locked", "--all-features", *scope, "-e", "normal", "--prefix", "none",
+             "--format", "{p}", "--manifest-path", manifest],
+            check=True, capture_output=True, text=True,
+        ).stdout
+        for line in tree.splitlines():
+            parts = line.split()
+            if len(parts) >= 2 and parts[1].startswith("v"):
+                linked.add((parts[0], parts[1][1:]))
+    members = set(metadata["workspace_members"])
+    packages = [p for p in metadata["packages"] if p["id"] not in members and (p["name"], p["version"]) in linked]
+    return {"packages": packages, "workspace_members": metadata["workspace_members"]}
+
+
 def main(argv):
     check = "--check" in argv
     args = [a for a in argv[1:] if a != "--check"]
     root = Path(args[0]) if args else Path(__file__).resolve().parent.parent
-    out = subprocess.run(
-        ["cargo", "metadata", "--format-version", "1", "--locked", "--all-features", "--manifest-path", str(root / "rust" / "Cargo.toml")],
-        check=True, capture_output=True, text=True,
-    ).stdout
-    metadata = json.loads(out)
+    metadata = shipped(root)
     try:
         texts = licence_texts(metadata)
     except MissingTexts as err:

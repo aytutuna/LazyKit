@@ -2,3 +2,10 @@ node_modules/
 __pycache__/
 .build/
 rust/lazy-scan-model/models/
+bin/
+obj/
+.scratch/
+.gradle/
+build/
+local.properties
+native/link-tests/android/linktests/src/androidTest/assets/

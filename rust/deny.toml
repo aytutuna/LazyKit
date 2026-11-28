@@ -1,5 +1,6 @@
 [graph]
 all-features = true
+exclude-dev = true
 
 [licenses]
 # Only permissive licences: the apps ship these crates in closed, store-distributed builds, so GPL, LGPL and the like stay out.
@@ -12,6 +13,9 @@ allow = [
     "ISC",
     "Zlib",
     "Unicode-3.0",
+    # webpki-roots, Mozilla's CA list, which the Android build checks the relay against; webpki-root-certs, the same list for wasm32
+    # only (the platform verifier's fallback there), is never built into an app
+    "CDLA-Permissive-2.0",
     # UniFFI (the Swift, Kotlin and C# bindings) is MPL-2.0: file-level, so unmodified use only needs its notice and source link
     "MPL-2.0",
 ]
@@ -23,6 +27,14 @@ ignore = true
 
 [bans]
 multiple-versions = "allow"
+# TLS is rustls on aws-lc-rs, in Rust, on every platform. Nothing else may bring its own: ring, OpenSSL
+# and the system-linked native-tls stay out.
+deny = [
+    { name = "ring" },
+    { name = "native-tls" },
+    { name = "openssl" },
+    { name = "openssl-sys" },
+]
 wildcards = "deny"
 allow-wildcard-paths = true
 
