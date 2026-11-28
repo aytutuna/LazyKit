@@ -1127,6 +1127,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "lazy-office-zip"
+version = "0.1.0"
+dependencies = [
+ "sha2",
+]
+
+[[package]]
 name = "lazy-pdf-filters"
 version = "0.1.0"
 dependencies = [
@@ -1139,6 +1146,17 @@ name = "lazy-pdf-syntax"
 version = "0.1.0"
 dependencies = [
  "miniz_oxide",
+ "sha2",
+]
+
+[[package]]
+name = "lazy-pdf-write"
+version = "0.1.0"
+dependencies = [
+ "getrandom",
+ "lazy-pdf-filters",
+ "lazy-pdf-syntax",
+ "serde_json",
  "sha2",
 ]
 
@@ -1160,6 +1178,14 @@ dependencies = [
  "getrandom 0.4.3",
  "ort",
  "tract-onnx",
+]
+
+[[package]]
+name = "lazy-tiff"
+version = "0.1.0"
+dependencies = [
+ "lazy-pdf-filters",
+ "sha2",
 ]
 
 [[package]]
