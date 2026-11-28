@@ -11,7 +11,7 @@ use lazy_pdf_forms::script::{self, Arg, FormCall};
 use lazy_pdf_forms::{Form, FormError};
 use lazy_pdf_syntax::{Dict, Document, Object};
 
-const PENDING: [&str; 5] = ["author", "style", "flatten", "export", "detect"];
+const PENDING: [&str; 3] = ["author", "style", "detect"];
 
 fn arg(value: &Arg) -> String {
     match value {
@@ -185,8 +185,44 @@ fn reset() -> Vec<String> {
     lines
 }
 
+fn flatten() -> Vec<String> {
+    let (mut doc, mut form) = filled();
+    let burned = form.flatten(&mut doc, None).unwrap();
+    let pages = doc.pages();
+    let page = &pages[0];
+    let page_dict = page.dict(&mut doc);
+    let annots = lazy_pdf_annots::util::array(&mut doc, &page_dict, "Annots")
+        .map_or("-".to_string(), |a| a.len().to_string());
+    let catalog = doc.catalog().unwrap().as_dict().unwrap().clone();
+    let kept = if lazy_pdf_annots::util::dict(&mut doc, &catalog, "AcroForm").is_none() {
+        "none"
+    } else {
+        "kept"
+    };
+    let contents: String = page.contents(&mut doc).iter().map(|&b| b as char).collect();
+    vec![
+        format!(
+            "burned {burned} fields {} form {kept} annots {annots}",
+            form.fields.len()
+        ),
+        format!("page {}", escape_text(&contents)),
+    ]
+}
+
+fn export() -> Vec<String> {
+    let (_doc, form) = filled();
+    let fdf = lazy_pdf_annots::fdf::write(&form.export_fdf(Some("form.pdf")));
+    let fdf: String = fdf.iter().map(|&b| b as char).collect();
+    vec![
+        format!("fdf {}", escape_text(&fdf)),
+        format!("csv {}", escape_text(&form.export_csv())),
+    ]
+}
+
 fn run(op: &str, rest: &str) -> Vec<String> {
     match op {
+        "flatten" => flatten(),
+        "export" => export(),
         "fill" => fill(rest),
         "reset" => reset(),
         "parse" => match script::parse(&latin_text(rest)) {
@@ -302,5 +338,5 @@ fn the_script_and_function_ops_are_the_golden_file() {
         assert_eq!(&run(op, rest), expected, "{command}");
         checked += 1;
     }
-    assert_eq!(checked, 121);
+    assert_eq!(checked, 123);
 }

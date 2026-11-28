@@ -4,6 +4,7 @@
 
 pub mod appearance;
 pub mod csv;
+mod data;
 mod dates;
 pub mod fill;
 pub mod font;

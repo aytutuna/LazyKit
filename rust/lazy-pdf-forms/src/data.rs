@@ -1,0 +1,370 @@
+//! The values of a form as an FDF file (ISO 32000-1 12.7.7) and as CSV, and flattening.
+
+use std::collections::HashSet;
+
+use lazy_pdf_annots::fdf::{FdfField, FdfFile};
+use lazy_pdf_annots::flatten::flatten as flatten_page;
+use lazy_pdf_annots::{pdf_text, util};
+use lazy_pdf_syntax::{Document, Object};
+
+use crate::csv;
+use crate::fill::{FormError, catalog_number};
+use crate::model::{Field, FieldKind, Form, acro_form, flag};
+
+// The nesting stays as deep as the FDF reader reads; the rest of a longer name is kept as one part, so the name joins
+// back whole.
+const MAX_FDF_PARTS: usize = 32;
+
+struct Node {
+    name: String,
+    children: Vec<Node>,
+    value: Option<Object>,
+}
+
+impl Node {
+    fn child(&mut self, part: &str) -> &mut Node {
+        match self.children.iter().position(|c| c.name == part) {
+            Some(i) => &mut self.children[i],
+            None => {
+                self.children.push(Node {
+                    name: part.to_string(),
+                    children: Vec::new(),
+                    value: None,
+                });
+                self.children.last_mut().unwrap()
+            }
+        }
+    }
+
+    fn into_field(self) -> FdfField {
+        FdfField {
+            name: self.name,
+            value: self.value,
+            kids: self.children.into_iter().map(Node::into_field).collect(),
+        }
+    }
+}
+
+fn splitn_dots(name: &str, max: usize) -> Vec<&str> {
+    name.splitn(max, '.').collect()
+}
+
+impl Form {
+    /// The field values as an FDF file. Buttons, signatures and fields marked no-export are left out; a name two
+    /// fields share is written once. A name with periods becomes nested fields.
+    pub fn export_fdf(&self, file_name: Option<&str>) -> FdfFile {
+        let mut root = Node {
+            name: String::new(),
+            children: Vec::new(),
+            value: None,
+        };
+        for index in self.exported() {
+            let field = &self.fields[index];
+            let mut node = &mut root;
+            for part in splitn_dots(&field.name, MAX_FDF_PARTS) {
+                node = node.child(part);
+            }
+            node.value = Some(fdf_value(field));
+        }
+        FdfFile {
+            file_name: file_name.map(String::from),
+            fields: root.children.into_iter().map(Node::into_field).collect(),
+        }
+    }
+
+    /// The values as a two-line CSV text: the field names, then what they hold. Check boxes and radio groups give
+    /// their export value or Off, a list with several choices joins them with "; ".
+    pub fn export_csv(&self) -> String {
+        let fields: Vec<&Field> = self
+            .exported()
+            .into_iter()
+            .map(|i| &self.fields[i])
+            .collect();
+        let names: Vec<String> = fields.iter().map(|f| f.name.clone()).collect();
+        let values: Vec<String> = fields.iter().map(|f| csv_value(f)).collect();
+        csv::write(&[names, values])
+    }
+
+    fn exported(&self) -> Vec<usize> {
+        let mut seen: HashSet<&str> = HashSet::new();
+        let mut list = Vec::new();
+        for (i, f) in self.fields.iter().enumerate() {
+            if matches!(f.kind, FieldKind::PushButton | FieldKind::Signature)
+                || f.has(flag::NO_EXPORT)
+            {
+                continue;
+            }
+            if seen.insert(&f.name) {
+                list.push(i);
+            }
+        }
+        list
+    }
+
+    /// Draws the fields whose appearance is missing, or all of them under /NeedAppearances; one that cannot be drawn
+    /// keeps what it has.
+    pub fn regenerate_stale(
+        &mut self,
+        doc: &mut Document,
+        fields: &[usize],
+    ) -> Result<(), FormError> {
+        if doc.has_xfa() && self.fields.is_empty() {
+            return Err(FormError::DynamicXfa);
+        }
+        let stale = self.need_appearances(doc);
+        for &index in fields {
+            let field = self.fields[index].clone();
+            if field.kind == FieldKind::Signature {
+                continue;
+            }
+            let all_drawn = field.widgets.iter().all(|w| {
+                w.number
+                    .and_then(|n| doc.get(n).as_deref().and_then(|o| o.as_dict()).cloned())
+                    .and_then(|d| util::dict(doc, &d, "AP"))
+                    .is_some_and(|ap| ap.contains_key("N"))
+            });
+            if !stale && all_drawn {
+                continue;
+            }
+            let Some(number) = field.number else {
+                continue;
+            };
+            if let Some(current) = self.index_of_number(number) {
+                // A field with no font for its text keeps the look it has.
+                let _ = self.regenerate(doc, Some(&[current]));
+            }
+        }
+        Ok(())
+    }
+
+    /// Burns the widgets of the fields (all fields when none) into their pages' content as the annotation flattener
+    /// does (ISO 32000-1 12.5.5), takes the fields out of the form, and removes /AcroForm when none is left. A widget
+    /// that is hidden shows nothing and is dropped without a trace. A field whose appearance is missing, or all of
+    /// them when /NeedAppearances is set, is drawn first from its value; one that cannot be drawn (no font for its
+    /// text) is burned as it is. Returns the number of widgets burned in.
+    pub fn flatten(
+        &mut self,
+        doc: &mut Document,
+        fields: Option<&[usize]>,
+    ) -> Result<usize, FormError> {
+        if doc.has_xfa() && self.fields.is_empty() {
+            return Err(FormError::DynamicXfa);
+        }
+        let chosen: Vec<usize> = fields
+            .map(<[usize]>::to_vec)
+            .unwrap_or_else(|| (0..self.fields.len()).collect());
+        self.regenerate_stale(doc, &chosen)?;
+
+        // The fields as they stand after the drawing.
+        let chosen_numbers: Vec<Option<u32>> =
+            chosen.iter().map(|i| self.fields[*i].number).collect();
+        let current: Vec<Field> = chosen
+            .iter()
+            .map(|i| {
+                self.fields[*i]
+                    .number
+                    .and_then(|n| self.index_of_number(n))
+                    .map_or_else(|| self.fields[*i].clone(), |c| self.fields[c].clone())
+            })
+            .collect();
+        let widgets: HashSet<u32> = current
+            .iter()
+            .flat_map(|f| f.widgets.iter().filter_map(|w| w.number))
+            .collect();
+        let mut burned = 0;
+        let pages = doc.pages();
+        for page in pages.iter() {
+            burned += flatten_page(doc, page, &|a| {
+                a.number.is_some_and(|n| widgets.contains(&n))
+            });
+        }
+        for field in &current {
+            for widget in &field.widgets {
+                take_from_pages(doc, widget);
+            }
+            remove_field(doc, field);
+        }
+        let all = self
+            .fields
+            .iter()
+            .all(|f| chosen_numbers.contains(&f.number) && f.number.is_some());
+        if all {
+            let had_xfa = doc.has_xfa();
+            if let Some(root) = catalog_number(doc) {
+                util::edit(doc, root, |d| {
+                    d.remove("AcroForm");
+                });
+            }
+            self.xfa_removed |= had_xfa;
+        } else {
+            self.drop_xfa(doc);
+        }
+        self.refresh(doc);
+        Ok(burned)
+    }
+}
+
+fn fdf_value(field: &Field) -> Object {
+    match field.kind {
+        FieldKind::CheckBox | FieldKind::Radio => match field.value.as_deref() {
+            None | Some("Off") => Object::name("Off"),
+            Some(value) => {
+                let state = field
+                    .widgets
+                    .iter()
+                    .find(|w| w.export.as_deref() == Some(value))
+                    .and_then(|w| w.on_state.clone())
+                    .unwrap_or_else(|| value.to_string());
+                Object::name(&state)
+            }
+        },
+        FieldKind::ListBox if field.has(flag::MULTI_SELECT) => Object::Array(
+            field
+                .selected
+                .iter()
+                .map(|s| Object::String(pdf_text::to_object(s)))
+                .collect(),
+        ),
+        FieldKind::ComboBox | FieldKind::ListBox => Object::String(pdf_text::to_object(
+            field.selected.first().map_or("", String::as_str),
+        )),
+        _ => Object::String(pdf_text::to_object(field.value.as_deref().unwrap_or(""))),
+    }
+}
+
+fn csv_value(field: &Field) -> String {
+    match field.kind {
+        FieldKind::ListBox => field.selected.join("; "),
+        _ => field.value.clone().unwrap_or_default(),
+    }
+}
+
+fn take_from_pages(doc: &mut Document, widget: &crate::model::Widget) {
+    let Some(number) = widget.number else {
+        return;
+    };
+    let pages = doc.pages();
+    for page in pages.iter() {
+        if widget.page_index >= 0 && page.index as i64 != widget.page_index {
+            continue;
+        }
+        remove_ref_from_array(doc, page.reference.number, "Annots", number);
+    }
+}
+
+// Takes the reference out of the array under `key` of the object, whether the array is written there or is an
+// object of its own.
+fn remove_ref_from_array(doc: &mut Document, holder: u32, key: &str, target: u32) {
+    let Some(dict) = doc
+        .get(holder)
+        .as_deref()
+        .and_then(|o| o.as_dict())
+        .cloned()
+    else {
+        return;
+    };
+    match dict.get(key) {
+        Some(Object::Array(items)) => {
+            let kept: Vec<Object> = items
+                .iter()
+                .filter(|i| !matches!(i, Object::Ref(r) if r.number == target))
+                .cloned()
+                .collect();
+            util::edit(doc, holder, |d| d.insert(key, Object::Array(kept)));
+        }
+        Some(Object::Ref(r)) => {
+            let number = r.number;
+            if let Some(Object::Array(items)) = doc.get(number).as_deref().cloned() {
+                let kept: Vec<Object> = items
+                    .into_iter()
+                    .filter(|i| !matches!(i, Object::Ref(r) if r.number == target))
+                    .collect();
+                if let Some(slot) = doc.get_mut(number) {
+                    *slot = Object::Array(kept);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn array_len(doc: &mut Document, holder: u32, key: &str) -> Option<usize> {
+    let dict = doc
+        .get(holder)
+        .as_deref()
+        .and_then(|o| o.as_dict())
+        .cloned()?;
+    util::array(doc, &dict, key).map(|a| a.len())
+}
+
+// Takes the field out with its widgets, and the parents it leaves empty.
+fn remove_field(doc: &mut Document, field: &Field) {
+    for widget in &field.widgets {
+        if let Some(n) = widget.number
+            && Some(n) != field.number
+        {
+            doc.delete(n);
+        }
+    }
+    let Some(number) = field.number else {
+        return;
+    };
+    let acro_holder = acro_holder(doc);
+    if let Some(acro) = acro_holder {
+        remove_ref_from_array(doc, acro, "CO", number);
+    }
+    let mut parent = match field.dict.get("Parent") {
+        Some(Object::Ref(r)) => Some(r.number),
+        _ => None,
+    };
+    match parent {
+        Some(p) => remove_ref_from_array(doc, p, "Kids", number),
+        None => {
+            if let Some(acro) = acro_holder {
+                remove_ref_from_array(doc, acro, "Fields", number);
+            }
+        }
+    }
+    doc.delete(number);
+    // A parent left without kids goes too, and so on up.
+    let mut depth = 0;
+    while let Some(p) = parent {
+        if depth >= 32 || array_len(doc, p, "Kids") != Some(0) {
+            break;
+        }
+        let up = doc
+            .get(p)
+            .as_deref()
+            .and_then(|o| o.as_dict())
+            .and_then(|d| match d.get("Parent") {
+                Some(Object::Ref(r)) => Some(r.number),
+                _ => None,
+            });
+        match up {
+            Some(u) => remove_ref_from_array(doc, u, "Kids", p),
+            None => {
+                if let Some(acro) = acro_holder {
+                    remove_ref_from_array(doc, acro, "Fields", p);
+                }
+            }
+        }
+        doc.delete(p);
+        parent = up;
+        depth += 1;
+    }
+}
+
+// The object that holds the AcroForm entries: its own object, or the catalog when it is written there.
+fn acro_holder(doc: &mut Document) -> Option<u32> {
+    let _ = acro_form(doc)?;
+    let root = catalog_number(doc)?;
+    match doc
+        .get(root)
+        .as_deref()
+        .and_then(|o| o.as_dict())?
+        .get("AcroForm")
+    {
+        Some(Object::Ref(r)) => Some(r.number),
+        _ => None,
+    }
+}
