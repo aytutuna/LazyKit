@@ -1,0 +1,17 @@
+//! The messages the form code reports, in English.
+
+pub const BAD_NUMBER: &str = "Enter a number.";
+pub const BAD_DATE: &str = "Enter a date.";
+pub const BAD_FORMAT: &str = "The value does not fit the format.";
+
+pub fn out_of_range(min: &str, max: &str) -> String {
+    format!("Enter a value from {min} to {max}.")
+}
+
+pub fn at_least(min: &str) -> String {
+    format!("Enter a value of at least {min}.")
+}
+
+pub fn at_most(max: &str) -> String {
+    format!("Enter a value of at most {max}.")
+}

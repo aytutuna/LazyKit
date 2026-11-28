@@ -1200,6 +1200,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lazy-pdf-annots"
+version = "0.1.0"
+dependencies = [
+ "lazy-pdf-crypt",
+ "lazy-pdf-filters",
+ "lazy-pdf-syntax",
+]
+
+[[package]]
 name = "lazy-pdf-crypt"
 version = "0.1.0"
 dependencies = [
@@ -1231,6 +1240,16 @@ dependencies = [
  "lazy-pdf-syntax",
  "miniz_oxide",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "lazy-pdf-forms"
+version = "0.1.0"
+dependencies = [
+ "lazy-pdf-annots",
+ "lazy-pdf-crypt",
+ "lazy-pdf-filters",
+ "lazy-pdf-syntax",
 ]
 
 [[package]]
