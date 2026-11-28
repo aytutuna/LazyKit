@@ -116,6 +116,7 @@ impl HeadScanner {
         }
         self.line_start = line_start;
         self.at = i;
+        self.scanned += i - from;
         if self.lines.is_empty() && data.len() - line_start > MAX_REQUEST_LINE_BYTES {
             return Parsed::Invalid(414);
         }
@@ -389,6 +390,12 @@ mod tests {
             last = scanner.feed(&text.as_bytes()[..end]);
         }
         assert!(matches!(last, Parsed::Complete(_, used) if used == text.len()));
+        // The last read ends the head and is not counted, which is a line at most.
+        assert!(
+            scanner.scanned() + 300 > text.len(),
+            "scanned only {}",
+            scanner.scanned()
+        );
         assert!(
             scanner.scanned() <= text.len(),
             "{} looks at {} bytes",
