@@ -122,10 +122,20 @@ pub fn unique(directory: &Path, name: &str) -> String {
 pub fn move_no_replace(from: &Path, to: &Path) -> std::io::Result<()> {
     // A hard link fails when the target exists and is atomic where the file system has them.
     match std::fs::hard_link(from, to) {
-        Ok(()) => {
-            let _ = std::fs::remove_file(from);
-            return Ok(());
-        }
+        Ok(()) => match std::fs::remove_file(from) {
+            Ok(()) => return Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            // The part is held open (a scanner, on Windows): taking the new name back leaves one
+            // file, and the caller tries again, instead of two names for a file that a retry would empty.
+            Err(e) => {
+                return Err(match std::fs::remove_file(to) {
+                    Ok(()) => e,
+                    Err(undo) => std::io::Error::other(format!(
+                        "{e}; and the new name could not be taken back: {undo}"
+                    )),
+                });
+            }
+        },
         Err(e)
             if matches!(
                 e.kind(),
@@ -142,9 +152,16 @@ pub fn move_no_replace(from: &Path, to: &Path) -> std::io::Result<()> {
         .write(true)
         .create_new(true)
         .open(to)?;
-    std::fs::rename(from, to).inspect_err(|_| {
-        let _ = std::fs::remove_file(to);
-    })
+    match std::fs::rename(from, to) {
+        Ok(()) => Ok(()),
+        Err(e) => Err(match std::fs::remove_file(to) {
+            Ok(()) => e,
+            // An empty file would be left at the name: say so.
+            Err(undo) => std::io::Error::other(format!(
+                "{e}; and the empty placeholder could not be removed: {undo}"
+            )),
+        }),
+    }
 }
 
 /// Moves `from` into `directory` under `name`, or `name (2)` and so on when the name is taken, even
@@ -415,6 +432,31 @@ mod tests {
         tokio::time::pause();
         let moved = move_into_retrying(&dir, "a.txt", &dir.join("missing")).await;
         assert!(moved.is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // A part that something holds open without FILE_SHARE_DELETE cannot be removed on Windows. The
+    // move must then fail and leave one file, or a retry would open the part and empty the delivered one.
+    #[cfg(windows)]
+    #[test]
+    fn a_part_that_is_held_open_is_not_left_behind_as_a_second_name() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = std::env::temp_dir().join(format!("lazy-names-{}", crate::proto::new_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let part = dir.join("x.part");
+        std::fs::write(&part, b"content").unwrap();
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&part)
+            .unwrap();
+        assert!(move_no_replace(&part, &dir.join("x.bin")).is_err());
+        assert!(!dir.join("x.bin").exists());
+        assert_eq!(std::fs::read(&part).unwrap(), b"content");
+        drop(held);
+        move_no_replace(&part, &dir.join("x.bin")).unwrap();
+        assert!(!part.exists());
+        assert_eq!(std::fs::read(dir.join("x.bin")).unwrap(), b"content");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
