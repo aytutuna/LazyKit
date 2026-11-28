@@ -1153,7 +1153,7 @@ dependencies = [
 name = "lazy-pdf-write"
 version = "0.1.0"
 dependencies = [
- "getrandom",
+ "getrandom 0.4.3",
  "lazy-pdf-filters",
  "lazy-pdf-syntax",
  "serde_json",
