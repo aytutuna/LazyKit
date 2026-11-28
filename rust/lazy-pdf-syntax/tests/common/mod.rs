@@ -109,3 +109,14 @@ pub mod pdf;
 pub fn open(file: Vec<u8>) -> lazy_pdf_syntax::Document {
     lazy_pdf_syntax::Document::open(file, Box::new(TestFilters)).unwrap()
 }
+
+/// Opens a file that may be encrypted, with the empty password.
+pub fn open_encrypted(
+    file: Vec<u8>,
+) -> Result<lazy_pdf_syntax::Document, lazy_pdf_syntax::ReadError> {
+    lazy_pdf_syntax::Document::open_with(
+        file,
+        Box::new(TestFilters),
+        Some(Box::new(lazy_pdf_crypt::PasswordOpener(None))),
+    )
+}

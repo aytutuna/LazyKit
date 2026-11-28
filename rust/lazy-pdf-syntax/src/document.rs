@@ -327,6 +327,11 @@ impl Document {
         self.refused_globals.clear();
     }
 
+    /// The number of the /Encrypt dictionary when the trailer names it by reference; 0 otherwise.
+    pub fn encrypt_number(&self) -> u32 {
+        self.encrypt_number
+    }
+
     /// The handler the file is encrypted with; none for a file that is not.
     pub fn security(&self) -> Option<&Arc<dyn Security>> {
         self.security.as_ref()

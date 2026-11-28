@@ -788,6 +788,7 @@ dependencies = [
 name = "lazy-pdf-syntax"
 version = "0.1.0"
 dependencies = [
+ "lazy-pdf-crypt",
  "miniz_oxide",
  "sha2 0.10.9",
 ]
