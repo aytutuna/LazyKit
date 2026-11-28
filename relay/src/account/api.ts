@@ -2,12 +2,13 @@ import { readJson } from "../http";
 import { RateLimiter, networkOf } from "../ratelimit";
 import { services } from "../services";
 import { relayData } from "../relay-data";
-import { type Sent, AccountService, type AccountPort, type AddressPort, type Directory, type Entered, type IdentityPort, type OncePort } from "@sharedkit/kit/auth";
+import { type AppData, type Sent, AccountService, type AccountPort, type AddressPort, type Directory, type Entered, type IdentityPort, type OncePort } from "@sharedkit/kit/auth";
 import { parseAttestation, verifyAttestation } from "../attest";
 import { NotConfiguredError } from "../services";
 import { stagesOf } from "./deps";
 import { devMode, devTurnstile } from "./dev";
 import { cloudflareTurnstile } from "./turnstile";
+import { entitlementOf } from "./entitlements";
 
 const startLimit = new RateLimiter(10, 3_600_000);
 const signinLimit = new RateLimiter(30, 600_000);
@@ -24,6 +25,28 @@ const directory = (env: Cloudflare.Env): Directory => ({
   once: (name) => env.SPENT.get(env.SPENT.idFromName(name)) as unknown as OncePort,
 });
 
+// What another Worker's app exposes to a service binding for account export and deletion.
+export interface BoundAppData {
+  export(account: string): Promise<unknown>;
+  erase(account: string): Promise<unknown>;
+}
+
+const BOUND = /^APPDATA_([A-Z][A-Z0-9_]*)$/;
+
+// The relay's and the account's own data, then every app bound as APPDATA_<APP>, named by the
+// lower-cased app. A failing call rejects, so a deletion that an app could not finish is not reported as done.
+export function appData(env: Cloudflare.Env): Record<string, AppData> {
+  const data: Record<string, AppData> = {
+    relay: relayData(env),
+    entitlements: { erase: (a) => entitlementOf(env, a).erase(), export: (a) => entitlementOf(env, a).export() },
+  };
+  for (const [name, binding] of Object.entries(env)) {
+    const app = BOUND.exec(name)?.[1].toLowerCase();
+    if (app && !(app in data) && binding) data[app] = { erase: (a) => (binding as BoundAppData).erase(a), export: (a) => (binding as BoundAppData).export(a) };
+  }
+  return data;
+}
+
 // The account service on this Worker's Durable Objects. Other Lazy services in the Worker call
 // `session` to learn who a request is from.
 export const accountService = (env: Cloudflare.Env) =>
@@ -38,7 +61,7 @@ export const accountService = (env: Cloudflare.Env) =>
       nonceKey: env.ACCOUNT_KEY,
       stages: stagesOf(env),
     },
-    { relay: relayData(env) },
+    appData(env),
   );
 
 const sentStatus = (sent: Sent | "bad-email"): Response =>
