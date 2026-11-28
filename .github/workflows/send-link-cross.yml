@@ -18,7 +18,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  LAZYSEND_COMMIT: 45763681463e8d09e4bffeebe1531bc0cf8e9397
+  LAZYSEND_COMMIT: fd6435e97e4e636ad48b50276a94ab36452a0e84
 
 jobs:
   windows:
