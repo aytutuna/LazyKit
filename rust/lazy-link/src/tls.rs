@@ -85,7 +85,7 @@ impl TlsTransport {
     /// For a device with a self-made certificate: the connection is made only to the server whose
     /// public key hashes to `pin` (see [`spki_fingerprint`]); names and dates are not looked at.
     pub fn pinned(pin: [u8; 32]) -> Result<Self, TransportError> {
-        Ok(Self::with_config(pinned_config(Some(pin))?.0))
+        Ok(Self::with_config(pinned_config(pin)?.0))
     }
 
     /// For a config made elsewhere (tests with a certificate of their own).
@@ -127,11 +127,20 @@ impl Transport for TlsTransport {
 /// The fingerprint of the last certificate a connection met.
 pub type Seen = Arc<StdMutex<Option<[u8; 32]>>>;
 
-/// A client config for a device with a self-made certificate. With a pin only the key it names gets
-/// through; without one every certificate does, and the fingerprint met is left in the returned
-/// cell (the first contact of a pairing by short code, which the person then confirms by the match
-/// code before anything is sent).
-pub fn pinned_config(pin: Option<[u8; 32]>) -> Result<(ClientConfig, Seen), TransportError> {
+/// A client config for a device with a self-made certificate: only the key whose fingerprint is
+/// `pin` gets through. The fingerprint of the certificate met is left in the returned cell.
+pub fn pinned_config(pin: [u8; 32]) -> Result<(ClientConfig, Seen), TransportError> {
+    verifying_config(Some(pin))
+}
+
+/// A client config that trusts what it meets, for the first contact of a pairing by short code:
+/// the fingerprint is left in the returned cell and the person confirms it by the match code
+/// before anything is sent. It must never be used for a connection that carries a secret.
+pub fn first_contact_config() -> Result<(ClientConfig, Seen), TransportError> {
+    verifying_config(None)
+}
+
+fn verifying_config(pin: Option<[u8; 32]>) -> Result<(ClientConfig, Seen), TransportError> {
     let provider = provider();
     let seen: Seen = Arc::new(StdMutex::new(None));
     let verifier = Arc::new(Pinned {

@@ -12,7 +12,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio_rustls::client::TlsStream;
 
 async fn connect(port: u16, pin: [u8; 32]) -> std::io::Result<TlsStream<tokio::net::TcpStream>> {
-    let (config, _) = lazy_link::tls::pinned_config(Some(pin)).unwrap();
+    let (config, _) = lazy_link::tls::pinned_config(pin).unwrap();
     let tcp = tokio::net::TcpStream::connect(("127.0.0.1", port)).await?;
     let name = rustls::pki_types::ServerName::try_from("127.0.0.1").unwrap();
     tokio_rustls::TlsConnector::from(Arc::new(config))

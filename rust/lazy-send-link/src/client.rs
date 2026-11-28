@@ -5,7 +5,7 @@
 //! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
 
 use crate::proto::{self, ErrorBody, ItemRequest, ItemState};
-use lazy_link::tls::{Seen, connect_tcp, pinned_config};
+use lazy_link::tls::{Seen, connect_tcp, first_contact_config, pinned_config};
 use rustls::ClientConfig;
 use rustls::pki_types::ServerName;
 use serde::Serialize;
@@ -162,7 +162,11 @@ impl LinkClient {
         pin: Option<[u8; 32]>,
         credentials: Option<Credentials>,
     ) -> Result<Self, LinkError> {
-        let (config, seen) = pinned_config(pin).map_err(LinkError::io)?;
+        let (config, seen) = match pin {
+            Some(pin) => pinned_config(pin),
+            None => first_contact_config(),
+        }
+        .map_err(LinkError::io)?;
         Ok(Self {
             host: host.into(),
             port,

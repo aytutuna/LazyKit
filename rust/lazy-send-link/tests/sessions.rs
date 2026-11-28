@@ -81,7 +81,7 @@ impl Session<'_> {
     }
 
     async fn drop_mid_chunk(&self, offset: u64, declared: u64, sent: u64) {
-        let (config, _) = lazy_link::tls::pinned_config(Some(self.record.fingerprint)).unwrap();
+        let (config, _) = lazy_link::tls::pinned_config(self.record.fingerprint).unwrap();
         let tcp = tokio::net::TcpStream::connect(("127.0.0.1", self.port))
             .await
             .unwrap();
