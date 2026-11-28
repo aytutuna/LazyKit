@@ -18,8 +18,9 @@ pub trait Security: Send + Sync + fmt::Debug {
     /// The revision of the standard handler. A file with 4 is written as PDF 1.6 at least, with 5 or more as 1.7.
     fn revision(&self) -> i32;
 
-    /// The first /ID string the handler's key was made with; a file locked with it has to carry the same one, or
-    /// nobody can open it.
+    /// The first /ID string the handler's key was made with, for a handler whose key depends on it (the older
+    /// revisions); a rewrite with it writes this string as the first /ID, ahead of `SaveOptions::document_id` and the
+    /// file's own, or nobody could open the file. None when the key does not depend on the id.
     fn document_id(&self) -> Option<&[u8]> {
         None
     }

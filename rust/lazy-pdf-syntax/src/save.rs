@@ -42,8 +42,10 @@ const REPACKABLE: [&[u8]; 10] = [
 /// How a rewrite writes. `use_object_streams` packs the plain objects into object streams and lists them in a
 /// cross-reference stream (PDF 1.5). `document_id` is the first string of the new /ID; the file's own is kept when
 /// there is none. `security` encrypts the new file with that handler: none leaves it open, so passing none for an
-/// encrypted file removes the encryption, and passing the document's own [`Document::security`] keeps it. A handler
-/// made for the older revisions needs the same first /ID it was made with.
+/// encrypted file removes the encryption, and passing the document's own [`Document::security`] keeps it. The first
+/// /ID is, in order: the file's own when its own handler is kept; the id a handler of the older revisions was made
+/// with ([`Security::document_id`]), since its key depends on it; `document_id`; the file's own; one made from the
+/// content.
 #[derive(Debug, Clone, Default)]
 pub struct SaveOptions {
     pub use_object_streams: bool,
@@ -580,8 +582,9 @@ impl Rewriter<'_> {
         true
     }
 
-    /// The first /ID string: a given one, else the file's own, which names the document across its versions
-    /// (ISO 32000-1 14.4.1), else one made from the content.
+    /// The first /ID string, by the order [`SaveOptions`] gives: a kept handler's, a new older-revision handler's,
+    /// the given one, the file's own (which names the document across its versions, ISO 32000-1 14.4.1), one made
+    /// from the content.
     fn first_id(&mut self, written: &[u8], keep: bool) -> Vec<u8> {
         // The older handlers make their key from the first string, so a kept handler keeps it, and a new one decides.
         if keep {

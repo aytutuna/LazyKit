@@ -304,8 +304,9 @@ impl Security for Standard {
         self.revision
     }
 
+    // Only the older revisions make their key from the id.
     fn document_id(&self) -> Option<&[u8]> {
-        Some(&self.id)
+        (self.revision < 5).then_some(&self.id[..])
     }
 
     fn restricts_reader(&self) -> bool {

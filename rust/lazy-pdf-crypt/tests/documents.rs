@@ -541,3 +541,25 @@ fn the_owner_and_a_file_that_restricts_nothing_may_change_the_encryption() {
     let mut open_file = open(locked_with(Permissions::ALL), "user");
     assert!(open_file.save_rewrite(&SaveOptions::default()).is_ok());
 }
+
+#[test]
+fn an_aes256_handler_leaves_the_first_id_to_the_save() {
+    for given in [Some(vec![7; 16]), None] {
+        let mut document = Document::open(plain_file(), Box::new(TestFilters)).unwrap();
+        let handler = Standard::create("user", "owner", Permissions::ALL, Strength::Aes256, &[]);
+        assert!(handler.document_id().is_none());
+
+        let saved = document
+            .save_rewrite(&SaveOptions {
+                document_id: given.clone(),
+                security: Some(Arc::new(handler)),
+                ..SaveOptions::default()
+            })
+            .unwrap()
+            .bytes;
+
+        let mut again = open(saved, "user");
+        assert_eq!(again.id()[0], given.unwrap_or(ID.to_vec()));
+        assert_eq!(title(&mut again), TITLE.as_bytes());
+    }
+}
