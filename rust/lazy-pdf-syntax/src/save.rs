@@ -67,6 +67,10 @@ impl Document {
     /// differ, the new ones, free entries for deleted ones and a new cross-reference section. The bytes read are
     /// untouched, which is what signatures rest on; anything before the %PDF header was cut off on reading and is
     /// not in them. With no change the result is the bytes read.
+    ///
+    /// The file keeps its own handler, but an update that changes the /Encrypt object or the trailer's /Encrypt entry
+    /// of a file whose permissions bind the reader is refused with [`Problem::PermissionDenied`]: it would lift
+    /// the restrictions for whoever reads the result.
     pub fn save_incremental(&mut self) -> Result<Vec<u8>, ReadError> {
         let update = self.build_update()?;
         let mut file = Vec::with_capacity(self.data.len() + update.len());
@@ -113,6 +117,16 @@ impl Document {
         let freed = self.deleted_objects();
         if changed.is_empty() && freed.is_empty() && !self.trailer_changed() {
             return Ok(Vec::new());
+        }
+        if self.security.as_ref().is_some_and(|s| s.restricts_reader()) {
+            let touched = self.encrypt_number != 0
+                && (changed.contains(&self.encrypt_number) || freed.contains(&self.encrypt_number));
+            if touched || self.trailer.get("Encrypt") != self.encrypt_entry.as_ref() {
+                return Err(ReadError::new(
+                    Problem::PermissionDenied,
+                    "The file restricts its permissions and was not opened with the rights to change its encryption.",
+                ));
+            }
         }
 
         let source_length = self.data.len();

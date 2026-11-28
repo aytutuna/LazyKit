@@ -310,7 +310,8 @@ impl Security for Standard {
     }
 
     fn restricts_reader(&self) -> bool {
-        !self.opened_as_owner && self.permissions() != Permissions::ALL
+        // A /P that was changed without the key shows as a /Perms that does not agree with it.
+        !self.opened_as_owner && (self.permissions() != Permissions::ALL || self.perms_mismatch)
     }
 
     fn decrypt_string(&self, number: u32, generation: u16, data: &[u8]) -> Vec<u8> {

@@ -26,7 +26,8 @@ pub trait Security: Send + Sync + fmt::Debug {
     }
 
     /// Whether the password that opened the file leaves its permissions binding: the user's, with /P restricting
-    /// something. Changing or removing the encryption of such a file is refused.
+    /// something, or a /Perms that does not agree with /P. Changing or removing the encryption of such a file is
+    /// refused, and so is an update that edits the /Encrypt entries.
     fn restricts_reader(&self) -> bool {
         false
     }

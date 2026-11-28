@@ -563,3 +563,57 @@ fn an_aes256_handler_leaves_the_first_id_to_the_save() {
         assert_eq!(title(&mut again), TITLE.as_bytes());
     }
 }
+
+#[test]
+fn an_update_cannot_lift_the_restrictions_through_the_encrypt_entries() {
+    let file = locked_with(Permissions::PRINT);
+
+    // The /Encrypt object edited.
+    let mut document = open(file.clone(), "user");
+    let number = document.encrypt_number();
+    match document.get_mut(number) {
+        Some(Object::Dict(dict)) => dict.insert("P", Object::int(-4)),
+        other => panic!("{other:?}"),
+    }
+    let refused = document.save_incremental().err().unwrap();
+    assert_eq!(refused.problem, Problem::PermissionDenied);
+
+    // The trailer's entry pointed somewhere else.
+    let mut document = open(file.clone(), "user");
+    let mut copy = document.security().unwrap().dictionary().clone();
+    copy.insert("P", Object::int(-4));
+    let other = document.add(Object::Dict(copy)).unwrap();
+    document.trailer_mut().insert("Encrypt", Object::Ref(other));
+    let refused = document.save_incremental().err().unwrap();
+    assert_eq!(refused.problem, Problem::PermissionDenied);
+
+    // The owner may.
+    let mut document = open(file, "owner");
+    let number = document.encrypt_number();
+    if let Some(Object::Dict(dict)) = document.get_mut(number) {
+        dict.insert("P", Object::int(-4));
+    }
+    assert!(document.save_incremental().is_ok());
+}
+
+#[test]
+fn a_perms_value_that_disagrees_with_p_counts_as_a_restriction() {
+    let built = synthetic::modern(6, "u", "o", -4);
+    let id = hex(&ID);
+    let mut file = File::new("1.7");
+    file.obj(1, "<</Type /Catalog /Pages 2 0 R>>")
+        .obj(
+            2,
+            "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 10 10]>>",
+        )
+        .obj(3, "<</Type /Page /Parent 2 0 R>>")
+        .obj(4, &built.dict.to_string());
+    let bytes = file.finish(&format!("/Root 1 0 R /Encrypt 4 0 R /ID [{id} {id}]"));
+
+    let mut user = open(bytes.clone(), "u");
+    let refused = user.save_rewrite(&SaveOptions::default()).err().unwrap();
+    assert_eq!(refused.problem, Problem::PermissionDenied);
+
+    let mut owner = open(bytes, "o");
+    assert!(owner.save_rewrite(&SaveOptions::default()).is_ok());
+}

@@ -114,6 +114,8 @@ pub struct Document {
     pub(crate) security_id: Vec<u8>,
     /// The number of the /Encrypt dictionary when the trailer names it by reference; its strings are never decrypted.
     pub(crate) encrypt_number: u32,
+    /// The trailer's /Encrypt entry as the file has it, to tell an update that changes it.
+    pub(crate) encrypt_entry: Option<Object>,
     pub(crate) repairs: Vec<String>,
     pub(crate) header_version_end: usize,
     pub(crate) had_info: bool,
@@ -188,6 +190,7 @@ impl Document {
             security: None,
             security_id: Vec::new(),
             encrypt_number: 0,
+            encrypt_entry: None,
             repairs: Vec::new(),
             header_version_end: 0,
             had_info: false,
@@ -285,6 +288,7 @@ impl Document {
             self.drop_loaded();
         }
         self.encrypt_number = 0;
+        self.encrypt_entry = None;
         self.security_id.clear();
         let entry = match self.trailer.get("Encrypt") {
             None | Some(Object::Null) => return Ok(()),
@@ -305,6 +309,7 @@ impl Document {
             Some(security) => {
                 self.security = Some(security);
                 self.security_id = first_id;
+                self.encrypt_entry = Some(entry.clone());
                 self.encrypt_number = match entry {
                     Object::Ref(reference) => reference.number,
                     _ => 0,
