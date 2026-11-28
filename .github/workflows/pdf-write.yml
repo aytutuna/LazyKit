@@ -8,6 +8,7 @@ on:
       - rust/lazy-pdf-syntax/**
       - rust/lazy-pdf-write/**
       - rust/lazy-tiff/**
+      - rust/lazy-pdf-crypt/**
       - rust/lazy-office-zip/**
       - rust/Cargo.toml
       - rust/Cargo.lock
@@ -77,6 +78,6 @@ jobs:
           key: other-targets
       - run: rustup target add wasm32-unknown-unknown i686-pc-windows-msvc
       - name: The writers build for the browser
-        run: cargo build --locked -p lazy-pdf-filters -p lazy-pdf-write -p lazy-tiff -p lazy-office-zip --target wasm32-unknown-unknown
+        run: cargo build --locked -p lazy-pdf-filters -p lazy-pdf-write -p lazy-tiff -p lazy-office-zip -p lazy-pdf-crypt --target wasm32-unknown-unknown
       - name: And pass their tests on 32 bits
         run: cargo test --locked -p lazy-pdf-filters -p lazy-pdf-write -p lazy-tiff -p lazy-office-zip --target i686-pc-windows-msvc
