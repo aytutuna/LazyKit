@@ -24,6 +24,10 @@ use super::budget::Budget;
 use crate::ccitt;
 use crate::error::{FilterError, Result};
 
+// How many coded pixels a row goes on for between looks at the allowance of fill, so that one very
+// wide row cannot be decoded whole from it.
+const STARVE_CHECK: i64 = 4096;
+
 // 6.2.5.7, Figures 8 to 11: the context of the pseudo pixel that carries the typical prediction bit.
 const REUSED_CONTEXTS: [usize; 4] = [0x9b25, 0x0795, 0x00e5, 0x0195];
 // 6.3.5.6, Figures 14 and 15.
@@ -99,7 +103,7 @@ pub(crate) fn decode(
     let pseudo_pixel_context = REUSED_CONTEXTS[template as usize & 3];
     let mut ltp = 0;
     for i in 0..height {
-        if arith.starved_out() {
+        if budget.starved_out() {
             break;
         }
         let mut symbols = 0;
@@ -111,7 +115,7 @@ pub(crate) fn decode(
                     let row = i as usize * w;
                     bitmap.pixels.copy_within(row - w..row, row);
                 }
-                arith.spend(symbols);
+                budget.spend(arith, symbols);
                 continue;
             }
         }
@@ -145,8 +149,15 @@ pub(crate) fn decode(
             }
             bitmap.pixels[index] = arith.bit(&mut contexts, label as usize) as u8;
             symbols += 1;
+            if symbols == STARVE_CHECK {
+                budget.spend(arith, symbols);
+                symbols = 0;
+                if budget.starved_out() {
+                    break;
+                }
+            }
         }
-        arith.spend(symbols);
+        budget.spend(arith, symbols);
     }
     arith.gb = contexts;
     Ok(bitmap)
@@ -220,7 +231,7 @@ pub(crate) fn refine(
     let pseudo_pixel_context = REFINEMENT_REUSED_CONTEXTS[template as usize & 1];
     let mut ltp = 0;
     for i in 0..height {
-        if arith.starved_out() {
+        if budget.starved_out() {
             break;
         }
         let mut symbols = 0;
@@ -265,8 +276,15 @@ pub(crate) fn refine(
             }
             bitmap.pixels[index] = arith.bit(&mut contexts, label) as u8;
             symbols += 1;
+            if symbols == STARVE_CHECK {
+                budget.spend(arith, symbols);
+                symbols = 0;
+                if budget.starved_out() {
+                    break;
+                }
+            }
         }
-        arith.spend(symbols);
+        budget.spend(arith, symbols);
     }
     arith.gr = contexts;
     Ok(bitmap)

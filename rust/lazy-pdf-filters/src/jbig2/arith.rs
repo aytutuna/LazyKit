@@ -60,18 +60,6 @@ pub(crate) const IARDX: usize = 11;
 pub(crate) const IARDY: usize = 12;
 const INTEGER_COUNT: usize = 13;
 
-/// How many symbols may be decoded from the 0xFF fill after the data has ended. A stream that is cut off
-/// still yields symbols, and a dictionary or region can ask for tens of millions. The tail of a whole
-/// stream, where the last bytes of an almost all-one-colour region are read ahead, took up to about half
-/// of 2^20 symbols with the standard flush, so this leaves about eight times that.
-const MAX_STARVED: i64 = 1 << 22;
-
-// What the decoders of this thread decoded from fill, for the tests that bound the work of a stream.
-#[cfg(test)]
-thread_local! {
-    pub(crate) static STARVED_SYMBOLS: std::cell::Cell<i64> = const { std::cell::Cell::new(0) };
-}
-
 /// The MQ arithmetic decoder of T.88 Annex E (the QM coder of JPEG 2000 Annex C) with the context sets
 /// one segment needs: the generic and refinement region contexts and the integer procedures of Annex A.
 /// A context is one byte, the state index in the upper seven bits and the more probable symbol in bit 0.
@@ -83,8 +71,6 @@ pub(crate) struct Arith<'a> {
     clow: i32,
     a: i32,
     ct: i32,
-    starved: i64,
-    starve_limit: i64,
     iaid: Vec<u8>,
     integers: [Option<Vec<u8>>; INTEGER_COUNT],
     /// Generic region contexts (the largest template has 16 bits).
@@ -124,8 +110,6 @@ impl<'a> Arith<'a> {
             clow: 0,
             a: 0x8000,
             ct: 0,
-            starved: 0,
-            starve_limit: MAX_STARVED,
             iaid: Vec::new(),
             integers: Default::default(),
             gb,
@@ -147,19 +131,10 @@ impl<'a> Arith<'a> {
         }
     }
 
-    /// Counts `symbols` just decoded against the allowance of fill, once the data is used up.
-    pub fn spend(&mut self, symbols: i64) {
-        if self.at(self.bp) == 0xff && self.at(self.bp + 1) > 0x8f {
-            self.starved += symbols;
-            #[cfg(test)]
-            STARVED_SYMBOLS.with(|total| total.set(total.get() + symbols));
-        }
-    }
-
-    /// Whether more fill has been decoded than a stream that merely ends may need. The caller stops
-    /// and keeps what it has: the rest of a bitmap stays background, as with a stream that is cut off.
-    pub fn starved_out(&self) -> bool {
-        self.starved > self.starve_limit
+    /// Whether the decoder has reached the end of its data, or the marker that ends it, and gets only
+    /// fill from here on.
+    pub fn ended(&self) -> bool {
+        self.at(self.bp) == 0xff && self.at(self.bp + 1) > 0x8f
     }
 
     /// E.3.4 BYTEIN
@@ -475,7 +450,7 @@ mod starve_tests {
     fn decode_generic(code: &[u8], limit: i64) -> (Vec<u8>, bool) {
         let mut budget = Budget::new();
         let mut arith = Arith::new(code, 0, code.len(), None, None).unwrap();
-        arith.starve_limit = limit;
+        budget.starve_limit = limit;
         let bitmap = generic::decode(
             &mut budget,
             &mut arith,
@@ -487,7 +462,7 @@ mod starve_tests {
             &AT,
         )
         .unwrap();
-        (bitmap.pixels, arith.starved_out())
+        (bitmap.pixels, budget.starved_out())
     }
 
     // An encoder may leave out the end of a stream that the fill after it supplies. The white rows below
@@ -562,9 +537,10 @@ mod starve_tests {
         }
         let code = encoder.flush();
         let mut arith = Arith::new(&code, 0, code.len(), None, None).unwrap();
-        arith.starve_limit = 1 << 14;
+        let mut budget = Budget::new();
+        budget.starve_limit = 1 << 14;
         let bitmap = generic::refine(
-            &mut Budget::new(),
+            &mut budget,
             &mut arith,
             SIZE as i64,
             ROWS as i64,
@@ -576,7 +552,7 @@ mod starve_tests {
             &[],
         )
         .unwrap();
-        assert!(!arith.starved_out());
+        assert!(!budget.starved_out());
         assert_eq!(bitmap.pixels, want);
     }
 

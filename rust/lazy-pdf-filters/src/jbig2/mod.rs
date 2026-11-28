@@ -1101,7 +1101,43 @@ mod budget_tests {
         let data = &include_bytes!("../../../../testdata/pdf-filters/jbig2-fuzz-timeout-3.bin")[..];
         let mut decoder = Decoder::new(1 << 24, 0, 0, false);
         let _ = decoder.read(data, false);
-        let made = arith::STARVED_SYMBOLS.with(|total| total.get());
+        let made = budget::STARVED_SYMBOLS.with(|total| total.get());
         assert!(made <= 1 << 23, "made {made}");
+    }
+
+    fn segment(data: &mut Vec<u8>, number: u32, kind: u8, body: &[u8]) {
+        data.extend_from_slice(&number.to_be_bytes());
+        data.extend_from_slice(&[kind, 0, 1]);
+        data.extend_from_slice(&(body.len() as u32).to_be_bytes());
+        data.extend_from_slice(body);
+    }
+
+    // Wide generic regions with no data but the end marker: every pixel would come from fill. The allowance
+    // is one for the stream, so many regions together decode no more than one region may, and a
+    // single row stops at it too.
+    #[test]
+    fn fill_only_regions_share_one_allowance() {
+        let width: u32 = 1 << 25;
+        let mut data = Vec::new();
+        let mut page = Vec::new();
+        page.extend_from_slice(&width.to_be_bytes());
+        page.extend_from_slice(&1u32.to_be_bytes());
+        page.extend_from_slice(&[0; 9]);
+        page.extend_from_slice(&[0, 0]);
+        segment(&mut data, 0, 48, &page);
+        for number in 1..=8 {
+            let mut region = Vec::new();
+            region.extend_from_slice(&width.to_be_bytes());
+            region.extend_from_slice(&1u32.to_be_bytes());
+            region.extend_from_slice(&[0; 9]);
+            region.push(0);
+            region.extend_from_slice(&[3, 0xff, 0xfd, 0xff, 2, 0xfe, 0xfe, 0xfe]);
+            region.extend_from_slice(&[0xff, 0xac]);
+            segment(&mut data, number, 39, &region);
+        }
+        let mut decoder = Decoder::new(crate::DEFAULT_MAX_SIZE, 0, 0, false);
+        let _ = decoder.read(&data, false);
+        let made = budget::STARVED_SYMBOLS.with(|total| total.get());
+        assert!(made <= (1 << 22) + (1 << 13), "made {made}");
     }
 }
