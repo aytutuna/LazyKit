@@ -43,10 +43,12 @@ fn exercise(file: Vec<u8>, password: &str) {
         }
     }
     if let Some(security) = document.security().cloned() {
-        let saved = document.save_rewrite(&SaveOptions {
-            security: Some(security),
-            ..SaveOptions::default()
-        });
+        let saved = document
+            .save_rewrite(&SaveOptions {
+                security: Some(security),
+                ..SaveOptions::default()
+            })
+            .unwrap();
         assert!(
             Document::open_with(
                 saved.bytes,

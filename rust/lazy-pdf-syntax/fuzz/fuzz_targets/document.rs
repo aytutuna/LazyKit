@@ -79,11 +79,13 @@ fuzz_target!(|data: &[u8]| {
     document.is_signed();
     document.is_linearized();
     for packed in [false, true] {
-        let saved = document.save_rewrite(&SaveOptions {
-            use_object_streams: packed,
-            document_id: None,
-            security: None,
-        });
+        let saved = document
+            .save_rewrite(&SaveOptions {
+                use_object_streams: packed,
+                document_id: None,
+                security: None,
+            })
+            .unwrap();
         // What the writer made has to be something the reader accepts.
         assert!(Document::open(saved.bytes, Box::new(Flate)).is_ok());
     }

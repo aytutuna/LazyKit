@@ -115,11 +115,13 @@ fuzz_target!(|data: &[u8]| {
         }
         if let Some(security) = document.security().cloned() {
             // What was read has to lock again, with the same handler and with a new one.
-            let kept = document.save_rewrite(&SaveOptions {
-                use_object_streams: data.len() % 2 == 0,
-                security: Some(security),
-                ..SaveOptions::default()
-            });
+            let kept = document
+                .save_rewrite(&SaveOptions {
+                    use_object_streams: data.len() % 2 == 0,
+                    security: Some(security),
+                    ..SaveOptions::default()
+                })
+                .unwrap();
             assert!(
                 Document::open_with(
                     kept.bytes,
@@ -129,18 +131,21 @@ fuzz_target!(|data: &[u8]| {
                 .is_ok()
             );
             let fresh = Standard::create("p", "q", Permissions::ALL, Strength::Aes256, &[1; 16]);
+            // Only a file opened with rights over its permissions may change handler.
             let moved = document.save_rewrite(&SaveOptions {
                 security: Some(Arc::new(fresh)),
                 ..SaveOptions::default()
             });
-            assert!(
-                Document::open_with(
-                    moved.bytes,
-                    Box::new(Flate),
-                    Some(Box::new(PasswordOpener(Some("p".into()))))
-                )
-                .is_ok()
-            );
+            if let Ok(moved) = moved {
+                assert!(
+                    Document::open_with(
+                        moved.bytes,
+                        Box::new(Flate),
+                        Some(Box::new(PasswordOpener(Some("p".into()))))
+                    )
+                    .is_ok()
+                );
+            }
         }
     }
 

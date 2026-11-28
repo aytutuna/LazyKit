@@ -70,6 +70,7 @@ fn locked(strength: Strength, packed: bool) -> Vec<u8> {
             document_id: Some(ID.to_vec()),
             security: Some(secure(strength)),
         })
+        .unwrap()
         .bytes
 }
 
@@ -136,6 +137,7 @@ fn a_kept_handler_writes_a_file_the_same_password_opens() {
             security: document.security().cloned(),
             ..SaveOptions::default()
         })
+        .unwrap()
         .bytes;
 
     let mut again = open(saved, "user");
@@ -148,7 +150,10 @@ fn a_kept_handler_writes_a_file_the_same_password_opens() {
 fn saving_without_a_handler_removes_the_encryption() {
     let mut document = open(locked(Strength::Aes256, true), "owner");
 
-    let saved = document.save_rewrite(&SaveOptions::default()).bytes;
+    let saved = document
+        .save_rewrite(&SaveOptions::default())
+        .unwrap()
+        .bytes;
 
     assert!(!contains(&saved, b"/Encrypt"));
     let mut plain = Document::open(saved, Box::new(TestFilters)).unwrap();
@@ -172,6 +177,7 @@ fn saving_with_another_handler_changes_the_encryption() {
             ))),
             ..SaveOptions::default()
         })
+        .unwrap()
         .bytes;
 
     assert_eq!(
@@ -458,6 +464,7 @@ fn a_handler_made_for_a_file_without_an_id_still_opens_it() {
                 security: Some(Arc::new(handler)),
                 ..SaveOptions::default()
             })
+            .unwrap()
             .bytes;
 
         for password in ["user", "owner"] {
@@ -478,9 +485,59 @@ fn the_id_the_handler_was_made_with_beats_the_one_given_to_the_save() {
             security: Some(Arc::new(handler)),
             ..SaveOptions::default()
         })
+        .unwrap()
         .bytes;
 
     let mut again = open(saved, "user");
     assert_eq!(again.id()[0], ID);
     assert_eq!(title(&mut again), TITLE.as_bytes());
+}
+
+fn locked_with(permissions: Permissions) -> Vec<u8> {
+    let mut document = Document::open(plain_file(), Box::new(TestFilters)).unwrap();
+    let handler = Standard::create("user", "owner", permissions, Strength::Aes256, &ID);
+    document
+        .save_rewrite(&SaveOptions {
+            security: Some(Arc::new(handler)),
+            ..SaveOptions::default()
+        })
+        .unwrap()
+        .bytes
+}
+
+#[test]
+fn a_user_cannot_change_the_encryption_of_a_file_that_restricts_anything() {
+    let file = locked_with(Permissions::PRINT);
+    let mut document = open(file, "user");
+    let fresh = Standard::create("a", "b", Permissions::ALL, Strength::Aes256, &ID);
+
+    for security in [None, Some(Arc::new(fresh) as Arc<dyn Security>)] {
+        let refused = document
+            .save_rewrite(&SaveOptions {
+                security,
+                ..SaveOptions::default()
+            })
+            .err()
+            .unwrap();
+        assert_eq!(refused.problem, Problem::PermissionDenied);
+    }
+    // Keeping the file's own handler is always allowed, and so is an update.
+    let kept = document
+        .save_rewrite(&SaveOptions {
+            security: document.security().cloned(),
+            ..SaveOptions::default()
+        })
+        .unwrap();
+    assert!(open_with(kept.bytes, Some("user")).is_ok());
+    assert!(document.save_incremental().is_ok());
+}
+
+#[test]
+fn the_owner_and_a_file_that_restricts_nothing_may_change_the_encryption() {
+    let mut owner = open(locked_with(Permissions::PRINT), "owner");
+    let plain = owner.save_rewrite(&SaveOptions::default()).unwrap();
+    assert!(Document::open(plain.bytes, Box::new(TestFilters)).is_ok());
+
+    let mut open_file = open(locked_with(Permissions::ALL), "user");
+    assert!(open_file.save_rewrite(&SaveOptions::default()).is_ok());
 }

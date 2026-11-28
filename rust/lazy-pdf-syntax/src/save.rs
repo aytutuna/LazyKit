@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::document::{Document, EntryKind, MAX_OBJECT_NUMBER};
-use crate::error::ReadError;
+use crate::error::{Problem, ReadError};
 use crate::object::{Dict, Name, Object, Stream};
 use crate::security::Security;
 use crate::writer::{ObjectWriter, XrefEntry, digest16, id_pair, write_stream, write_table};
@@ -74,7 +74,22 @@ impl Document {
     }
 
     /// A new file of the objects reachable from the trailer, renumbered. Signatures do not survive it.
-    pub fn save_rewrite(&mut self, options: &SaveOptions) -> Rewritten {
+    ///
+    /// A file opened with a password that leaves its permissions binding (the user's, with /P restricting something)
+    /// can only be saved with its own handler: changing or removing the encryption is the owner's right.
+    pub fn save_rewrite(&mut self, options: &SaveOptions) -> Result<Rewritten, ReadError> {
+        if let Some(own) = &self.security
+            && own.restricts_reader()
+            && !options
+                .security
+                .as_ref()
+                .is_some_and(|new| std::ptr::addr_eq(Arc::as_ptr(new), Arc::as_ptr(own)))
+        {
+            return Err(ReadError::new(
+                Problem::PermissionDenied,
+                "The file restricts its permissions and was not opened with the rights to change its encryption.",
+            ));
+        }
         let mut rewriter = Rewriter {
             document: self,
             options,
@@ -85,10 +100,10 @@ impl Document {
             read: 0,
         };
         let bytes = rewriter.run();
-        Rewritten {
+        Ok(Rewritten {
             bytes,
             dropped: rewriter.dropped.len(),
-        }
+        })
     }
 
     fn build_update(&mut self) -> Result<Vec<u8>, ReadError> {

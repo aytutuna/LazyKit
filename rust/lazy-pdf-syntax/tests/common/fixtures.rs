@@ -43,6 +43,7 @@ pub fn make_save_fixture(kind: &str) -> Vec<u8> {
                     document_id: None,
                     security: None,
                 })
+                .unwrap()
                 .bytes
         }
         "aes128" => encrypted(Strength::Aes128, true, false),
@@ -60,6 +61,7 @@ fn encrypted(strength: Strength, with_id: bool, use_object_streams: bool) -> Vec
             document_id: with_id.then(file_id),
             security: Some(Arc::new(security)),
         })
+        .unwrap()
         .bytes
 }
 

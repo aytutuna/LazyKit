@@ -11,6 +11,9 @@ pub enum Problem {
     Encrypted,
     /// The file is encrypted and the password does not open it.
     PasswordRequired,
+    /// The file's permissions bind the reader, and the password it was opened with does not give the right to change
+    /// its encryption.
+    PermissionDenied,
     /// The file uses something this reader does not handle.
     Unsupported,
 }
@@ -61,6 +64,7 @@ impl fmt::Display for Problem {
             Problem::Damaged => "Damaged",
             Problem::Encrypted => "Encrypted",
             Problem::PasswordRequired => "PasswordRequired",
+            Problem::PermissionDenied => "PermissionDenied",
             Problem::Unsupported => "Unsupported",
         })
     }

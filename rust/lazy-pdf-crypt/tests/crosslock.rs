@@ -147,6 +147,7 @@ fn files_locked_here_open_here_and_are_written_for_the_other_engines() {
                 document_id: Some(ID.to_vec()),
                 security: Some(Arc::new(security)),
             })
+            .unwrap()
             .bytes;
 
         check(&file, user, revision);

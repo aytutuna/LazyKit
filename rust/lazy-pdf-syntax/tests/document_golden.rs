@@ -46,6 +46,7 @@ fn op(op: &str, name: &str, how: Option<&str>) -> Vec<String> {
                     document_id: None,
                     security: document.security().cloned(),
                 })
+                .unwrap()
                 .bytes;
             if EXACT.contains(&name) && how == Some("plain") {
                 lines(&saved)
