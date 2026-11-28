@@ -1109,6 +1109,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "lazy-link",
+ "lazy-send-link",
  "sha2",
  "thiserror",
  "tokio",
@@ -1178,6 +1179,26 @@ dependencies = [
  "getrandom 0.4.3",
  "ort",
  "tract-onnx",
+]
+
+[[package]]
+name = "lazy-send-link"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "getrandom 0.4.3",
+ "lazy-link",
+ "rcgen",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2",
+ "socket2",
+ "subtle",
+ "thiserror",
+ "tokio",
+ "tokio-rustls",
 ]
 
 [[package]]
