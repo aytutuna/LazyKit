@@ -1,11 +1,23 @@
 //! The Lazy phone link: the parts of the protocol that are plain functions of their input.
 //! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
 
+#[cfg(feature = "relay")]
+pub mod account;
 mod base64url;
 mod fingerprint;
+#[cfg(feature = "relay")]
+mod http;
 mod pairing_uri;
+#[cfg(feature = "relay")]
+pub mod relay;
 mod session;
 mod short_code;
+#[cfg(feature = "relay")]
+pub mod tls;
+#[cfg(feature = "relay")]
+pub mod transport;
+#[cfg(feature = "relay")]
+mod wire;
 
 pub use fingerprint::{
     FINGERPRINT_LENGTH, check_code, fingerprint_text, match_code, spaced, spki_fingerprint,

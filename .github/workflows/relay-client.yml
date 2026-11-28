@@ -1,0 +1,44 @@
+name: relay-client
+
+on:
+  push:
+    branches: [main, 'ci/**']
+    paths:
+      - relay/**
+      - rust/**
+      - testdata/link/**
+      - .github/workflows/relay-client.yml
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: relay/package-lock.json
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: rust
+      - run: npm ci
+        working-directory: relay
+      # The relay with the account service on a dev mail sink: tests sign up and read their codes from it.
+      - name: Start the relay
+        run: bash relay/scripts/dev-account.sh 8787 8790
+      - name: Clippy
+        working-directory: rust
+        run: cargo clippy --locked -p lazy-link --features relay,dev-roots --all-targets -- -D warnings
+      - name: Test against stand-in servers
+        working-directory: rust
+        run: cargo test --locked -p lazy-link --features relay,dev-roots
+      - name: Test against the relay
+        working-directory: rust
+        run: cargo test --locked -p lazy-link --features relay --test relay_wrangler -- --ignored --test-threads=1
