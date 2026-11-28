@@ -9,6 +9,7 @@ on:
       - testdata/pdf/**
       - testdata/scan/**
       - testdata/pdf-filters/**
+      - testdata/pdf-fonts/**
       - native/**
       - tools/**
       - THIRD-PARTY-NOTICES.txt
@@ -169,6 +170,18 @@ jobs:
           WASM_PKG: target/wasm-pkg
       - name: Size
         run: ls -l target/wasm-pkg/lazy_link_wasm_bg.wasm | awk '{print "wasm", $5}' | tee -a "$GITHUB_STEP_SUMMARY"
+
+  pdf-wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: rust
+          key: pdf-wasm
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo clippy --locked -p lazy-pdf-syntax -p lazy-pdf-filters -p lazy-pdf-fonts -p lazy-pdf-text --target wasm32-unknown-unknown -- -D warnings
+      - run: cargo build --locked -p lazy-pdf-syntax -p lazy-pdf-filters -p lazy-pdf-fonts -p lazy-pdf-text --target wasm32-unknown-unknown
 
   scan:
     strategy:
