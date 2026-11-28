@@ -78,7 +78,7 @@ describe("quota", () => {
     useServices({ verifier: { verify: async () => ({ until: now + 1000, purchase: "p1" }) } });
     await q.record(WEEKLY_CAP + 5, now);
     expect((await q.status(now)).capped).toBe(true);
-    await q.buy("google", "token", account);
+    await q.buy("google", "token");
     expect((await q.status(now)).capped).toBe(false);
     expect((await q.status(now)).paid).toBe(true);
     expect((await q.status(now + 2000)).capped).toBe(true);
@@ -89,9 +89,9 @@ describe("quota", () => {
     const base = Date.now() + 60_000;
     let until = base + 5000;
     useServices({ verifier: { verify: async () => ({ until, purchase: "p2" }) } });
-    await q.buy("apple", "a", account);
+    await q.buy("apple", "a");
     until = base + 3000;
-    await q.buy("microsoft", "b", account);
+    await q.buy("microsoft", "b");
     expect((await q.status()).paidUntil).toBe(base + 5000);
   });
 
@@ -99,7 +99,7 @@ describe("quota", () => {
     const { quota: q, account } = await owned();
     useServices({ verifier: { verify: async () => ({ until: Date.now() + 60_000, purchase: "p" + Math.random() }) } });
     await q.record(123);
-    await q.buy("apple", "r", account);
+    await q.buy("apple", "r");
     const week = (await q.status()).week;
     await runInDurableObject(q, async (_o, state) => {
       expect(await state.storage.get("usage")).toEqual({ [week]: 123 });

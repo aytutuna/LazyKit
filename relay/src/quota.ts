@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { NotConfiguredError, ReceiptRejectedError, services, type Store } from "./services";
 import { purchaseKey } from "./purchase";
 import { weekOf } from "./week";
-import { entitlementOf } from "./account/entitlements";
+import { type Entitlements, entitlementOf } from "./account/entitlements";
 
 export const WEEKLY_CAP = 5_000_000_000;
 export const MAX_GROUPS = 16;
@@ -43,8 +43,11 @@ export class Quota extends DurableObject<Cloudflare.Env> {
     });
   }
 
+  // Named by the account id; an object reached any other way would share one entitlement record with every account.
   private get account(): string {
-    return this.ctx.id.name!;
+    const name = this.ctx.id.name;
+    if (!name || !/^[0-9a-f]{32}$/.test(name)) throw new Error("a quota is named by its account id");
+    return name;
   }
 
   private paid(now = Date.now()) {
@@ -53,12 +56,21 @@ export class Quota extends DurableObject<Cloudflare.Env> {
 
   // Adds forwarded bytes to the week they were sent in. Returns false once the account is over its cap.
   async record(bytes: number, now = Date.now()): Promise<boolean> {
+    // Read before anything is counted: a failed read must not leave bytes added that the room will send again.
+    const held = await this.paid(now);
     const week = weekOf(now);
     this.usage[week] = (this.usage[week] ?? 0) + bytes;
     const oldest = weekOf(now - KEEP_WEEKS * 7 * 86_400_000);
     for (const w of Object.keys(this.usage)) if (w < oldest) delete this.usage[w];
     await this.ctx.storage.put("usage", this.usage);
-    return !(await this.status(now)).capped;
+    return !this.view(now, held).capped;
+  }
+
+  private view(now: number, held: Entitlements) {
+    const used = this.usage[weekOf(now)] ?? 0;
+    const paidUntil = Math.max(held.relay ?? 0, held.alazy ?? 0);
+    const paid = paidUntil > now;
+    return { used, paidUntil, paid, capped: !paid && used >= WEEKLY_CAP };
   }
 
   async status(now = Date.now()): Promise<QuotaStatus> {
@@ -66,12 +78,8 @@ export class Quota extends DurableObject<Cloudflare.Env> {
       this.token = crypto.randomUUID();
       await this.ctx.storage.put("token", this.token);
     }
-    const week = weekOf(now);
-    const used = this.usage[week] ?? 0;
-    const held = await this.paid(now);
-    const paidUntil = Math.max(held.relay ?? 0, held.alazy ?? 0);
-    const paid = paidUntil > now;
-    return { week, used, cap: WEEKLY_CAP, paidUntil, paid, capped: !paid && used >= WEEKLY_CAP, accountToken: this.token };
+    const v = this.view(now, await this.paid(now));
+    return { week: weekOf(now), used: v.used, cap: WEEKLY_CAP, paidUntil: v.paidUntil, paid: v.paid, capped: v.capped, accountToken: this.token };
   }
 
   async addGroup(group: string): Promise<boolean> {
@@ -89,12 +97,12 @@ export class Quota extends DurableObject<Cloudflare.Env> {
 
   // Rejections come back as values: an error thrown inside a Durable Object is reported as
   // uncaught as well as reaching the caller. A purchase pays for one account only.
-  async buy(store: Store, receipt: string, account: string): Promise<"ok" | "not-configured" | "rejected" | "bound"> {
+  async buy(store: Store, receipt: string): Promise<"ok" | "not-configured" | "rejected" | "bound"> {
     try {
       await this.status();
       const { until, purchase } = await services().verifier.verify(store, receipt, this.token);
       const owner = this.env.PURCHASES.get(this.env.PURCHASES.idFromName(await purchaseKey(store, purchase)));
-      if (!(await owner.bind(account, until))) return "bound";
+      if (!(await owner.bind(this.account, until))) return "bound";
       await entitlementOf(this.env, this.account).grant("relay", until);
       return "ok";
     } catch (e) {
