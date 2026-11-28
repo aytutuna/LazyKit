@@ -238,6 +238,7 @@ async fn serve_request(
 ) -> std::io::Result<()> {
     let mut buffer = vec![0u8; MAX_HEAD_BYTES + 4096];
     let mut filled = 0;
+    let mut scanner = http::HeadScanner::default();
     let read_head = async {
         loop {
             let read = stream.read(&mut buffer[filled..]).await?;
@@ -245,7 +246,7 @@ async fn serve_request(
                 return Ok(None);
             }
             filled += read;
-            match http::parse(&buffer[..filled]) {
+            match scanner.feed(&buffer[..filled]) {
                 Parsed::Incomplete if filled == buffer.len() => {
                     return Ok(Some(Parsed::Invalid(431)));
                 }

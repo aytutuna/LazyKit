@@ -55,51 +55,68 @@ pub enum Parsed {
 }
 
 pub fn parse(data: &[u8]) -> Parsed {
-    // Lines end in CRLF; a bare CR or LF is refused as soon as it is seen.
-    let mut line_start = 0;
-    let mut lines: Vec<String> = Vec::new();
-    let mut i = 0;
-    while i < data.len() {
-        let b = data[i];
-        if b == b'\n' {
-            return Parsed::Invalid(400);
-        }
-        if b != b'\r' {
-            i += 1;
-            continue;
-        }
-        if i + 1 >= data.len() {
-            break;
-        }
-        if data[i + 1] != b'\n' {
-            return Parsed::Invalid(400);
-        }
-        if lines.is_empty() && i - line_start > MAX_REQUEST_LINE_BYTES {
-            return Parsed::Invalid(414);
-        }
-        if i + 2 > MAX_HEAD_BYTES {
-            return Parsed::Invalid(431);
-        }
-        if i == line_start {
-            if lines.is_empty() {
+    HeadScanner::default().feed(data)
+}
+
+/// `parse` that goes on where the last call stopped, so a head that arrives in many reads is
+/// looked at once and not once per read. Each call gets all the bytes read so far.
+#[derive(Default)]
+pub struct HeadScanner {
+    line_start: usize,
+    at: usize,
+    lines: Vec<String>,
+}
+
+impl HeadScanner {
+    pub fn feed(&mut self, data: &[u8]) -> Parsed {
+        // Lines end in CRLF; a bare CR or LF is refused as soon as it is seen.
+        let mut line_start = self.line_start;
+        let mut i = self.at;
+        let lines = &mut self.lines;
+        while i < data.len() {
+            let b = data[i];
+            if b == b'\n' {
                 return Parsed::Invalid(400);
             }
-            return head(&lines, i + 2);
+            if b != b'\r' {
+                i += 1;
+                continue;
+            }
+            if i + 1 >= data.len() {
+                break;
+            }
+            if data[i + 1] != b'\n' {
+                return Parsed::Invalid(400);
+            }
+            if lines.is_empty() && i - line_start > MAX_REQUEST_LINE_BYTES {
+                return Parsed::Invalid(414);
+            }
+            if i + 2 > MAX_HEAD_BYTES {
+                return Parsed::Invalid(431);
+            }
+            if i == line_start {
+                if lines.is_empty() {
+                    return Parsed::Invalid(400);
+                }
+                return head(lines, i + 2);
+            }
+            if lines.len() > MAX_HEADER_COUNT {
+                return Parsed::Invalid(431);
+            }
+            lines.push(data[line_start..i].iter().map(|&b| b as char).collect());
+            line_start = i + 2;
+            i += 2;
         }
-        if lines.len() > MAX_HEADER_COUNT {
+        self.line_start = line_start;
+        self.at = i;
+        if self.lines.is_empty() && data.len() - line_start > MAX_REQUEST_LINE_BYTES {
+            return Parsed::Invalid(414);
+        }
+        if data.len() >= MAX_HEAD_BYTES {
             return Parsed::Invalid(431);
         }
-        lines.push(data[line_start..i].iter().map(|&b| b as char).collect());
-        line_start = i + 2;
-        i += 2;
+        Parsed::Incomplete
     }
-    if lines.is_empty() && data.len() - line_start > MAX_REQUEST_LINE_BYTES {
-        return Parsed::Invalid(414);
-    }
-    if data.len() >= MAX_HEAD_BYTES {
-        return Parsed::Invalid(431);
-    }
-    Parsed::Incomplete
 }
 
 fn head(lines: &[String], consumed: usize) -> Parsed {
@@ -310,6 +327,38 @@ mod tests {
         refused("GET / HTTP/1.1\r\nHost: x\r\n folded\r\n\r\n", 400);
         refused("GET / HTTP/1.1\r\nHost: x\r\nExpect: nothing\r\n\r\n", 417);
     }
+
+    #[test]
+    fn a_head_read_in_pieces_is_the_head_read_at_once() {
+        let heads = [
+            "PUT /v1/items/x/data HTTP/1.1".to_string()
+                + CR
+                + "Host: x"
+                + CR
+                + "Content-Length: 3"
+                + CR
+                + CR
+                + "abc",
+            "GET / HTTP/1.1".to_string() + CR + "Host: x" + CR + "Host: y" + CR + CR,
+            "GET / HTTP/1.1".to_string() + "\n" + "Host: x" + CR + CR,
+            "GET /a b HTTP/1.1".to_string() + CR + CR,
+        ];
+        for text in heads {
+            let whole = parse(text.as_bytes());
+            let mut scanner = HeadScanner::default();
+            let mut last = Parsed::Incomplete;
+            for end in 1..=text.len() {
+                last = scanner.feed(&text.as_bytes()[..end]);
+                if last != Parsed::Incomplete {
+                    break;
+                }
+            }
+            assert_eq!(last, whole, "{text:?}");
+        }
+    }
+
+    const CR: &str = "
+";
 
     #[test]
     fn the_limits_hold() {
