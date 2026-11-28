@@ -521,7 +521,7 @@ fn a_user_cannot_change_the_encryption_of_a_file_that_restricts_anything() {
             .unwrap();
         assert_eq!(refused.problem, Problem::PermissionDenied);
     }
-    // Keeping the file's own handler is always allowed, and so is an update.
+    // Keeping the file's own handler is allowed, and so is an update that leaves the /Encrypt entries alone.
     let kept = document
         .save_rewrite(&SaveOptions {
             security: document.security().cloned(),
