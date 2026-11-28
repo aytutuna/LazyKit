@@ -14,4 +14,5 @@ lazy-pdf-fonts = { path = "../lazy-pdf-fonts" }
 lazy-pdf-syntax = { path = "../lazy-pdf-syntax" }
 
 [dev-dependencies]
+lazy-pdf-crypt = { path = "../lazy-pdf-crypt" }
 lazy-pdf-filters = { path = "../lazy-pdf-filters" }

@@ -1246,6 +1246,7 @@ dependencies = [
 name = "lazy-pdf-text"
 version = "0.1.0"
 dependencies = [
+ "lazy-pdf-crypt",
  "lazy-pdf-filters",
  "lazy-pdf-fonts",
  "lazy-pdf-syntax",

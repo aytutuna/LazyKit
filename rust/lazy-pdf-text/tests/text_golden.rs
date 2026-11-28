@@ -1,12 +1,13 @@
 // The text golden of the reference engines: one-page files turned into text pages and dumped, searches, and the tables
 // of UTF-16 classification and folding that the search is built on, all as text. The fixture lines that open encrypted
-// files wait for the crypt layer; they are skipped and counted.
+// files go through the crypt crate's password opener.
 
 #[path = "../../lazy-pdf-fonts/tests/common/pdf.rs"]
 mod pdf;
 
 use std::path::PathBuf;
 
+use lazy_pdf_crypt::PasswordOpener;
 use lazy_pdf_fonts::StandardFilters;
 use lazy_pdf_syntax::{Document, Number, Rect};
 use lazy_pdf_text::{
@@ -475,9 +476,25 @@ fn dump_page(page: &TextPage) -> Vec<String> {
 
 fn fixture(rest: &str) -> Vec<String> {
     let words: Vec<&str> = rest.split(' ').collect();
-    let name = words[0].strip_prefix("golden/text/").unwrap();
-    let bytes = golden(&format!("text/{name}")).into_bytes();
-    let mut doc = Document::open(bytes, Box::new(StandardFilters)).unwrap();
+    let mut doc = match words[0].strip_prefix("golden/text/") {
+        Some(name) => {
+            let bytes = golden(&format!("text/{name}")).into_bytes();
+            Document::open(bytes, Box::new(StandardFilters)).unwrap()
+        }
+        None => {
+            let file = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../../testdata/pdf/crypt")
+                .join(words[0]);
+            let bytes = std::fs::read(&file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+            let password = (words[1] != "-").then(|| words[1].to_string());
+            Document::open_with(
+                bytes,
+                Box::new(StandardFilters),
+                Some(Box::new(PasswordOpener(password))),
+            )
+            .unwrap()
+        }
+    };
     let pages = doc.pages();
     let mut lines = Vec::new();
     for page in pages.iter() {
@@ -643,16 +660,11 @@ fn run(op: &str, rest: &str) -> Vec<String> {
 #[test]
 fn text_is_the_golden_file() {
     let mut actual = String::new();
-    let mut skipped = 0;
     for line in golden("text/text-input.txt").split('\n') {
         if line.is_empty() || line.starts_with("# ") {
             continue;
         }
         let (op, rest) = line.split_once(' ').unwrap_or((line, ""));
-        if op == "fixture" && !rest.starts_with("golden/") {
-            skipped += 1;
-            continue;
-        }
         let units = units(line);
         let shown = if units.len() > 160 {
             format!("{}...", String::from_utf16_lossy(&units[..160]))
@@ -664,19 +676,8 @@ fn text_is_the_golden_file() {
             actual += &format!("< {result}\n");
         }
     }
-    let mut expected = String::new();
-    let mut inside = false;
-    for line in golden("text/text-output.txt").split_inclusive('\n') {
-        if line.starts_with("> ") {
-            inside = !line.starts_with("> fixture ") || line.starts_with("> fixture golden/");
-        }
-        if inside {
-            expected += line;
-        }
-    }
+    let expected = golden("text/text-output.txt");
     assert!(expected.len() > 500_000);
-    // Eight fixture lines open encrypted files.
-    assert_eq!(skipped, 8);
     for (i, (a, e)) in actual.split('\n').zip(expected.split('\n')).enumerate() {
         assert_eq!(a, e, "line {}", i + 1);
     }
