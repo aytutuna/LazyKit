@@ -1,7 +1,6 @@
 import { APPLE_ROOT, fromBase64 } from "./appattest";
 import type { IntegrityPayload } from "./integrity";
-import type { KeySource, PublishedKey } from "./account/core/oidc";
-import type { Mailer } from "./account/core/email";
+import type { KeySource, PublishedKey, Mailer } from "@sharedkit/kit/auth";
 import type { Turnstile } from "./account/turnstile";
 
 export type Store = "apple" | "google" | "microsoft";

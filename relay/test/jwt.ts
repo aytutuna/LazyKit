@@ -1,4 +1,4 @@
-import type { PublishedKey } from "../../src/account/core/oidc";
+import type { PublishedKey } from "@sharedkit/kit/auth";
 
 const b64u = (b: Uint8Array | string) =>
   btoa(typeof b === "string" ? b : String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

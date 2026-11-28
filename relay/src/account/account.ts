@@ -1,6 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { AccountCore, type AccountState, type Store } from "./core/account";
-import { AddressCore, type AddressState } from "./core/address";
+import { AccountCore, type AccountState, type Store, AddressCore, type AddressState } from "@sharedkit/kit/auth";
 import { depsOf } from "./deps";
 
 export const durableStore = <T>(ctx: DurableObjectState): Store<T> => ({

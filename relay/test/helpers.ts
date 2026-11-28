@@ -1,9 +1,9 @@
 import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { beforeEach } from "vitest";
-import type { Mail } from "../src/account/core/email";
+import type { Mail } from "@sharedkit/kit/auth";
+import { jwtKit } from "./jwt";
 import { useServices, type Services } from "../src/services";
-import { jwtKit } from "./core/jwt";
 
 export const sent: Mail[] = [];
 export const codeIn = (m: Mail) => /\b(\d{6})\b/.exec(m.text)![1];

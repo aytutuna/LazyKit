@@ -21,5 +21,4 @@ jobs:
           cache-dependency-path: relay/package-lock.json
       - run: npm ci
       - run: npx tsc
-      - run: npm run test:core
       - run: npm test
