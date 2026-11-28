@@ -1,4 +1,4 @@
-import type { AppData } from "./account/core/service";
+import type { AppData } from "@sharedkit/kit/auth";
 
 // What the relay holds for an account: its quota object and the groups and push tokens under it.
 export const relayData = (env: Cloudflare.Env): AppData => {

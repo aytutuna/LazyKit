@@ -1,14 +1,16 @@
 use std::collections::BTreeMap;
 
+use std::sync::Arc;
+
 use super::open;
+use lazy_pdf_crypt::{Permissions, Standard, Strength};
 use lazy_pdf_syntax::{Document, Object, PdfString, Ref, SaveOptions};
 
 use super::latin;
 use super::pdf::TestPdf;
 
 /// The same small two-page file (catalog 1, page tree 2, pages 3 and 4, contents 5 and 6, info 7) laid out the ways a
-/// file can be: classic table, cross-reference stream, objects in object streams and a hybrid. The reference engines
-/// also lay it out encrypted; that is the crypt layer's.
+/// file can be: classic table, cross-reference stream, objects in object streams, a hybrid, and encrypted.
 const BODIES: [&str; 4] = [
     "<</Type /Catalog /Pages 2 0 R>>",
     "<</Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 200 300] /Resources <</Font <</F1 <</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>>>>>>>",
@@ -39,11 +41,28 @@ pub fn make_save_fixture(kind: &str) -> Vec<u8> {
                 .save_rewrite(&SaveOptions {
                     use_object_streams: true,
                     document_id: None,
+                    security: None,
                 })
+                .unwrap()
                 .bytes
         }
+        "aes128" => encrypted(Strength::Aes128, true, false),
+        "aes256" => encrypted(Strength::Aes256, false, false),
+        "aes256objects" => encrypted(Strength::Aes256, false, true),
         other => panic!("{other}"),
     }
+}
+
+fn encrypted(strength: Strength, with_id: bool, use_object_streams: bool) -> Vec<u8> {
+    let security = Standard::create("", "owner", Permissions::ALL, strength, &file_id());
+    open(table())
+        .save_rewrite(&SaveOptions {
+            use_object_streams,
+            document_id: with_id.then(file_id),
+            security: Some(Arc::new(security)),
+        })
+        .unwrap()
+        .bytes
 }
 
 pub fn table() -> Vec<u8> {

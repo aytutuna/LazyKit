@@ -1,4 +1,4 @@
-import { MailFailedError, type Mailer } from "./core/email";
+import { MailFailedError, type Mailer } from "@sharedkit/kit/auth";
 import type { Turnstile } from "./turnstile";
 
 // For a local `wrangler dev` only, switched on by --var on its command line and never in wrangler.jsonc:

@@ -216,7 +216,7 @@ impl Document {
         self.next_object_number =
             (scan.highest as i64 + 1).max(size.min(MAX_OBJECT_NUMBER as i64)) as u32;
 
-        self.check_not_encrypted()?;
+        self.open_security()?;
         // Members of object streams in the order met, for the catalog search.
         let mut stored: Vec<u32> = Vec::new();
         for &stream_number in &scan.object_streams {

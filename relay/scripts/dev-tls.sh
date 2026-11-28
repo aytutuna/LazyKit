@@ -21,15 +21,18 @@ if [ ! -f "$certs/server.pem" ] || ! openssl x509 -checkend 86400 -noout -in "$c
   rm -rf "$certs"
   mkdir -p "$certs"
   export MSYS2_ARG_CONV_EXCL="/CN="
-  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 30 -subj "/CN=Lazy relay dev CA" \
+  # Keys come from ecparam so the curve is named: LibreSSL (macOS) writes explicit parameters for req -newkey, which
+  # workerd rejects. -sha256 is explicit because LibreSSL signs with SHA-1 by default.
+  openssl ecparam -name prime256v1 -param_enc named_curve -genkey -noout -out "$certs/ca.key"
+  openssl req -x509 -new -key "$certs/ca.key" -sha256 -days 30 -subj "/CN=Lazy relay dev CA" \
     -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" \
     -addext "nameConstraints=critical,permitted;DNS:localhost,permitted;IP:127.0.0.1/255.255.255.255,permitted;IP:10.0.2.2/255.255.255.255" \
-    -keyout "$certs/ca.key" -out "$certs/ca.pem"
-  openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj "/CN=localhost" \
-    -keyout "$certs/server.key" -out "$certs/server.csr"
+    -out "$certs/ca.pem"
+  openssl ecparam -name prime256v1 -param_enc named_curve -genkey -noout -out "$certs/server.key"
+  openssl req -new -key "$certs/server.key" -sha256 -subj "/CN=localhost" -out "$certs/server.csr"
   # 10.0.2.2 is how an Android emulator reaches the host
   printf 'subjectAltName=DNS:localhost,IP:127.0.0.1,IP:10.0.2.2\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature\nextendedKeyUsage=serverAuth\n' > "$certs/server.ext"
-  openssl x509 -req -in "$certs/server.csr" -CA "$certs/ca.pem" -CAkey "$certs/ca.key" -CAcreateserial -days 30 \
+  openssl x509 -req -in "$certs/server.csr" -CA "$certs/ca.pem" -CAkey "$certs/ca.key" -CAcreateserial -sha256 -days 30 \
     -extfile "$certs/server.ext" -out "$certs/server.pem"
 fi
 

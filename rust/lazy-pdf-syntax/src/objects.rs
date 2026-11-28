@@ -6,6 +6,7 @@ use std::sync::Arc;
 use crate::document::{Document, Entry, EntryKind, MAX_OBJECT_NUMBER, ObjectStream, Slot, Value};
 use crate::lexer::Lexer;
 use crate::object::{Dict, Object, Ref};
+use crate::security::{decrypt_strings, is_xref_stream};
 
 const MAX_REFERENCE_HOPS: usize = 32;
 const MAX_CACHED_OBJECT_STREAMS: usize = 256;
@@ -312,6 +313,12 @@ impl Document {
         if let Object::Stream(stream) = &mut value {
             stream.number = found;
             stream.generation = generation;
+        }
+        if let Some(security) = &self.security
+            && found != self.encrypt_number
+            && !is_xref_stream(&value)
+        {
+            decrypt_strings(&**security, &mut value, found, generation);
         }
         Some((value, generation))
     }

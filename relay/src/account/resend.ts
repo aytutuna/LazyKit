@@ -1,4 +1,4 @@
-import { MailFailedError, MailNotConfiguredError, type Mailer } from "./core/email";
+import { MailFailedError, MailNotConfiguredError, type Mailer } from "@sharedkit/kit/auth";
 
 export function resendMailer(env: { RESEND_API_KEY?: string; MAIL_FROM?: string }): Mailer {
   return {

@@ -4,8 +4,10 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "dev": "wrangler dev",
-    "test:core": "vitest run --config vitest.core.config.ts"
+    "dev": "wrangler dev"
+  },
+  "dependencies": {
+    "@sharedkit/kit": "github:aytutuna/SharedKit#631ece25aba91892abf15727e8f34397357b095a"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.9.2",
