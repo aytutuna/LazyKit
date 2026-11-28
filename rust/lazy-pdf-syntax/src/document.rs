@@ -291,7 +291,9 @@ impl Document {
             Some(entry) => entry.clone(),
         };
         let Some(Object::Dict(encrypt)) = self.flatten(Some(&entry), 3, false) else {
-            return Err(ReadError::damaged("The /Encrypt entry is not a dictionary."));
+            return Err(ReadError::damaged(
+                "The /Encrypt entry is not a dictionary.",
+            ));
         };
         let Some(opener) = self.opener.take() else {
             return Err(ReadError::new(Problem::Encrypted, "The file is encrypted."));

@@ -115,8 +115,8 @@ impl Document {
             let at = match &*value {
                 Object::Stream(stream) => {
                     let data = self.raw_data(stream);
-                    let view = (self.security.is_some() && encrypt)
-                        .then(|| self.crypt_view(&stream.dict));
+                    let view =
+                        (self.security.is_some() && encrypt).then(|| self.crypt_view(&stream.dict));
                     writer.write_stream(number, generation, &stream.dict, &data, view.as_ref())
                 }
                 other => writer.write_object(number, generation, other, encrypt),
@@ -596,7 +596,9 @@ impl Rewriter<'_> {
     /// Takes the /Crypt stage out of the stream's filters in `dict`; true when there was one.
     fn drop_crypt(&mut self, stream: &Stream, dict: &mut Dict) -> bool {
         let filter = self.document.flatten(stream.dict.get("Filter"), 2, true);
-        let parameters = self.document.flatten(stream.dict.get("DecodeParms"), 3, true);
+        let parameters = self
+            .document
+            .flatten(stream.dict.get("DecodeParms"), 3, true);
         let at = match &filter {
             Some(Object::Name(name)) if name.is("Crypt") => {
                 dict.remove("Filter");

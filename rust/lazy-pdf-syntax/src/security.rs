@@ -31,7 +31,8 @@ pub trait Security: Send + Sync + fmt::Debug {
 /// when there is none). Gives none when the password does not open it; a handler or value that is not supported or
 /// is damaged is an error.
 pub trait SecurityOpener {
-    fn open(&self, encrypt: &Dict, first_id: &[u8]) -> Result<Option<Arc<dyn Security>>, ReadError>;
+    fn open(&self, encrypt: &Dict, first_id: &[u8])
+    -> Result<Option<Arc<dyn Security>>, ReadError>;
 }
 
 /// The value with its strings encrypted as the strings of object `number` (written in hex, as readers take them

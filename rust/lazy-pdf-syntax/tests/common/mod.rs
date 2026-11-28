@@ -4,13 +4,17 @@ use std::path::PathBuf;
 
 use lazy_pdf_syntax::{DecodeError, Filters, Parm};
 
-/// The golden files of the reference engines, in testdata/pdf.
-pub fn golden(path: &str) -> String {
+/// The bytes of a file in testdata/pdf.
+pub fn golden_bytes(path: &str) -> Vec<u8> {
     let file = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../testdata/pdf")
         .join(path);
-    String::from_utf8(std::fs::read(&file).unwrap_or_else(|e| panic!("{}: {e}", file.display())))
-        .unwrap()
+    std::fs::read(&file).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
+}
+
+/// The golden files of the reference engines, in testdata/pdf.
+pub fn golden(path: &str) -> String {
+    String::from_utf8(golden_bytes(path)).unwrap()
 }
 
 /// The bytes a golden input line stands for: \n \r \t \\ and \xHH.
