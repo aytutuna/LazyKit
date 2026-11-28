@@ -6,6 +6,7 @@ pub mod appearance;
 pub mod csv;
 mod data;
 mod dates;
+pub mod detect;
 pub mod fill;
 pub mod font;
 pub mod functions;

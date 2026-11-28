@@ -11,7 +11,7 @@ use lazy_pdf_forms::script::{self, Arg, FormCall};
 use lazy_pdf_forms::{Form, FormError};
 use lazy_pdf_syntax::{Dict, Document, Object};
 
-const PENDING: [&str; 2] = ["author", "detect"];
+const PENDING: [&str; 1] = ["author"];
 
 fn arg(value: &Arg) -> String {
     match value {
@@ -248,8 +248,50 @@ fn style() -> Vec<String> {
     lines
 }
 
+fn detect(rest: &str) -> Vec<String> {
+    let content = latin_text(rest);
+    let mut pdf = common::pdf::TestPdf::new();
+    pdf.obj(
+        1,
+        "<</Type /Catalog /Pages 2 0 R /AcroForm <</Fields [] /DA (/Helv 0 Tf 0 g)>>>>",
+    );
+    pdf.obj(
+        2,
+        "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800] /Resources <</Font <</F1 5 0 R>>>>>>",
+    );
+    pdf.obj(
+        3,
+        "<</Type /Page /Parent 2 0 R /Contents 4 0 R /Annots []>>",
+    );
+    pdf.stream(4, "", content.as_bytes());
+    pdf.obj(
+        5,
+        "<</Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding>>",
+    );
+    let mut doc = common::fixtures::open(pdf.finish());
+    let found = lazy_pdf_forms::detect::detect_one(&mut doc, 0);
+    if found.is_empty() {
+        return vec!["none".into()];
+    }
+    found
+        .iter()
+        .map(|p| {
+            format!(
+                "{} {} name={} label={} cells={} multiline={}",
+                p.kind.name(),
+                numbers(&[p.rect.left, p.rect.bottom, p.rect.right, p.rect.top]),
+                escape_text(&p.name),
+                p.label.as_deref().map_or("-".to_string(), escape_text),
+                p.cells,
+                p.multiline
+            )
+        })
+        .collect()
+}
+
 fn run(op: &str, rest: &str) -> Vec<String> {
     match op {
+        "detect" => detect(rest),
         "style" => style(),
         "flatten" => flatten(),
         "export" => export(),
@@ -368,5 +410,5 @@ fn the_script_and_function_ops_are_the_golden_file() {
         assert_eq!(&run(op, rest), expected, "{command}");
         checked += 1;
     }
-    assert_eq!(checked, 124);
+    assert_eq!(checked, 129);
 }
