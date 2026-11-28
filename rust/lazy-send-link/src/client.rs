@@ -162,6 +162,12 @@ impl LinkClient {
         pin: Option<[u8; 32]>,
         credentials: Option<Credentials>,
     ) -> Result<Self, LinkError> {
+        // A connection that trusts what it meets must not carry a secret.
+        if pin.is_none() && credentials.is_some() {
+            return Err(LinkError::Io(
+                "a client without a pinned key cannot carry credentials".into(),
+            ));
+        }
         let (config, seen) = match pin {
             Some(pin) => pinned_config(pin),
             None => first_contact_config(),

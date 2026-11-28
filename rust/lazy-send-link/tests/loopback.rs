@@ -878,3 +878,14 @@ async fn received_files_carry_the_internet_zone_mark_on_windows() {
     };
     assert!(zone(&got).contains("ZoneId=3"));
 }
+
+#[test]
+fn a_client_that_trusts_what_it_meets_refuses_credentials() {
+    let credentials = Credentials {
+        device_id: "device-0001".into(),
+        secret: "secret".into(),
+    };
+    assert!(LinkClient::new("127.0.0.1", 1, None, Some(credentials.clone())).is_err());
+    assert!(LinkClient::new("127.0.0.1", 1, None, None).is_ok());
+    assert!(LinkClient::new("127.0.0.1", 1, Some([1u8; 32]), Some(credentials)).is_ok());
+}
