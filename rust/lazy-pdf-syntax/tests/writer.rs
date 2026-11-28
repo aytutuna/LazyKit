@@ -14,7 +14,9 @@ fn rewrite(file: Vec<u8>, packed: bool) -> Vec<u8> {
         .save_rewrite(&SaveOptions {
             use_object_streams: packed,
             document_id: None,
+            security: None,
         })
+        .unwrap()
         .bytes
 }
 
@@ -79,7 +81,9 @@ fn a_rewrite_can_take_the_first_id_it_is_given() {
         .save_rewrite(&SaveOptions {
             use_object_streams: false,
             document_id: Some(vec![9; 16]),
+            security: None,
         })
+        .unwrap()
         .bytes;
     assert_eq!(open(saved).id()[0], vec![9; 16]);
 }
@@ -101,7 +105,7 @@ fn a_rewrite_counts_the_objects_it_could_not_read() {
     // The page tree is object 2; point the catalog at object 8, which refers to the unreadable one.
     let file = TestPdf::replace(&file, "/Pages 2 0 R", "/Pages 8 0 R");
     let mut document = open(file);
-    let result = document.save_rewrite(&SaveOptions::default());
+    let result = document.save_rewrite(&SaveOptions::default()).unwrap();
     assert_eq!(result.dropped, 1);
 }
 

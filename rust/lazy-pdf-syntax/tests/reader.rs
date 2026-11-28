@@ -264,10 +264,13 @@ fn a_root_that_names_another_reference_is_still_a_file_that_saves_and_reopens() 
     assert!(document.xref_rebuilt());
     assert_eq!(document.pages().len(), 1);
     for packed in [false, true] {
-        let saved = document.save_rewrite(&lazy_pdf_syntax::SaveOptions {
-            use_object_streams: packed,
-            document_id: None,
-        });
+        let saved = document
+            .save_rewrite(&lazy_pdf_syntax::SaveOptions {
+                use_object_streams: packed,
+                document_id: None,
+                security: None,
+            })
+            .unwrap();
         let mut reopened = open(saved.bytes);
         assert_eq!(reopened.pages().len(), 1, "packed {packed}");
     }

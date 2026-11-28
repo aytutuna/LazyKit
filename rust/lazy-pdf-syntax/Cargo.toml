@@ -10,4 +10,5 @@ publish.workspace = true
 sha2 = "0.10"
 
 [dev-dependencies]
+lazy-pdf-crypt = { path = "../lazy-pdf-crypt" }
 miniz_oxide = "0.9"
