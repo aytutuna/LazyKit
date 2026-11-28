@@ -1,6 +1,6 @@
 //! CCITT Group 4 (ITU-T T.6) encoding of a black and white image, bit for bit what Lazy Scan's Swift and C# encoders
 //! write: the rows coded as libtiff codes them, ending in EOFB and zero bits up to a byte.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use std::sync::OnceLock;
 

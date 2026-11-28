@@ -1,6 +1,6 @@
 //! One HTTP/1.1 request over a stream the transport opened, for the relay's group calls. The
 //! connection closes after the answer, so the body ends where the stream does.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use std::io;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};

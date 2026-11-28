@@ -1,5 +1,5 @@
 //! The wasm-bindgen surface of lazy-link for the browser and Node.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use js_sys::Uint8Array;
 use sha2::{Digest, Sha256};

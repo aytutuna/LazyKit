@@ -1,6 +1,6 @@
 //! The client of the Lazy relay: paired devices that are not on the same network meet in a room
 //! there and the phone link's connections run through it as streams.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use crate::base64url;
 use crate::tls::TlsTransport;

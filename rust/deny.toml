@@ -21,7 +21,7 @@ allow = [
 ]
 confidence-threshold = 0.9
 
-# the workspace's own crates carry the PolyForm Noncommercial licence file and are never published
+# the workspace's own crates carry the Alazy Inc. all-rights-reserved LICENSE and are never published
 [licenses.private]
 ignore = true
 

@@ -1,7 +1,7 @@
 //! The client of the Lazy account service: one call per route, with the service's refusals as
 //! their own errors. The screens (password, code, Apple, Google, the bot check) belong to the app;
 //! this only speaks the protocol.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use crate::base64url;
 use crate::relay::Attestation;

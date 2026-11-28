@@ -2,7 +2,7 @@
 //! socket. The relay's certificate is judged by the system on Apple and Windows
 //! (rustls-platform-verifier) and by Mozilla's bundled roots on Android; a phone's self-made one
 //! by its public key's fingerprint.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use crate::spki_fingerprint;
 use crate::transport::{Connection, Transport, TransportError};

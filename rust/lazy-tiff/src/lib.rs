@@ -1,6 +1,6 @@
 //! TIFF files as Lazy Scan writes them, byte for byte as its Swift and C# writers do: black and white pages as CCITT G4
 //! (compression 4), one page or several, and one page at 16 bits per sample, uncompressed.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use lazy_pdf_filters::g4::{self, encode_g4};
 

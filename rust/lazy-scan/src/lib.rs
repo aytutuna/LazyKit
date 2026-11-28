@@ -1,5 +1,5 @@
 //! The scanner's image work, written once: page clean-up filters, corner decoding and refinement, capture stability.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 mod background;
 pub mod bilevel;

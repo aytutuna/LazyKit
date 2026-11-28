@@ -1,6 +1,6 @@
 //! PDF syntax: the lexer, the object model, the reader with its cross-reference tables, streams, object streams and
 //! repair of broken files, and the writer with the incremental update. Stream filters come in through [`Filters`].
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 mod bytes;
 mod document;

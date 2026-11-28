@@ -1,6 +1,6 @@
 //! The plumbing the relay and account clients share: an address, a transport to dial it with, the
 //! session token to present and one HTTP request over a fresh connection.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use crate::http;
 use crate::transport::{self, Transport, TransportStream};

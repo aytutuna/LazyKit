@@ -1,7 +1,7 @@
 //! The stream filters of ISO 32000-1 7.4 for Lazy PDF: bytes in, bytes out, with the filter's name
 //! and decode parameters as plain values. Hostile input is bounded by an output size cap and, for
 //! JBIG2, a decode budget.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 mod ascii;
 pub mod ccitt;

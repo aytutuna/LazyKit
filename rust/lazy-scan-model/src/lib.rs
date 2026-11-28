@@ -1,5 +1,5 @@
 //! DocAligner's page corner model behind one trait, with a pure Rust backend for the browser and one on ONNX Runtime for the apps.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use std::fmt;
 

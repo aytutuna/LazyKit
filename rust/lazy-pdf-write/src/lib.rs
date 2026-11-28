@@ -1,6 +1,6 @@
 //! Writing PDFs: the object writer with its cross-reference table, the glyphless font of an invisible text layer, PDF/A-2b
 //! metadata, and scanned pages as a document. The bytes are the same as Lazy Scan's Swift and C# writers make.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 pub mod collect;
 pub mod document;
