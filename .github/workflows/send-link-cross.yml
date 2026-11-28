@@ -1,0 +1,56 @@
+name: send-link-cross
+
+# The C# core of Lazy Send against the Rust one, in both directions: a Rust guest against the C# host and a C#
+# guest against the Rust host, with pairing, text, a link, a 50 MB file cut mid-chunk and resumed, a repeated send id
+# and a gallery. The C# side is LazySend's ci/rust-send-link at the commit named below.
+on:
+  push:
+    branches: [main, 'ci/**']
+    paths:
+      - rust/lazy-send-link/**
+      - rust/lazy-link/**
+      - rust/Cargo.lock
+      - testdata/link/**
+      - .github/workflows/send-link-cross.yml
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  LAZYSEND_COMMIT: 45763681463e8d09e4bffeebe1531bc0cf8e9397
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Build environment
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/rust/scripts/build-env.sh" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: rust
+          key: send-link-cross
+      - name: Rust cross example
+        working-directory: rust
+        run: cargo build --locked -p lazy-send-link --example cross
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: aytutuna/LazySend
+          ref: ${{ env.LAZYSEND_COMMIT }}
+          path: lazysend
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: 10.0.x
+      - name: C# core tests, the cross ones required
+        working-directory: lazysend
+        shell: bash
+        env:
+          LAZY_CROSS_REQUIRED: '1'
+        run: |
+          export LAZY_CROSS_CLI="$(cygpath -w "$GITHUB_WORKSPACE/rust/target/debug/examples/cross.exe")"
+          # The tests build the app project first, which a restore of the test project alone does not cover.
+          dotnet restore windows/LazySend.sln
+          dotnet test windows/LazySend.Core.Tests --no-restore --filter "Category=Cross"
