@@ -53,6 +53,7 @@ fn op(op: &str, name: &str, how: Option<&str>) -> Vec<String> {
                 .save_rewrite(&SaveOptions {
                     use_object_streams: how == Some("packed"),
                     document_id: None,
+                    security: None,
                 })
                 .bytes;
             if EXACT.contains(&name) && how == Some("plain") {

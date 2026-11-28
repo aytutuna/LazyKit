@@ -520,6 +520,7 @@ fn many_listed_objects_that_run_to_the_end_of_the_data_are_not_each_parsed_to_it
     let saved = document.save_rewrite(&lazy_pdf_syntax::SaveOptions {
         use_object_streams: false,
         document_id: None,
+        security: None,
     });
     assert_eq!(
         open(saved.bytes).pages().len(),
@@ -552,6 +553,7 @@ fn many_members_that_run_to_the_end_of_their_object_stream_are_not_each_parsed_t
     let saved = document.save_rewrite(&lazy_pdf_syntax::SaveOptions {
         use_object_streams: false,
         document_id: None,
+        security: None,
     });
     assert_eq!(open(saved.bytes).pages().len(), 1);
     must_finish_within(Duration::from_secs(20), started);
@@ -841,6 +843,7 @@ fn the_deepest_allowed_nesting_and_page_tree_fit_a_1_mb_stack() {
             let _ = document.save_rewrite(&lazy_pdf_syntax::SaveOptions {
                 use_object_streams: false,
                 document_id: None,
+                security: None,
             });
         })
         .unwrap()
@@ -881,6 +884,7 @@ fn streams_that_share_their_bytes_do_not_make_a_rewrite_grow_with_the_square() {
     let saved = document.save_rewrite(&lazy_pdf_syntax::SaveOptions {
         use_object_streams: false,
         document_id: None,
+        security: None,
     });
     assert!(saved.bytes.len() < 2 * file.len(), "{}", saved.bytes.len());
 }
@@ -976,6 +980,7 @@ fn streams_that_inflate_twice_are_not_decoded_for_a_rewrite() {
     let saved = document.save_rewrite(&lazy_pdf_syntax::SaveOptions {
         use_object_streams: false,
         document_id: None,
+        security: None,
     });
     must_finish_within(Duration::from_secs(2), started);
     let found = saved

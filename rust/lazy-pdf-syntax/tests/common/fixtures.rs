@@ -39,6 +39,7 @@ pub fn make_save_fixture(kind: &str) -> Vec<u8> {
                 .save_rewrite(&SaveOptions {
                     use_object_streams: true,
                     document_id: None,
+                    security: None,
                 })
                 .bytes
         }

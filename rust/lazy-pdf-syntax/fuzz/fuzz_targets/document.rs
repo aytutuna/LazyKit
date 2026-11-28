@@ -82,6 +82,7 @@ fuzz_target!(|data: &[u8]| {
         let saved = document.save_rewrite(&SaveOptions {
             use_object_streams: packed,
             document_id: None,
+            security: None,
         });
         // What the writer made has to be something the reader accepts.
         assert!(Document::open(saved.bytes, Box::new(Flate)).is_ok());

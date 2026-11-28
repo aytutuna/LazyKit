@@ -7,6 +7,7 @@ use crate::filters::Filters;
 use crate::object::{Dict, Object, Ref};
 use crate::pages::Page;
 use crate::repair::Scan;
+use crate::security::{Security, SecurityOpener};
 
 /// The highest object number a PDF may use (ISO 32000-1 Annex C).
 pub const MAX_OBJECT_NUMBER: u32 = 8_388_607;
@@ -106,6 +107,13 @@ impl Value<'_> {
 pub struct Document {
     pub(crate) data: Vec<u8>,
     pub(crate) filters: Box<dyn Filters>,
+    /// Held while the file is read, for the /Encrypt dictionary; dropped once it is open.
+    pub(crate) opener: Option<Box<dyn SecurityOpener>>,
+    pub(crate) security: Option<Arc<dyn Security>>,
+    /// The first /ID string as it was before the file could be decrypted.
+    pub(crate) security_id: Vec<u8>,
+    /// The number of the /Encrypt dictionary when the trailer names it by reference; its strings are never decrypted.
+    pub(crate) encrypt_number: u32,
     pub(crate) repairs: Vec<String>,
     pub(crate) header_version_end: usize,
     pub(crate) had_info: bool,
@@ -155,7 +163,18 @@ pub struct Document {
 }
 
 impl Document {
+    /// Opens a file that is not encrypted; an encrypted one is refused with [`Problem::Encrypted`].
     pub fn open(data: Vec<u8>, filters: Box<dyn Filters>) -> Result<Document, ReadError> {
+        Self::open_with(data, filters, None)
+    }
+
+    /// Opens a file, an encrypted one with the handler `opener` makes of its /Encrypt dictionary. A password that
+    /// does not open it is [`Problem::PasswordRequired`].
+    pub fn open_with(
+        data: Vec<u8>,
+        filters: Box<dyn Filters>,
+        opener: Option<Box<dyn SecurityOpener>>,
+    ) -> Result<Document, ReadError> {
         if data.len() > i32::MAX as usize {
             return Err(ReadError::new(
                 Problem::Unsupported,
@@ -165,6 +184,10 @@ impl Document {
         let mut document = Document {
             data,
             filters,
+            opener,
+            security: None,
+            security_id: Vec::new(),
+            encrypt_number: 0,
             repairs: Vec::new(),
             header_version_end: 0,
             had_info: false,
@@ -205,7 +228,9 @@ impl Document {
             linearized: None,
             pdfa: None,
         };
-        document.load()?;
+        let loaded = document.load();
+        document.opener = None;
+        loaded?;
         Ok(document)
     }
 
@@ -217,7 +242,7 @@ impl Document {
             rebuilt = true;
         }
         if !rebuilt {
-            self.check_not_encrypted()?;
+            self.open_security()?;
             if !self.catalog_usable() {
                 self.rebuild("The catalog could not be read.")?;
             }
@@ -253,20 +278,56 @@ impl Document {
         Ok(())
     }
 
-    /// The crypt layer opens encrypted files; until it is here they are refused.
-    pub(crate) fn check_not_encrypted(&mut self) -> Result<(), ReadError> {
+    /// Opens the /Encrypt dictionary with the opener the caller gave. What was loaded before it was read without
+    /// the key, so it is dropped; the reader starts afresh from the table.
+    pub(crate) fn open_security(&mut self) -> Result<(), ReadError> {
+        if self.security.take().is_some() {
+            self.drop_loaded();
+        }
+        self.encrypt_number = 0;
+        self.security_id.clear();
         let entry = match self.trailer.get("Encrypt") {
             None | Some(Object::Null) => return Ok(()),
             Some(entry) => entry.clone(),
         };
-        match self.flatten(Some(&entry), 3, false) {
-            Some(Object::Dict(_)) => {
-                Err(ReadError::new(Problem::Encrypted, "The file is encrypted."))
+        let Some(Object::Dict(encrypt)) = self.flatten(Some(&entry), 3, false) else {
+            return Err(ReadError::damaged("The /Encrypt entry is not a dictionary."));
+        };
+        let Some(opener) = self.opener.take() else {
+            return Err(ReadError::new(Problem::Encrypted, "The file is encrypted."));
+        };
+        let first_id = self.first_id().unwrap_or_default();
+        let opened = opener.open(&encrypt, &first_id);
+        self.opener = Some(opener);
+        match opened? {
+            Some(security) => {
+                self.security = Some(security);
+                self.security_id = first_id;
+                self.encrypt_number = match entry {
+                    Object::Ref(reference) => reference.number,
+                    _ => 0,
+                };
+                self.drop_loaded();
+                Ok(())
             }
-            _ => Err(ReadError::damaged(
-                "The /Encrypt entry is not a dictionary.",
+            None => Err(ReadError::new(
+                Problem::PasswordRequired,
+                "The file is encrypted and the password does not open it.",
             )),
         }
+    }
+
+    fn drop_loaded(&mut self) {
+        self.objects.clear();
+        self.object_streams.clear();
+        self.bad_object_streams.clear();
+        self.globals.clear();
+        self.refused_globals.clear();
+    }
+
+    /// The handler the file is encrypted with; none for a file that is not.
+    pub fn security(&self) -> Option<&Arc<dyn Security>> {
+        self.security.as_ref()
     }
 
     pub(crate) fn add_repair(&mut self, text: String) {
@@ -336,11 +397,15 @@ impl Document {
     }
 
     pub fn is_encrypted(&self) -> bool {
-        false
+        self.security.is_some()
     }
 
-    /// The first /ID string a save has to keep; none when the file has none.
+    /// The first /ID string a save has to keep; none when the file has none. For an encrypted file it is the one the
+    /// key was made with: an indirect /ID would read garbled now.
     pub(crate) fn first_id(&mut self) -> Option<Vec<u8>> {
+        if self.security.is_some() {
+            return Some(self.security_id.clone());
+        }
         self.id().into_iter().next()
     }
 

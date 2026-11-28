@@ -14,6 +14,7 @@ fn rewrite(file: Vec<u8>, packed: bool) -> Vec<u8> {
         .save_rewrite(&SaveOptions {
             use_object_streams: packed,
             document_id: None,
+            security: None,
         })
         .bytes
 }
@@ -79,6 +80,7 @@ fn a_rewrite_can_take_the_first_id_it_is_given() {
         .save_rewrite(&SaveOptions {
             use_object_streams: false,
             document_id: Some(vec![9; 16]),
+            security: None,
         })
         .bytes;
     assert_eq!(open(saved).id()[0], vec![9; 16]);

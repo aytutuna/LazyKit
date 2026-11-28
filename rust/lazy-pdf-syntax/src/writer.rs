@@ -3,8 +3,11 @@
 
 use sha2::{Digest, Sha256};
 
+use std::sync::Arc;
+
 use crate::filters::Filters;
 use crate::object::{Dict, Name, Object, PdfString};
+use crate::security::{Security, encrypt_dict, encrypt_strings};
 
 /// One cross-reference entry. Type 0 is free (`second` the next free number), type 1 in use (the offset), type 2
 /// stored in an object stream (the stream's number, with `third` the index in it); for types 0 and 1 `third` is the
@@ -33,13 +36,17 @@ impl XrefEntry {
 pub(crate) struct ObjectWriter {
     pub out: Vec<u8>,
     base: u64,
+    security: Option<Arc<dyn Security>>,
 }
 
 impl ObjectWriter {
-    pub fn new(base: u64) -> ObjectWriter {
+    /// With a `security` the strings and streams of the objects written are encrypted, unless the caller says an
+    /// object is not (the /Encrypt dictionary, a cross-reference stream).
+    pub fn new(base: u64, security: Option<Arc<dyn Security>>) -> ObjectWriter {
         ObjectWriter {
             out: Vec::new(),
             base,
+            security,
         }
     }
 
@@ -57,22 +64,46 @@ impl ObjectWriter {
     }
 
     /// A non-stream object; the offset it starts at.
-    pub fn write_object(&mut self, number: u32, generation: u16, value: &Object) -> u64 {
+    pub fn write_object(
+        &mut self,
+        number: u32,
+        generation: u16,
+        value: &Object,
+        encrypt: bool,
+    ) -> u64 {
         let at = self.begin(number, generation);
-        value.write_to(&mut self.out);
+        match self.security.as_deref().filter(|_| encrypt) {
+            Some(security) => {
+                encrypt_strings(security, value, number, generation).write_to(&mut self.out)
+            }
+            None => value.write_to(&mut self.out),
+        }
         self.out.extend_from_slice(b"\nendobj\n");
         at
     }
 
-    /// A stream object. `stored` is the data as it is to be stored, filters applied; /Length is written from what
-    /// is stored.
+    /// A stream object. `stored` is the data as it is to be stored, filters applied and not encrypted; /Length is
+    /// written from what is stored. `crypt` is the dictionary with /Type, /Filter and /DecodeParms resolved, for a
+    /// stream that is to be encrypted; none leaves it as it is.
     pub fn write_stream(
         &mut self,
         number: u32,
         generation: u16,
         dict: &Dict,
         stored: &[u8],
+        crypt: Option<&Dict>,
     ) -> u64 {
+        let sealed = match (self.security.as_deref(), crypt) {
+            (Some(security), Some(view)) => Some((
+                security.encrypt_stream(number, generation, stored, view),
+                encrypt_dict(security, dict, number, generation),
+            )),
+            _ => None,
+        };
+        let (stored, dict) = match &sealed {
+            Some((data, sealed_dict)) => (data.as_slice(), sealed_dict),
+            None => (stored, dict),
+        };
         let at = self.begin(number, generation);
         self.out.extend_from_slice(b"<<");
         let mut first = true;
@@ -190,7 +221,7 @@ pub(crate) fn write_stream(
         data = filters.flate(&data);
         head.add(Name::new("Filter"), Object::name("FlateDecode"));
     }
-    writer.write_stream(number, 0, &head, &data);
+    writer.write_stream(number, 0, &head, &data, None);
     writer.write_ascii(&format!("startxref\n{start}\n%%EOF\n"));
 }
 

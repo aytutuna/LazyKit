@@ -229,6 +229,11 @@ impl Dict {
         &self.entries
     }
 
+    /// Every entry, repeats included, to change the values in place; the keys stay.
+    pub(crate) fn values_mut(&mut self) -> impl Iterator<Item = &mut (Name, Object)> {
+        self.entries.iter_mut()
+    }
+
     pub fn len(&self) -> usize {
         self.entries.len()
     }

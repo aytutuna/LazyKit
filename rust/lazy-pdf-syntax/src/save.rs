@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use crate::document::{Document, EntryKind, MAX_OBJECT_NUMBER};
 use crate::error::ReadError;
-use crate::object::{Dict, Name, Object};
+use crate::object::{Dict, Name, Object, Stream};
+use crate::security::Security;
 use crate::writer::{ObjectWriter, XrefEntry, digest16, id_pair, write_stream, write_table};
 use crate::xref::MAX_SECTIONS;
 
@@ -40,11 +41,14 @@ const REPACKABLE: [&[u8]; 10] = [
 
 /// How a rewrite writes. `use_object_streams` packs the plain objects into object streams and lists them in a
 /// cross-reference stream (PDF 1.5). `document_id` is the first string of the new /ID; the file's own is kept when
-/// there is none.
+/// there is none. `security` encrypts the new file with that handler: none leaves it open, so passing none for an
+/// encrypted file removes the encryption, and passing the document's own [`Document::security`] keeps it. A handler
+/// made for the older revisions needs the same first /ID it was made with.
 #[derive(Debug, Clone, Default)]
 pub struct SaveOptions {
     pub use_object_streams: bool,
     pub document_id: Option<Vec<u8>>,
+    pub security: Option<Arc<dyn Security>>,
 }
 
 /// The result of a rewrite.
@@ -95,7 +99,7 @@ impl Document {
         }
 
         let source_length = self.data.len();
-        let mut writer = ObjectWriter::new(source_length as u64);
+        let mut writer = ObjectWriter::new(source_length as u64, self.security.clone());
         // The update starts on a line of its own.
         if source_length > 0 && !matches!(self.data[source_length - 1], 10 | 13) {
             writer.out.push(10);
@@ -106,12 +110,16 @@ impl Document {
             // Objects that came from an object stream are written as plain objects.
             let value = self.get(number).expect("a changed object is loaded");
             let generation = self.generation_of(number);
+            // The /Encrypt dictionary stays in the clear.
+            let encrypt = number != self.encrypt_number;
             let at = match &*value {
                 Object::Stream(stream) => {
                     let data = self.raw_data(stream);
-                    writer.write_stream(number, generation, &stream.dict, &data)
+                    let view = (self.security.is_some() && encrypt)
+                        .then(|| self.crypt_view(&stream.dict));
+                    writer.write_stream(number, generation, &stream.dict, &data, view.as_ref())
                 }
-                other => writer.write_object(number, generation, other),
+                other => writer.write_object(number, generation, other, encrypt),
             };
             entries.push(XrefEntry::new(number, 1, at, generation as u32));
         }
@@ -250,6 +258,12 @@ impl Rewriter<'_> {
         let mut next = self.items.len() as u32 + 1;
         let first_stream = next;
         next += packed.len().div_ceil(OBJECTS_PER_STREAM) as u32;
+        let encrypt_number = if self.options.security.is_some() {
+            next += 1;
+            next - 1
+        } else {
+            0
+        };
         let xref_number = if self.options.use_object_streams {
             next += 1;
             next - 1
@@ -257,7 +271,12 @@ impl Rewriter<'_> {
             0
         };
 
-        let mut writer = ObjectWriter::new(0);
+        let security = self.options.security.clone();
+        let same = match (&security, &self.document.security) {
+            (Some(new), Some(old)) => std::ptr::addr_eq(Arc::as_ptr(new), Arc::as_ptr(old)),
+            _ => false,
+        };
+        let mut writer = ObjectWriter::new(0, security.clone());
         let version = self.header_version();
         writer.write_header(&version);
         let mut entries = vec![XrefEntry::new(0, 0, 0, 65535)];
@@ -270,12 +289,21 @@ impl Rewriter<'_> {
             let at = match &*item {
                 Object::Stream(stream) => {
                     let mut dict = self.remap_dict(&stream.dict, true);
+                    // A new handler has none of the old one's crypt filters, and the data is already decrypted.
+                    let dropped = !same
+                        && self.document.security.is_some()
+                        && self.drop_crypt(stream, &mut dict);
+                    let view = match &security {
+                        Some(_) if dropped => Some(dict.clone()),
+                        Some(_) => Some(self.document.crypt_view(&stream.dict)),
+                        None => None,
+                    };
                     let stored = self.stored(stream, &mut dict);
-                    writer.write_stream(n, 0, &dict, &stored)
+                    writer.write_stream(n, 0, &dict, &stored, view.as_ref())
                 }
                 other => {
                     let mapped = self.remap(other);
-                    writer.write_object(n, 0, &mapped)
+                    writer.write_object(n, 0, &mapped, true)
                 }
             };
             entries.push(XrefEntry::new(n, 1, at, 0));
@@ -283,11 +311,17 @@ impl Rewriter<'_> {
         for (s, members) in packed.chunks(OBJECTS_PER_STREAM).enumerate() {
             let number = first_stream + s as u32;
             let (dict, data) = self.pack(members);
-            let at = writer.write_stream(number, 0, &dict, &data);
+            let view = security.is_some().then_some(&dict);
+            let at = writer.write_stream(number, 0, &dict, &data, view);
             entries.push(XrefEntry::new(number, 1, at, 0));
             for (i, member) in members.iter().enumerate() {
                 entries.push(XrefEntry::new(*member, 2, number as u64, i as u32));
             }
+        }
+        if let Some(security) = &security {
+            let value = Object::Dict(security.dictionary().clone());
+            let at = writer.write_object(encrypt_number, 0, &value, false);
+            entries.push(XrefEntry::new(encrypt_number, 1, at, 0));
         }
 
         let mut trailer = Dict::new();
@@ -296,7 +330,10 @@ impl Rewriter<'_> {
         if info > 0 {
             trailer.add(Name::new("Info"), Object::reference(info, 0));
         }
-        let first = self.first_id(&writer.out);
+        if encrypt_number > 0 {
+            trailer.add(Name::new("Encrypt"), Object::reference(encrypt_number, 0));
+        }
+        let first = self.first_id(&writer.out, same);
         let second = digest16(&[b"second", &first, &writer.out]);
         trailer.add(Name::new("ID"), id_pair(first, second));
         entries.sort_by_key(|e| e.number);
@@ -530,7 +567,11 @@ impl Rewriter<'_> {
 
     /// The first /ID string: a given one, else the file's own, which names the document across its versions
     /// (ISO 32000-1 14.4.1), else one made from the content.
-    fn first_id(&mut self, written: &[u8]) -> Vec<u8> {
+    fn first_id(&mut self, written: &[u8], keep: bool) -> Vec<u8> {
+        // The older handlers make their key from the first string, so a kept handler keeps it.
+        if keep {
+            return self.document.first_id().unwrap_or_default();
+        }
         if let Some(id) = &self.options.document_id {
             return id.clone();
         }
@@ -541,12 +582,59 @@ impl Rewriter<'_> {
     }
 
     fn header_version(&mut self) -> String {
-        let version = self.document.version();
+        let mut version = self.document.version();
         if self.options.use_object_streams {
-            raised(&version, [1, 5])
-        } else {
-            version
+            version = raised(&version, [1, 5]);
         }
+        match self.options.security.as_ref().map(|s| s.revision()) {
+            Some(5..) => raised(&version, [1, 7]),
+            Some(4) => raised(&version, [1, 6]),
+            _ => version,
+        }
+    }
+
+    /// Takes the /Crypt stage out of the stream's filters in `dict`; true when there was one.
+    fn drop_crypt(&mut self, stream: &Stream, dict: &mut Dict) -> bool {
+        let filter = self.document.flatten(stream.dict.get("Filter"), 2, true);
+        let parameters = self.document.flatten(stream.dict.get("DecodeParms"), 3, true);
+        let at = match &filter {
+            Some(Object::Name(name)) if name.is("Crypt") => {
+                dict.remove("Filter");
+                dict.remove("DecodeParms");
+                return true;
+            }
+            Some(Object::Array(items)) => items
+                .iter()
+                .position(|i| matches!(i, Object::Name(n) if n.is("Crypt"))),
+            _ => None,
+        };
+        let (Some(at), Some(Object::Array(items))) = (at, filter) else {
+            return false;
+        };
+        let without = |list: Vec<Object>| -> Vec<Object> {
+            list.into_iter()
+                .enumerate()
+                .filter(|(i, _)| *i != at)
+                .map(|(_, item)| item)
+                .collect()
+        };
+        let rest = without(items);
+        dict.remove("DecodeParms");
+        if rest.is_empty() {
+            dict.remove("Filter");
+            return true;
+        }
+        dict.insert("Filter", self.remap(&Object::Array(rest)));
+        let parameters = match parameters {
+            Some(Object::Array(list)) if at < list.len() => Some(Object::Array(without(list))),
+            other => other,
+        };
+        if let Some(parameters) = parameters
+            && parameters != Object::Null
+        {
+            dict.insert("DecodeParms", self.remap(&parameters));
+        }
+        true
     }
 }
 

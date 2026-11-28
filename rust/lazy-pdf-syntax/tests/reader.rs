@@ -267,6 +267,7 @@ fn a_root_that_names_another_reference_is_still_a_file_that_saves_and_reopens() 
         let saved = document.save_rewrite(&lazy_pdf_syntax::SaveOptions {
             use_object_streams: packed,
             document_id: None,
+            security: None,
         });
         let mut reopened = open(saved.bytes);
         assert_eq!(reopened.pages().len(), 1, "packed {packed}");
