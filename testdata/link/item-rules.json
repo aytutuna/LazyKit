@@ -1,5 +1,5 @@
 {
-  "about": "What the host accepts in the fields of an item. sendIds: 16 to 64 of letters, digits, - and _. sourceIds: 1 to 256 characters (counted as characters) without a control character. urls: absolute http or https addresses of at most 8192 characters. dates: the ISO 8601 times an item may carry, as milliseconds since the epoch (null when they are not read).",
+  "about": "What the host accepts in the fields of an item. sendIds: 16 to 64 of letters, digits, - and _. sourceIds: 1 to 256 characters (counted as characters) without a control character. urls: absolute http or https addresses of at most 8192 characters. dates: the ISO 8601 times an item may carry, as milliseconds since the epoch (null when they are not read; a date without a time is left out, since the readers disagree on it).",
   "sendIds": {
     "valid": [
       "abcdefghijklmnop",
@@ -87,10 +87,6 @@
     },
     {
       "text": "2026-13-15T10:20:30Z",
-      "ms": null
-    },
-    {
-      "text": "2026-03-15",
       "ms": null
     },
     {
