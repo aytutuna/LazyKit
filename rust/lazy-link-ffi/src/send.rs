@@ -347,6 +347,7 @@ fn pairing_offer(
 #[derive(uniffi::Object)]
 pub struct SendHost {
     inner: Host,
+    receive_root: Arc<std::sync::Mutex<PathBuf>>,
 }
 
 #[uniffi::export(async_runtime = "tokio")]
@@ -358,13 +359,15 @@ impl SendHost {
         platform: Arc<dyn SendPlatform>,
         events: Arc<dyn SendHostEvents>,
     ) -> Result<Arc<Self>, SendFailure> {
-        let receive_root = PathBuf::from(&settings.receive_root);
+        let receive_root = Arc::new(std::sync::Mutex::new(PathBuf::from(&settings.receive_root)));
         let mut config = HostConfig::new(
             identity.inner.clone(),
             PathBuf::from(&settings.state_dir),
-            receive_root,
+            PathBuf::from(&settings.receive_root),
             &settings.name,
         );
+        let current = receive_root.clone();
+        config.receive_root = Arc::new(move || current.lock().unwrap().clone());
         let on = platform.clone();
         config.free_space =
             Arc::new(move |path: &Path| on.free_bytes(path.to_string_lossy().into_owned()));
@@ -377,7 +380,15 @@ impl SendHost {
             Some(Arc::new(move |address| on.allow_peer(address.to_string())));
         config.events = Arc::new(Events(events));
         let inner = Host::open(config).await.map_err(invalid)?;
-        Ok(Arc::new(Self { inner }))
+        Ok(Arc::new(Self {
+            inner,
+            receive_root,
+        }))
+    }
+
+    /// Where files that start arriving from now on go; transfers under way finish where they began.
+    pub fn set_receive_root(&self, path: String) {
+        *self.receive_root.lock().unwrap() = PathBuf::from(path);
     }
 
     /// Starts listening (the system picks a port when `port` is 0 or taken) and returns the port.
@@ -1164,6 +1175,7 @@ mod tests {
     async fn views_of_the_host_and_a_cancelled_session() {
         let dir =
             std::env::temp_dir().join(format!("lazy-send-ffi-{}", lazy_send_link::proto::new_id()));
+        let heard = Arc::new(Heard::default());
         let host = SendHost::open(
             SendHostSettings {
                 state_dir: dir.join("state").to_string_lossy().into_owned(),
@@ -1172,7 +1184,7 @@ mod tests {
             },
             SendIdentity::generate("ffi".into()).unwrap(),
             Arc::new(Platform),
-            Arc::new(Heard::default()),
+            heard.clone(),
         )
         .await
         .unwrap();
@@ -1209,6 +1221,19 @@ mod tests {
         host.gallery_add(guest.id.clone(), "asset-1".into())
             .unwrap();
         assert!(host.gallery_contains(guest.id.clone(), "asset-1".into()));
+
+        host.set_receive_root(dir.join("elsewhere").to_string_lossy().into_owned());
+        let note = dir.join("note.txt");
+        std::fs::write(&note, b"hello").unwrap();
+        session
+            .send_file(
+                note.to_string_lossy().into_owned(),
+                SendFileOptions::default(),
+                None,
+            )
+            .await
+            .unwrap();
+        assert!(heard.files.lock().unwrap()[0].path.contains("elsewhere"));
 
         session.cancel();
         let failure = session.send_text("late".into(), false).await.unwrap_err();
