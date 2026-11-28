@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 
+pub mod files;
 pub mod synthetic;
 
 use std::path::PathBuf;

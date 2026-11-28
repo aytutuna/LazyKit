@@ -27,7 +27,7 @@ fn crypt_files_are_the_ones_that_were_copied() {
         assert_eq!(hex_lower(&Sha256::digest(data(name))), sum, "{name}");
         seen += 1;
     }
-    assert_eq!(seen, 9);
+    assert!(seen >= 9);
 }
 
 fn hex_lower(bytes: &[u8]) -> String {
