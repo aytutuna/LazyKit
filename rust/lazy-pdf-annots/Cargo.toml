@@ -7,6 +7,8 @@ license-file.workspace = true
 publish.workspace = true
 
 [dependencies]
+lazy-pdf-fonts = { path = "../lazy-pdf-fonts" }
+miniz_oxide = "0.9"
 lazy-pdf-syntax = { path = "../lazy-pdf-syntax" }
 
 [dev-dependencies]

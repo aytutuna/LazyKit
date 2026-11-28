@@ -8,10 +8,10 @@ use lazy_pdf_annots::numfmt::shortest;
 use lazy_pdf_forms::csv;
 use lazy_pdf_forms::functions::{self, number_text, parse_number};
 use lazy_pdf_forms::script::{self, Arg, FormCall};
+use lazy_pdf_forms::{Form, FormError};
+use lazy_pdf_syntax::{Dict, Document, Object};
 
-const PENDING: [&str; 7] = [
-    "fill", "reset", "author", "style", "flatten", "export", "detect",
-];
+const PENDING: [&str; 5] = ["author", "style", "flatten", "export", "detect"];
 
 fn arg(value: &Arg) -> String {
     match value {
@@ -38,8 +38,157 @@ fn numbers(values: &[f64]) -> String {
     )
 }
 
+fn live(doc: &mut Document, number: u32) -> Dict {
+    doc.get(number).unwrap().as_dict().unwrap().clone()
+}
+
+fn number_list(doc: &mut Document, array: Option<Vec<Object>>) -> String {
+    match array {
+        None => "-".into(),
+        Some(items) => {
+            let values: Vec<f64> = items
+                .iter()
+                .map(|i| doc.resolve(i).unwrap().as_number().unwrap().value())
+                .collect();
+            numbers(&values)
+        }
+    }
+}
+
+fn stream_line(doc: &mut Document, stream: &lazy_pdf_syntax::Stream) -> String {
+    let bbox = lazy_pdf_annots::util::array(doc, &stream.dict, "BBox");
+    let matrix = lazy_pdf_annots::util::array(doc, &stream.dict, "Matrix");
+    let data = doc.stream_data(stream).unwrap();
+    let text: String = data.iter().map(|&b| b as char).collect();
+    format!(
+        "bbox={} matrix={} | {}",
+        number_list(doc, bbox),
+        number_list(doc, matrix),
+        escape_text(&text)
+    )
+}
+
+fn dump(form: &Form, doc: &mut Document, only: Option<&str>) -> Vec<String> {
+    let mut lines = Vec::new();
+    for field in form
+        .fields
+        .iter()
+        .filter(|f| only.is_none_or(|n| f.name == n))
+    {
+        let dict = live(doc, field.number.unwrap());
+        let ti = lazy_pdf_annots::util::integer(doc, &dict, "TI")
+            .map_or("-".to_string(), |v| v.to_string());
+        let i = lazy_pdf_annots::util::array(doc, &dict, "I");
+        let show = |t: &Option<String>| t.as_deref().map_or("-".to_string(), escape_text);
+        lines.push(format!(
+            "field {} {} ff={} value={} selected=[{}] da={} max={} q={} ti={} i={}",
+            escape_text(&field.name),
+            field.kind.name(),
+            field.flags,
+            show(&field.value),
+            field
+                .selected
+                .iter()
+                .map(|s| escape_text(s))
+                .collect::<Vec<_>>()
+                .join(","),
+            show(&field.default_appearance),
+            field.max_length,
+            field.alignment,
+            ti,
+            number_list(doc, i)
+        ));
+        for widget in &field.widgets {
+            let d = live(doc, widget.number.unwrap());
+            let r = &widget.rect;
+            lines.push(format!(
+                "  widget rect={} page={} as={} on={} export={}",
+                numbers(&[r.left, r.bottom, r.right, r.top]),
+                widget.page_index,
+                lazy_pdf_annots::util::name(doc, &d, "AS").unwrap_or("-".into()),
+                widget.on_state.as_deref().unwrap_or("-"),
+                widget.export.as_deref().unwrap_or("-"),
+            ));
+            let ap = lazy_pdf_annots::util::dict(doc, &d, "AP");
+            let normal = ap
+                .and_then(|a| a.get("N").cloned())
+                .and_then(|n| doc.resolve(&n).map(|v| v.into_shared()));
+            match normal.as_deref() {
+                Some(Object::Stream(s)) => {
+                    let line = stream_line(doc, s);
+                    lines.push(format!("    ap {line}"));
+                }
+                Some(Object::Dict(states)) => {
+                    for (key, value) in states.live_entries() {
+                        let resolved = doc.resolve(value).map(|v| v.into_shared());
+                        if let Some(Object::Stream(s)) = resolved.as_deref() {
+                            let line = stream_line(doc, s);
+                            lines.push(format!("    ap {} {line}", key.text()));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    lines
+}
+
+fn filled() -> (Document, Form) {
+    let mut doc = common::fixtures::open_standard();
+    let mut form = Form::read(&mut doc);
+    let values: Vec<(String, Option<String>)> = [
+        ("name", "Ada Lovelace"),
+        ("agree", "Yes"),
+        ("choice", "b"),
+        ("city", "Izmir"),
+        ("langs", "English; German"),
+        ("code", "123"),
+    ]
+    .iter()
+    .map(|(n, v)| (n.to_string(), Some(v.to_string())))
+    .collect();
+    form.set_values(&mut doc, &values).unwrap();
+    (doc, form)
+}
+
+fn fill(rest: &str) -> Vec<String> {
+    let text = latin_text(rest);
+    let parts: Vec<&str> = text.split('\t').collect();
+    let mut doc = common::fixtures::open_standard();
+    let mut form = Form::read(&mut doc);
+    let value = parts
+        .get(1)
+        .filter(|v| !v.is_empty())
+        .map(|v| v.to_string());
+    let result = match form.set_value(&mut doc, parts[0], value.as_deref()) {
+        Ok(r) => r,
+        Err(FormError::NoFont) => return vec!["refused No font".into()],
+        Err(e) => return vec![format!("refused {e}")],
+    };
+    let mut lines = vec![format!(
+        "result filled={} unknown=[{}] rejected=[{}] calculated={}",
+        result.filled,
+        result.unknown.join(","),
+        result.rejected.join(","),
+        result.calculated
+    )];
+    lines.extend(dump(&form, &mut doc, Some(parts[0])));
+    lines
+}
+
+fn reset() -> Vec<String> {
+    let (mut doc, mut form) = filled();
+    let count = form.reset(&mut doc, None).unwrap();
+    let mut lines = vec![format!("reset {count}")];
+    lines.extend(dump(&form, &mut doc, None));
+    lines
+}
+
 fn run(op: &str, rest: &str) -> Vec<String> {
     match op {
+        "fill" => fill(rest),
+        "reset" => reset(),
         "parse" => match script::parse(&latin_text(rest)) {
             None => vec!["null".into()],
             Some(calls) => calls
@@ -153,5 +302,5 @@ fn the_script_and_function_ops_are_the_golden_file() {
         assert_eq!(&run(op, rest), expected, "{command}");
         checked += 1;
     }
-    assert!(checked > 100, "{checked}");
+    assert_eq!(checked, 121);
 }

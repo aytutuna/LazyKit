@@ -7,9 +7,10 @@ license-file.workspace = true
 publish.workspace = true
 
 [dependencies]
+lazy-pdf-syntax = { path = "../lazy-pdf-syntax" }
+lazy-pdf-fonts = { path = "../lazy-pdf-fonts" }
 lazy-pdf-annots = { path = "../lazy-pdf-annots" }
 
 [dev-dependencies]
-lazy-pdf-syntax = { path = "../lazy-pdf-syntax" }
 lazy-pdf-filters = { path = "../lazy-pdf-filters" }
 lazy-pdf-crypt = { path = "../lazy-pdf-crypt" }

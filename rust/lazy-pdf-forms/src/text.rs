@@ -15,3 +15,6 @@ pub fn at_least(min: &str) -> String {
 pub fn at_most(max: &str) -> String {
     format!("Enter a value of at most {max}.")
 }
+
+pub const NO_FONT: &str = "No font can draw this text. Choose another font.";
+pub const DYNAMIC_XFA: &str = "This is a dynamic XFA form. Lazy PDF cannot fill it.";

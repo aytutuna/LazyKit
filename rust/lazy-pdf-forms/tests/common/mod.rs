@@ -1,5 +1,8 @@
 #![allow(dead_code)]
 
+pub mod fixtures;
+pub mod pdf;
+
 use std::path::PathBuf;
 
 /// The bytes of a file in testdata/pdf.

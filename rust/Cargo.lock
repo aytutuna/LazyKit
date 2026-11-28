@@ -1205,7 +1205,9 @@ version = "0.1.0"
 dependencies = [
  "lazy-pdf-crypt",
  "lazy-pdf-filters",
+ "lazy-pdf-fonts",
  "lazy-pdf-syntax",
+ "miniz_oxide",
 ]
 
 [[package]]
@@ -1249,6 +1251,7 @@ dependencies = [
  "lazy-pdf-annots",
  "lazy-pdf-crypt",
  "lazy-pdf-filters",
+ "lazy-pdf-fonts",
  "lazy-pdf-syntax",
 ]
 
