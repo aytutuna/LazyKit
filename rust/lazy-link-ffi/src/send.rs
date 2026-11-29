@@ -329,6 +329,11 @@ impl SendIdentity {
 
     /// A fresh certificate on the same key, so every pin stays good.
     pub fn renewed(&self, name: String) -> Result<Arc<Self>, SendFailure> {
+        if self.inner.key_pkcs8_der().is_empty() {
+            return Err(invalid(
+                "this identity's key is kept by the app, which renews the certificate itself",
+            ));
+        }
         Ok(Arc::new(Self {
             inner: Identity::self_signed(&name, self.inner.key_pkcs8_der()).map_err(invalid)?,
         }))
@@ -1149,6 +1154,27 @@ mod tests {
         async fn confirm(&self, _match_code: String) -> bool {
             true
         }
+    }
+
+    struct NoSigner;
+
+    impl SendSigner for NoSigner {
+        fn sign(&self, _message: Vec<u8>) -> Result<Vec<u8>, SendFailure> {
+            Err(invalid("the key is gone"))
+        }
+    }
+
+    #[test]
+    fn an_identity_with_its_key_elsewhere_cannot_be_renewed_here() {
+        let own = SendIdentity::generate("own".into()).unwrap();
+        let kept = SendIdentity::from_signer(own.certificate_der(), Arc::new(NoSigner)).unwrap();
+        assert_eq!(kept.fingerprint(), own.fingerprint());
+        let failure = kept.renewed("again".into()).err().unwrap();
+        assert!(
+            matches!(&failure, SendFailure::Invalid { reason } if reason.contains("kept by the app")),
+            "{failure:?}"
+        );
+        assert!(own.renewed("again".into()).is_ok());
     }
 
     #[tokio::test]

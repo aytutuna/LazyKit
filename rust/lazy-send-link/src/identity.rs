@@ -82,6 +82,9 @@ impl Identity {
 
     /// A fresh certificate on an existing key (PKCS#8 DER), which keeps every pin.
     pub fn self_signed(name: &str, key_pkcs8: &[u8]) -> Result<Self, IdentityError> {
+        if key_pkcs8.is_empty() {
+            return Err(failed("there is no key to sign a certificate with"));
+        }
         let key = KeyPair::try_from(key_pkcs8).map_err(failed)?;
         let mut params = CertificateParams::new(vec![name.to_string()]).map_err(failed)?;
         params.not_before = rcgen::date_time_ymd(2024, 1, 1);
