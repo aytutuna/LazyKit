@@ -140,7 +140,7 @@ pub fn calculate(
         .filter_map(|v| v.and_then(|v| parse_number(&v)))
         .collect();
     let result = match function {
-        "SUM" => numbers.iter().sum::<f64>(),
+        "SUM" => numbers.iter().fold(0.0, |a, b| a + b),
         "AVG" => {
             if numbers.is_empty() {
                 0.0

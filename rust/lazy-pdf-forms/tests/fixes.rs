@@ -512,3 +512,18 @@ fn the_reserved_bit_of_revision_2_does_not_grant_filling() {
         false
     ));
 }
+
+#[test]
+fn a_total_of_nothing_is_zero_not_negative_zero() {
+    for function in ["SUM", "AVG", "PRD", "MIN", "MAX"] {
+        let call = script::parse(&format!(
+            "AFSimple_Calculate(\"{function}\", new Array(\"a\", \"b\"))"
+        ))
+        .unwrap()[0]
+            .clone();
+        let none = functions::calculate(&call, |_| vec![None, Some("text".to_string())]);
+        assert_eq!(none.as_deref(), Some("0"), "{function}");
+        let empty = functions::calculate(&call, |_| Vec::new());
+        assert_eq!(empty.as_deref(), Some("0"), "{function}");
+    }
+}
