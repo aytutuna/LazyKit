@@ -6,7 +6,7 @@ mod common;
 
 use std::collections::HashMap;
 
-use common::{OneFont, blank, noto, page_with};
+use common::{OneFont, blank, layout, noto, page_with, script_font};
 use lazy_pdf_embed::{
     BaseLevel, BuzzShaper, DrawFont, Embedder, FontFile, FontSource, FontStyles, LineShaper,
 };
@@ -320,4 +320,37 @@ fn a_font_without_the_tables_of_a_script_is_not_used_for_it() {
             .unwrap_or_else(|| panic!("{family}"));
         assert!(draws(&font, &texts[0]), "{family}");
     }
+}
+
+fn accepts(scripts: &[&[u8; 4]], features: &[&[u8; 4]], text: &str) -> bool {
+    let lookups = [0u8, 0];
+    let font = layout::with_tables(&script_font(), &lookups, &lookups, scripts, features);
+    let mut doc = blank();
+    let source = OneFont(font);
+    Embedder::new(Some(&source))
+        .add(
+            &mut doc,
+            "F",
+            FontStyles::REGULAR,
+            &[text.to_string()],
+            true,
+        )
+        .is_some()
+}
+
+#[test]
+fn a_font_needs_the_features_that_join_or_build_not_only_the_script_record() {
+    let arabic = "\u{645}\u{631}\u{62D}\u{628}\u{627}";
+    let devanagari = "\u{915}\u{94D}\u{937}";
+    // Features under DFLT are what rustybuzz uses for a script the font does not list.
+    assert!(accepts(&[b"DFLT"], &[b"fina", b"init", b"medi"], arabic));
+    assert!(accepts(&[b"arab"], &[b"fina", b"init", b"medi"], arabic));
+    assert!(accepts(&[b"dev2"], &[b"akhn", b"half"], devanagari));
+    assert!(accepts(&[b"DFLT"], &[b"akhn"], devanagari));
+    // The script is listed but nothing joins or builds, or the features belong to another script.
+    assert!(!accepts(&[b"arab"], &[b"liga"], arabic));
+    assert!(!accepts(&[b"arab"], &[b"fina"], arabic));
+    assert!(!accepts(&[b"DFLT"], &[b"kern", b"liga"], arabic));
+    assert!(!accepts(&[b"dev2"], &[b"kern"], devanagari));
+    assert!(!accepts(&[b"latn"], &[b"fina", b"init", b"medi"], arabic));
 }

@@ -201,14 +201,45 @@ fn needed_tags(script: Script) -> Option<&'static [&'static [u8; 4]]> {
     })
 }
 
+// Whether the font can set the script: its substitution tables list the script (or DFLT, which is what rustybuzz falls
+// back to) with the features that do the work, or it is an Apple font with a morx table. A joining script needs its
+// final form and an initial or medial one; the others need any of the features that build a syllable.
 fn has_tables(face: &Face, script: Script) -> bool {
     let Some(tags) = needed_tags(script) else {
         return true;
     };
-    face.tables().gsub.is_some_and(|gsub| {
-        tags.iter()
-            .any(|tag| gsub.scripts.index(Tag::from_bytes(tag)).is_some())
-    })
+    if face.tables().morx.is_some() {
+        return true;
+    }
+    let Some(gsub) = face.tables().gsub else {
+        return false;
+    };
+    let found = tags
+        .iter()
+        .find_map(|tag| gsub.scripts.index(Tag::from_bytes(tag)))
+        .or_else(|| gsub.scripts.index(Tag::from_bytes(b"DFLT")));
+    let Some(system) = found
+        .and_then(|i| gsub.scripts.get(i))
+        .and_then(|s| s.default_language)
+    else {
+        return false;
+    };
+    let listed: Vec<Tag> = system
+        .required_feature
+        .into_iter()
+        .chain(system.feature_indices)
+        .filter_map(|i| gsub.features.get(i))
+        .map(|f| f.tag)
+        .collect();
+    let has = |names: &[&[u8; 4]]| names.iter().any(|n| listed.contains(&Tag::from_bytes(n)));
+    if is_joining_script(script) {
+        has(&[b"fina", b"fin2", b"fin3"]) && has(&[b"init", b"medi", b"med2"])
+    } else {
+        has(&[
+            b"akhn", b"half", b"pref", b"blwf", b"pstf", b"vatu", b"cjct", b"abvs", b"blws",
+            b"pres", b"psts", b"abvf", b"blwm", b"abvm", b"locl", b"ccmp",
+        ])
+    }
 }
 
 /// Whether a script of the text needs substitution tables, so that a font without a shaper cannot draw it right.

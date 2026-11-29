@@ -10,34 +10,34 @@ fn push32(out: &mut Vec<u8>, value: u32) {
 }
 
 // Both lists are in tag order, as a font's are, since they are searched by bisection.
-const SCRIPTS: [&[u8; 4]; 9] = [
+const SCRIPTS: &[&[u8; 4]] = &[
     b"DFLT", b"arab", b"beng", b"bng2", b"dev2", b"deva", b"hebr", b"latn", b"thai",
 ];
-const FEATURES: [&[u8; 4]; 16] = [
+const FEATURES: &[&[u8; 4]] = &[
     b"abvs", b"akhn", b"blws", b"calt", b"ccmp", b"fina", b"half", b"init", b"isol", b"kern",
     b"liga", b"locl", b"mark", b"medi", b"mkmk", b"rlig",
 ];
 
 // A GSUB or GPOS table: every script's default language system uses every feature, and every feature runs the first
 // lookups of the list that follows.
-fn layout_table(lookup_list: &[u8]) -> Vec<u8> {
+fn layout_table(lookup_list: &[u8], scripts_in: &[&[u8; 4]], features_in: &[&[u8; 4]]) -> Vec<u8> {
     let mut scripts = Vec::new();
-    push(&mut scripts, SCRIPTS.len() as u16);
-    let script_table_len = 4 + 6 + 2 * FEATURES.len();
-    for (i, tag) in SCRIPTS.iter().enumerate() {
+    push(&mut scripts, scripts_in.len() as u16);
+    let script_table_len = 4 + 6 + 2 * features_in.len();
+    for (i, tag) in scripts_in.iter().enumerate() {
         scripts.extend_from_slice(*tag);
         push(
             &mut scripts,
-            (2 + 6 * SCRIPTS.len() + i * script_table_len) as u16,
+            (2 + 6 * scripts_in.len() + i * script_table_len) as u16,
         );
     }
-    for _ in SCRIPTS {
+    for _ in scripts_in.iter() {
         push(&mut scripts, 4); // the default language system, after this header
         push(&mut scripts, 0);
         push(&mut scripts, 0); // lookup order
         push(&mut scripts, 0xFFFF); // no required feature
-        push(&mut scripts, FEATURES.len() as u16);
-        for f in 0..FEATURES.len() {
+        push(&mut scripts, features_in.len() as u16);
+        for f in 0..features_in.len() {
             push(&mut scripts, f as u16);
         }
     }
@@ -45,15 +45,15 @@ fn layout_table(lookup_list: &[u8]) -> Vec<u8> {
     let lookups = u16::from_be_bytes([lookup_list[0], lookup_list[1]]).min(8);
     let feature_len = 4 + 2 * usize::from(lookups);
     let mut features = Vec::new();
-    push(&mut features, FEATURES.len() as u16);
-    for (i, tag) in FEATURES.iter().enumerate() {
+    push(&mut features, features_in.len() as u16);
+    for (i, tag) in features_in.iter().enumerate() {
         features.extend_from_slice(*tag);
         push(
             &mut features,
-            (2 + 6 * FEATURES.len() + i * feature_len) as u16,
+            (2 + 6 * features_in.len() + i * feature_len) as u16,
         );
     }
-    for _ in FEATURES {
+    for _ in features_in.iter() {
         push(&mut features, 0);
         push(&mut features, lookups);
         for l in 0..lookups {
@@ -75,6 +75,17 @@ fn layout_table(lookup_list: &[u8]) -> Vec<u8> {
 /// `font` with its layout tables replaced by a GSUB and a GPOS that carry these lookup lists (each a whole LookupList
 /// table, starting with its count). The font's own tables are kept.
 pub fn with_layout(font: &[u8], gsub_lookups: &[u8], gpos_lookups: &[u8]) -> Vec<u8> {
+    with_tables(font, gsub_lookups, gpos_lookups, SCRIPTS, FEATURES)
+}
+
+/// Like `with_layout`, with these script and feature tags (each list in tag order) in place of the usual ones.
+pub fn with_tables(
+    font: &[u8],
+    gsub_lookups: &[u8],
+    gpos_lookups: &[u8],
+    scripts: &[&[u8; 4]],
+    features: &[&[u8; 4]],
+) -> Vec<u8> {
     let count = usize::from(u16::from_be_bytes([font[4], font[5]]));
     let mut tables: Vec<([u8; 4], Vec<u8>)> = Vec::new();
     for i in 0..count {
@@ -86,8 +97,8 @@ pub fn with_layout(font: &[u8], gsub_lookups: &[u8], gpos_lookups: &[u8]) -> Vec
             tables.push((tag, font[offset..offset + length].to_vec()));
         }
     }
-    tables.push((*b"GSUB", layout_table(gsub_lookups)));
-    tables.push((*b"GPOS", layout_table(gpos_lookups)));
+    tables.push((*b"GSUB", layout_table(gsub_lookups, scripts, features)));
+    tables.push((*b"GPOS", layout_table(gpos_lookups, scripts, features)));
     tables.sort_by_key(|t| t.0);
 
     let mut out = Vec::new();
