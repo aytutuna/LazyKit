@@ -397,6 +397,11 @@ describe("a purchase that lapsed and was bound again", () => {
     await new Promise((r) => setTimeout(r, 900));
     const later = Date.now() + 30 * day;
     expect((await receipt(second, `${id}|alazy-monthly|${later}`)).status).toBe(200);
+    // The first account's alarm may not have run yet: its tie is still stored when the purchase is bound again.
+    const key = await purchaseKey("apple", id);
+    await runInDurableObject(env.ENTITLEMENTS.get(env.ENTITLEMENTS.idFromName(idOf(first))), async (_o, state) => {
+      await state.storage.put("k", { [key]: { plan: "alazy", until: Date.now() - 100 } });
+    });
     expect(await held(second)).toEqual({ alazy: later });
     expect(await held(first)).toEqual({});
   });
