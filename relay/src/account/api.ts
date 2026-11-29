@@ -26,6 +26,8 @@ const directory = (env: Cloudflare.Env): Directory => ({
 });
 
 // What another Worker's app exposes to a service binding for account export and deletion.
+// erase is retried after a failed delete, so it has to succeed for an account it already
+// erased or never knew; a throw there blocks the delete for good.
 export interface BoundAppData {
   export(account: string): Promise<unknown>;
   erase(account: string): Promise<unknown>;
