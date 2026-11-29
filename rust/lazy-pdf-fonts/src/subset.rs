@@ -45,6 +45,12 @@ pub fn subset(font: &[u8], glyph_ids: &[i64], collection_index: i64) -> SubsetRe
     let Some(f) = TrueTypeFont::parse(font, collection_index) else {
         return SubsetResult::failed(SubsetStatus::Unreadable);
     };
+    subset_parsed(&f, font.len(), glyph_ids)
+}
+
+/// `subset` for a font that is already read; `file_size` is the size of the file it was read from, which the output
+/// may not outgrow by much.
+pub fn subset_parsed(f: &TrueTypeFont, file_size: usize, glyph_ids: &[i64]) -> SubsetResult {
     if f.is_cff() || !f.has_table("glyf") || !f.has_table("loca") {
         return SubsetResult::failed(SubsetStatus::NotTrueType);
     }
@@ -55,30 +61,30 @@ pub fn subset(font: &[u8], glyph_ids: &[i64], collection_index: i64) -> SubsetRe
         return SubsetResult::failed(SubsetStatus::SubsettingForbidden);
     }
 
-    let kept = close(&f, glyph_ids);
+    let kept = close(f, glyph_ids);
     let mut map = BTreeMap::new();
     for &old in &kept {
         let next = map.len() as i64;
         map.insert(old, next);
     }
 
-    let Some((glyf, loca, long_loca)) = build_glyphs(&f, &kept, &map) else {
+    let Some((glyf, loca, long_loca)) = build_glyphs(f, &kept, &map, file_size) else {
         return SubsetResult::failed(SubsetStatus::Unreadable);
     };
     let mut tables: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     tables.insert("glyf".into(), glyf);
     tables.insert("loca".into(), loca);
-    tables.insert("hmtx".into(), build_hmtx(&f, &kept));
-    tables.insert("head".into(), build_head(&f, long_loca));
-    tables.insert("hhea".into(), build_hhea(&f, kept.len() as i64));
-    tables.insert("maxp".into(), build_maxp(&f, kept.len() as i64));
-    tables.insert("post".into(), build_post(&f));
+    tables.insert("hmtx".into(), build_hmtx(f, &kept));
+    tables.insert("head".into(), build_head(f, long_loca));
+    tables.insert("hhea".into(), build_hhea(f, kept.len() as i64));
+    tables.insert("maxp".into(), build_maxp(f, kept.len() as i64));
+    tables.insert("post".into(), build_post(f));
     for t in ["OS/2", "cvt ", "fpgm", "prep"] {
         if f.has_table(t) {
             tables.insert(t.into(), f.table(t).0.to_vec());
         }
     }
-    if let Some(name) = build_name(&f) {
+    if let Some(name) = build_name(f) {
         tables.insert("name".into(), name);
     }
 
@@ -136,17 +142,20 @@ fn component_offsets(g: Span) -> Vec<i64> {
     at
 }
 
-/// None when the glyphs add up to more than an i32 holds: loca offsets are 32 bits, and a loca whose glyphs
-/// overlap can make a font of a few hundred KB ask for gigabytes.
+/// None when the glyphs add up to more than the font file holds, with the padding to four bytes: the glyphs of a sound
+/// font lie one after the other in it, while a loca whose glyphs overlap can make a font of a few hundred KB ask for
+/// gigabytes.
 fn build_glyphs(
     f: &TrueTypeFont,
     kept: &[i64],
     map: &BTreeMap<i64, i64>,
+    file_size: usize,
 ) -> Option<(Vec<u8>, Vec<u8>, bool)> {
+    let limit = (file_size as i64 + 3 * kept.len() as i64).min(i64::from(i32::MAX));
     let mut total = 0i64;
     for &old in kept {
         total += (f.glyph_data(old).len() + 3) & !3;
-        if total > i64::from(i32::MAX) {
+        if total > limit {
             return None;
         }
     }

@@ -1,6 +1,7 @@
-//! A Rust host or guest for the cross-version tests in Lazy Send, which run it against the C#
-//! core. `host` serves until stdin closes and takes queue commands on stdin; `guest` runs one
-//! scenario and prints what it saw. Both print JSON lines on stdout.
+//! A Rust host or guest for the cross-version tests of Lazy Send, which run it against the Swift and
+//! Kotlin cores. `host` serves until stdin closes and takes queue commands on stdin (`signer=1` serves
+//! its certificate through a signer, as the Windows app does); `guest` runs one scenario and prints
+//! what it saw. Both print JSON lines on stdout.
 //! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
 
 use async_trait::async_trait;
@@ -8,9 +9,14 @@ use lazy_link::parse_pairing_uri;
 use lazy_send_link::guest::{
     Connector, FileOptions, GalleryAsset, Received, Receiver, Sender, Taken,
 };
+use lazy_send_link::identity::MessageSigner;
 use lazy_send_link::inbox::ReceivedFile;
 use lazy_send_link::store::{GalleryIndex, PairedDevice, ReceivedItem, system_clock};
 use lazy_send_link::{Guest, Host, HostConfig, HostEvents, Identity, names, proto};
+use rustls::SignatureScheme;
+use rustls::crypto::aws_lc_rs::sign::any_ecdsa_type;
+use rustls::pki_types::PrivateKeyDer;
+use rustls::sign::SigningKey;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -19,6 +25,35 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
+
+// Signs for a key the host never holds, as the Windows app does with a key its store cannot export.
+struct KeptElsewhere(Arc<dyn SigningKey>);
+
+impl MessageSigner for KeptElsewhere {
+    fn sign(&self, message: &[u8]) -> Result<Vec<u8>, String> {
+        let signer = self
+            .0
+            .choose_scheme(&[SignatureScheme::ECDSA_NISTP256_SHA256])
+            .ok_or("no scheme")?;
+        signer.sign(message).map_err(|e| e.to_string())
+    }
+}
+
+// A new key and certificate, served through a signer when `signer=1`, so the pin the phone takes from the
+// pairing code is the fingerprint of a certificate whose key is elsewhere.
+fn host_identity(signer: bool) -> Identity {
+    let identity = Identity::generate("cross").unwrap();
+    if !signer {
+        return identity;
+    }
+    let key = any_ecdsa_type(&PrivateKeyDer::try_from(identity.key_pkcs8_der().to_vec()).unwrap())
+        .unwrap();
+    Identity::from_signer(
+        identity.certificate_der().to_vec(),
+        Arc::new(KeptElsewhere(key)),
+    )
+    .unwrap()
+}
 
 fn emit(value: Value) {
     println!("{value}");
@@ -122,7 +157,7 @@ fn offer_json(host: &Host, offer: &lazy_send_link::PairingOffer) -> Value {
 
 async fn run_host(a: HashMap<String, String>) {
     let dir = PathBuf::from(&a["dir"]);
-    let identity = Identity::generate("cross").unwrap();
+    let identity = host_identity(a.get("signer").is_some_and(|v| v == "1"));
     let mut config = HostConfig::new(
         identity,
         dir.join("state"),

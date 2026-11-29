@@ -3,8 +3,10 @@
 //! renderer ignores /NeedAppearances and keeps a stale /AP.
 
 use std::collections::{BTreeSet, HashMap};
+use std::sync::Arc;
 
 use lazy_pdf_annots::{default_appearance, pdf_text, util};
+use lazy_pdf_embed::{Embedder, FontStyles, Prepared};
 use lazy_pdf_syntax::{Dict, Document, Object, Ref};
 
 use crate::appearance;
@@ -18,7 +20,8 @@ use crate::scripts::{self, FormScript};
 pub enum FormError {
     /// The field or widget asked for is not in the form.
     NotAField,
-    /// No font of the form can show the text, and adding one is not done by this layer yet.
+    /// No font of the form can show the text and none could be added: the form has no font source, or its fonts do not
+    /// open.
     NoFont,
     /// An XFA form that exists only as XFA; there is nothing here to fill.
     DynamicXfa,
@@ -60,31 +63,17 @@ pub struct Calculation {
 
 enum FontPlan {
     Keep(FormFont),
-    Add,
+    /// A font chosen for the texts, to be written into the file; `had_current` says the form had a font of that name
+    /// that could not show them.
+    Add {
+        prepared: Prepared,
+        had_current: bool,
+    },
     Nothing,
 }
 
-// Whether a standard font in WinAnsi shows the text.
-fn fits_win_ansi(text: &str) -> bool {
-    use std::sync::OnceLock;
-    static SHOWN: OnceLock<std::collections::HashSet<char>> = OnceLock::new();
-    let shown = SHOWN.get_or_init(|| {
-        let mut set = std::collections::HashSet::new();
-        for name in lazy_pdf_fonts::win_ansi().iter().skip(32).flatten() {
-            if let Some(t) = lazy_pdf_fonts::unicode_of_glyph_name(name) {
-                let mut chars = t.chars();
-                if let (Some(c), None) = (chars.next(), chars.next()) {
-                    set.insert(c);
-                }
-            }
-        }
-        set.insert(' ');
-        set.insert('\u{A0}');
-        set
-    });
-    text.chars()
-        .all(|c| (c as u32) < 0x20 || shown.contains(&c))
-}
+// A font name and whether the font replaced the one the field named, so that its /DA is written again.
+type Resolved = HashMap<String, (FormFont, bool)>;
 
 const TRUE_WORDS: [&str; 6] = ["yes", "on", "true", "1", "x", "checked"];
 
@@ -423,7 +412,20 @@ impl Form {
             .map(|i| (*i, values_of(&self.fields[*i])))
             .collect();
         let needs = self.font_needs(doc, &items);
-        let fonts = self.resolve_fonts(doc, &needs)?;
+        let fonts = self.resolve_fonts(doc, &needs, &mut BTreeSet::new())?;
+        self.remember(&fonts);
+        let mut used: HashMap<u32, FormFont> = HashMap::new();
+        for i in &chosen {
+            let field = &self.fields[*i];
+            if let (Some(number), Some((font, replaced))) =
+                (field.number, fonts.get(&font_key(field)))
+            {
+                if *replaced {
+                    set_font_name(doc, number, field.default_appearance.as_deref(), &font.name);
+                }
+                used.insert(number, font.clone());
+            }
+        }
         let numbers: Vec<u32> = chosen
             .iter()
             .filter_map(|i| self.fields[*i].number)
@@ -432,7 +434,7 @@ impl Form {
         for number in numbers {
             if let Some(index) = self.index_of_number(number) {
                 let field = self.fields[index].clone();
-                self.redraw(doc, &field, fonts.get(&font_key(&field)));
+                self.redraw(doc, &field, used.get(&number));
             }
         }
         self.drop_xfa(doc);
@@ -546,8 +548,8 @@ impl Form {
     }
 
     // Decides, without touching the document, how each font name the fields use is served: kept when it shows all the
-    // text, or a standard font the form lacks that is added afterwards. Text that needs a font file is not drawn by
-    // this layer yet, and fails here, before anything is changed.
+    // text, or a font chosen for it that is written into the file afterwards. Text no font can be had for fails here,
+    // before anything is changed.
     fn plan_fonts(
         &self,
         doc: &mut Document,
@@ -558,41 +560,94 @@ impl Form {
             .unwrap_or_default();
         let mut plan = Vec::new();
         for (name, texts) in needs {
+            // Text of a script whose letters join is refused whatever font holds it: nothing joins them yet.
+            if lazy_pdf_embed::has_joining(texts) {
+                return Err(FormError::NoFont);
+            }
             let current = FormFont::from_resource(doc, name, &resources);
-            let step = match current {
-                Some(font) if texts.iter().all(|t| font.can_show(t) && !needs_bidi(t)) => {
-                    FontPlan::Keep(font)
-                }
-                None if texts.iter().all(String::is_empty) => FontPlan::Nothing,
-                None if default_appearance::is_standard(name)
-                    && !util::dict(doc, &resources, "Font")
-                        .is_some_and(|f| f.contains_key(name))
-                    && texts.iter().all(|t| fits_win_ansi(t)) =>
-                {
-                    FontPlan::Add
-                }
-                _ => return Err(FormError::NoFont),
+            if let Some(font) = &current
+                && texts.iter().all(|t| font.can_show(t) && !needs_bidi(t))
+            {
+                plan.push((name.clone(), FontPlan::Keep(current.unwrap())));
+                continue;
+            }
+            if current.is_none()
+                && let Some(added) = self.added.get(name)
+                && texts.iter().all(|t| added.covers(t))
+            {
+                plan.push((name.clone(), FontPlan::Keep(added.clone())));
+                continue;
+            }
+            if current.is_none() && texts.iter().all(String::is_empty) {
+                plan.push((name.clone(), FontPlan::Nothing));
+                continue;
+            }
+            let (family, style) = if current.is_none() {
+                known(name)
+            } else {
+                FormFont::family_of(doc, &resources, name)
             };
-            plan.push((name.clone(), step));
+            let embedder = Embedder::new(self.fonts.as_deref());
+            let prepared = embedder
+                .prepare_covering(&family, style, texts)
+                .or_else(|| embedder.prepare("Helvetica", style, texts, false))
+                .ok_or(FormError::NoFont)?;
+            plan.push((
+                name.clone(),
+                FontPlan::Add {
+                    prepared,
+                    had_current: current.is_some(),
+                },
+            ));
         }
         Ok(plan)
+    }
+
+    fn remember(&mut self, fonts: &Resolved) {
+        for (font, _) in fonts.values() {
+            if font.is_added() {
+                self.added.insert(font.name.clone(), font.clone());
+            }
+        }
     }
 
     fn resolve_fonts(
         &self,
         doc: &mut Document,
         needs: &[(String, Vec<String>)],
-    ) -> Result<HashMap<String, FormFont>, FormError> {
+        undrawn: &mut BTreeSet<u32>,
+    ) -> Result<Resolved, FormError> {
         let plan = self.plan_fonts(doc, needs)?;
         let mut result = HashMap::new();
-        for ((name, texts), (_, step)) in needs.iter().zip(plan) {
+        for ((name, _), (_, step)) in needs.iter().zip(plan) {
             match step {
                 FontPlan::Keep(font) => {
-                    result.insert(name.clone(), font);
+                    result.insert(name.clone(), (font, false));
                 }
-                FontPlan::Add => {
-                    let added = add_standard_font(doc, name, texts)?;
-                    result.insert(name.clone(), added);
+                FontPlan::Add {
+                    prepared,
+                    had_current,
+                } => {
+                    undrawn.extend(
+                        prepared
+                            .missing()
+                            .iter()
+                            .filter_map(|m| u32::try_from(*m).ok()),
+                    );
+                    let embedded = prepared.is_embedded();
+                    let added = prepared.add_to(doc).ok_or(FormError::NoFont)?;
+                    let taken = font_names(doc).contains_key(name.as_str());
+                    // A name already taken (a Type0 subset that no kept font can read) keeps its font.
+                    let (used, replaced) = if !had_current && !embedded && !taken {
+                        (register_font(doc, Some(name), added.reference()), false)
+                    } else {
+                        (register_font(doc, None, added.reference()), true)
+                    };
+                    let used = used.ok_or(FormError::NoFont)?;
+                    result.insert(
+                        name.clone(),
+                        (FormFont::from_added(&used, Arc::new(added)), replaced),
+                    );
                 }
                 FontPlan::Nothing => {}
             }
@@ -604,7 +659,7 @@ impl Form {
         &mut self,
         doc: &mut Document,
         plan: Vec<Change>,
-        _undrawn: &mut BTreeSet<u32>,
+        undrawn: &mut BTreeSet<u32>,
     ) -> Result<(), FormError> {
         if plan.is_empty() {
             return Ok(());
@@ -612,9 +667,20 @@ impl Form {
         let items: Vec<(usize, Vec<String>)> =
             plan.iter().map(|c| (c.field, c.values.clone())).collect();
         let needs = self.font_needs(doc, &items);
-        let fonts = self.resolve_fonts(doc, &needs)?;
+        let fonts = self.resolve_fonts(doc, &needs, undrawn)?;
+        self.remember(&fonts);
+        let mut used: HashMap<u32, FormFont> = HashMap::new();
         for change in &plan {
             self.set_stored(doc, change);
+            let field = &self.fields[change.field];
+            if let (Some(number), Some((font, replaced))) =
+                (field.number, fonts.get(&font_key(field)))
+            {
+                if *replaced {
+                    set_font_name(doc, number, field.default_appearance.as_deref(), &font.name);
+                }
+                used.insert(number, font.clone());
+            }
         }
         let numbers: Vec<u32> = plan
             .iter()
@@ -627,7 +693,7 @@ impl Form {
             };
             let field = self.fields[index].clone();
             if !matches!(field.kind, FieldKind::CheckBox | FieldKind::Radio) {
-                self.redraw(doc, &field, fonts.get(&font_key(&field)));
+                self.redraw(doc, &field, used.get(&number));
             }
         }
         self.drop_xfa(doc);
@@ -720,7 +786,7 @@ impl Form {
                     util::edit(doc, n, |d| d.insert("AS", Object::name(value)));
                 }
             } else {
-                let widget_font = self.widget_font(doc, field, w, font);
+                let widget_font = self.widget_font(doc, field, w, font, &display);
                 appearance::apply(
                     doc,
                     field,
@@ -741,16 +807,47 @@ impl Form {
         field: &Field,
         widget: &crate::model::Widget,
         font: Option<&FormFont>,
+        display: &str,
     ) -> Option<FormFont> {
         let own = util::text(doc, &widget.dict, "DA")
             .and_then(|da| default_appearance::parse(Some(&da)).font)?;
         if own == font_key(field) || Some(own.as_str()) == font.map(|f| f.name.as_str()) {
             return None;
         }
+        let texts = if field.kind == FieldKind::ListBox {
+            field.options.iter().map(|o| o.display.clone()).collect()
+        } else {
+            vec![display.to_string()]
+        };
+        if lazy_pdf_embed::has_joining(&texts) {
+            return None;
+        }
+        if let Some(added) = self.added.get(&own)
+            && texts.iter().all(|t| added.covers(t))
+        {
+            return Some(added.clone());
+        }
         let resources = acro_form(doc)
             .and_then(|a| util::dict(doc, &a, "DR"))
             .unwrap_or_default();
-        FormFont::from_resource(doc, &own, &resources)
+        let kept = FormFont::from_resource(doc, &own, &resources);
+        if let Some(kept) = &kept
+            && texts.iter().all(|t| kept.can_show(t) && !needs_bidi(t))
+        {
+            return Some(kept.clone());
+        }
+        // The widget's own font cannot show the text: it takes the field's font, which was chosen for it, and its /DA
+        // names that font from now on, so that no font is added again at the next redraw.
+        match font {
+            Some(field_font) => {
+                if let Some(number) = widget.number {
+                    let da = util::text(doc, &widget.dict, "DA");
+                    set_font_name(doc, number, da.as_deref(), &field_font.name);
+                }
+                None
+            }
+            None => kept,
+        }
     }
 
     /// The fields of /AcroForm /CO, the order calculations run in (ISO 32000-1 12.7.2).
@@ -867,48 +964,89 @@ impl Form {
     }
 }
 
-// A Standard 14 font for a DA font name, added to the form's resources under that name.
-fn add_standard_font(
-    doc: &mut Document,
-    name: &str,
-    texts: &[String],
-) -> Result<FormFont, FormError> {
+// The family and style a font name stands for when the form has no font of that name.
+fn known(name: &str) -> (String, FontStyles) {
     let format = default_appearance::format_of(name, &lazy_pdf_annots::rich::TextFormat::default());
-    let base = standard_name(&format.family, format.bold, format.italic);
-    let mut font = Dict::new();
-    font.insert("Type", Object::name("Font"));
-    font.insert("Subtype", Object::name("Type1"));
-    font.insert("BaseFont", Object::name(base));
-    font.insert("Encoding", Object::name("WinAnsiEncoding"));
-    let reference = doc.add(Object::Dict(font)).map_err(|_| FormError::NoFont)?;
-    let root = catalog_number(doc).ok_or(FormError::NoFont)?;
-    util::edit_path(doc, root, &["AcroForm", "DR", "Font"], |fonts| {
-        fonts.insert(name, Object::Ref(reference))
-    });
-    let resources = acro_form(doc)
-        .and_then(|a| util::dict(doc, &a, "DR"))
-        .unwrap_or_default();
-    match FormFont::from_resource(doc, name, &resources) {
-        Some(font) if texts.iter().all(|t| font.can_show(t) && !needs_bidi(t)) => Ok(font),
-        _ => Err(FormError::NoFont),
-    }
+    (format.family, FontStyles::new(format.bold, format.italic))
 }
 
-fn standard_name(family: &str, bold: bool, italic: bool) -> &'static str {
-    match (family, bold, italic) {
-        ("Times New Roman", false, false) => "Times-Roman",
-        ("Times New Roman", true, false) => "Times-Bold",
-        ("Times New Roman", false, true) => "Times-Italic",
-        ("Times New Roman", true, true) => "Times-BoldItalic",
-        ("Courier New", false, false) => "Courier",
-        ("Courier New", true, false) => "Courier-Bold",
-        ("Courier New", false, true) => "Courier-Oblique",
-        ("Courier New", true, true) => "Courier-BoldOblique",
-        (_, false, false) => "Helvetica",
-        (_, true, false) => "Helvetica-Bold",
-        (_, false, true) => "Helvetica-Oblique",
-        (_, true, true) => "Helvetica-BoldOblique",
+// The fonts of the form's resources.
+fn font_names(doc: &mut Document) -> Dict {
+    acro_form(doc)
+        .and_then(|a| util::dict(doc, &a, "DR"))
+        .and_then(|dr| util::dict(doc, &dr, "Font"))
+        .unwrap_or_default()
+}
+
+// Puts the font in the form's resources under `name`, or under a fresh name; None when the file has no catalog.
+fn register_font(doc: &mut Document, name: Option<&str>, reference: Ref) -> Option<String> {
+    let root = catalog_number(doc)?;
+    let mut chosen = String::new();
+    util::edit_path(doc, root, &["AcroForm", "DR", "Font"], |fonts| {
+        chosen = match name {
+            Some(n) => n.to_string(),
+            None => (1..)
+                .map(|i| format!("LzF{i}"))
+                .find(|candidate| !fonts.contains_key(candidate))
+                .unwrap_or_default(),
+        };
+        fonts.insert(&chosen, Object::Ref(reference));
+    });
+    Some(chosen)
+}
+
+// Writes the font name of a /DA again: the name before each "size Tf" operator.
+fn set_font_name(doc: &mut Document, number: u32, current: Option<&str>, name: &str) {
+    let da = current.unwrap_or("/Helv 0 Tf 0 g");
+    let updated = rename_in_da(da, name);
+    let updated = if updated == da && !da.contains("Tf") {
+        format!("/{name} 0 Tf {da}")
+    } else {
+        updated
+    };
+    util::edit(doc, number, |d| {
+        d.insert("DA", Object::String(pdf_text::to_object(&updated)))
+    });
+}
+
+// Every "/Name <number> Tf" gets the new name.
+fn rename_in_da(da: &str, name: &str) -> String {
+    let chars: Vec<char> = da.chars().collect();
+    let name_char = |c: char| !c.is_whitespace() && !"/<>[]()".contains(c);
+    let mut out = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '/' {
+            let mut j = i + 1;
+            while j < chars.len() && name_char(chars[j]) {
+                j += 1;
+            }
+            let mut k = j;
+            while k < chars.len() && chars[k].is_whitespace() {
+                k += 1;
+            }
+            let space = k > j;
+            let number_start = k;
+            while k < chars.len() && (chars[k].is_ascii_digit() || "-+.".contains(chars[k])) {
+                k += 1;
+            }
+            let digits = k > number_start;
+            let number_end = k;
+            while k < chars.len() && chars[k].is_whitespace() {
+                k += 1;
+            }
+            if j > i + 1 && space && digits && k > number_end && chars[k..].starts_with(&['T', 'f'])
+            {
+                out.push('/');
+                out.push_str(name);
+                i = j;
+                continue;
+            }
+        }
+        out.push(chars[i]);
+        i += 1;
     }
+    out
 }
 
 pub(crate) fn catalog_number(doc: &mut Document) -> Option<u32> {
@@ -977,5 +1115,29 @@ fn same_value(current: Option<&str>, result: &str) -> bool {
     ) {
         (Some(a), Some(b)) => a == b,
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::rename_in_da;
+
+    #[test]
+    fn the_font_name_before_a_size_and_tf_is_replaced() {
+        assert_eq!(rename_in_da("/Helv 12 Tf 0 g", "LzF1"), "/LzF1 12 Tf 0 g");
+        assert_eq!(rename_in_da("/Helv 0 Tf", "LzF1"), "/LzF1 0 Tf");
+        assert_eq!(
+            rename_in_da("/A 1.5  Tf /B -2 Tf", "X"),
+            "/X 1.5  Tf /X -2 Tf"
+        );
+        assert_eq!(rename_in_da("0 0 1 rg /Cour 9 Tf", "X"), "0 0 1 rg /X 9 Tf");
+    }
+
+    #[test]
+    fn a_da_without_a_font_operator_is_left_alone() {
+        assert_eq!(rename_in_da("0 g", "X"), "0 g");
+        assert_eq!(rename_in_da("/Helv Tf", "X"), "/Helv Tf");
+        assert_eq!(rename_in_da("/Helv 12Tf", "X"), "/Helv 12Tf");
+        assert_eq!(rename_in_da("/ 12 Tf", "X"), "/ 12 Tf");
     }
 }

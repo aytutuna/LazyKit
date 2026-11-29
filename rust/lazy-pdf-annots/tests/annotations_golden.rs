@@ -8,23 +8,16 @@ use lazy_pdf_annots::annotation::{AnnotationType, LineEnding};
 use lazy_pdf_annots::default_appearance as da;
 use lazy_pdf_annots::pdf_date::PdfDate;
 use lazy_pdf_annots::rich::{self, TextFormat};
-use lazy_pdf_annots::writer::{self, Info, Style};
+use lazy_pdf_annots::text_box::Fonts;
+use lazy_pdf_annots::writer::{self, FreeTextStyle, Info, Style};
 use lazy_pdf_syntax::{Document, Number, Object};
 
 const PENDING: [&str; 9] = [
     "edit", "comments", "flatten", "fdf", "export", "xfdf", "attach", "layers", "facts",
 ];
 
-// The appearances that need fonts, icons or file specifications.
-const PENDING_AP: [&str; 7] = [
-    "freetext",
-    "freetext-wrap",
-    "freetext-rich",
-    "freetext-callout",
-    "stamp",
-    "stamp-custom",
-    "attachments",
-];
+// The appearances that need file specifications.
+const PENDING_AP: [&str; 1] = ["attachments"];
 
 fn n(value: Option<f64>) -> String {
     value.map_or("-".into(), |v| Number::from_f64(v).text().to_string())
@@ -153,6 +146,7 @@ fn ap(name: &str) -> Option<Vec<String>> {
     ];
     let r = lazy_pdf_syntax::Rect::new;
     let none = LineEnding::None;
+    let mut fonts = Fonts::new(None);
     let result = match name {
         "highlight" => writer::add_text_markup(
             &mut doc,
@@ -331,6 +325,85 @@ fn ap(name: &str) -> Option<Vec<String>> {
             })),
             None,
         ),
+        "freetext" => writer::add_free_text(
+            &mut doc,
+            page,
+            r(100.0, 600.0, 300.0, 640.0),
+            "Hello, World (caf\u{e9})",
+            Some(&FreeTextStyle {
+                family: "Times New Roman".into(),
+                size: 14.0,
+                bold: true,
+                text_color: Some(vec![0.0, 0.0, 1.0]),
+                alignment: 1,
+                ..FreeTextStyle::default()
+            }),
+            Some(&styled(|s| {
+                s.color = Some(vec![1.0, 0.0, 0.0]);
+                s.width = 2.0;
+                s.fill = Some(vec![1.0, 1.0, 0.8]);
+            })),
+            Some(&info()),
+            None,
+            &mut fonts,
+        ),
+        "freetext-wrap" => writer::add_free_text(
+            &mut doc,
+            page,
+            r(100.0, 500.0, 220.0, 600.0),
+            "The quick brown fox jumps over the lazy dog and keeps running\nSupercalifragilisticexpialidocious end",
+            Some(&FreeTextStyle::default()),
+            None,
+            None,
+            None,
+            &mut fonts,
+        ),
+        "freetext-rich" => writer::add_free_text(
+            &mut doc,
+            page,
+            r(100.0, 600.0, 400.0, 660.0),
+            "",
+            Some(&FreeTextStyle {
+                rich_text: Some("<body xmlns=\"http://www.w3.org/1999/xhtml\" style=\"font-size:12pt;font-family:Helvetica\"><p>plain <span style=\"font-weight:bold;color:#FF0000\">loud</span> <i>slanted</i> <u>under</u></p><p>second<br/>third</p></body>".into()),
+                ..FreeTextStyle::default()
+            }),
+            None,
+            None,
+            None,
+            &mut fonts,
+        ),
+        "freetext-callout" => writer::add_free_text(
+            &mut doc,
+            page,
+            r(300.0, 600.0, 400.0, 640.0),
+            "see here",
+            None,
+            Some(&styled(|s| {
+                s.color = Some(vec![0.0, 0.0, 0.0]);
+                s.width = 1.0;
+            })),
+            None,
+            Some(&[(100.0, 500.0), (200.0, 500.0), (300.0, 620.0)]),
+            &mut fonts,
+        ),
+        "stamp" => writer::add_stamp(
+            &mut doc,
+            page,
+            r(100.0, 600.0, 300.0, 660.0),
+            "Approved",
+            Some(&info()),
+            None,
+            &mut fonts,
+        ),
+        "stamp-custom" => writer::add_stamp(
+            &mut doc,
+            page,
+            r(100.0, 600.0, 300.0, 660.0),
+            "Review me",
+            None,
+            Some(&[0.0, 0.4, 0.0]),
+            &mut fonts,
+        ),
         "note" => writer::add_note(
             &mut doc,
             page,
@@ -425,5 +498,5 @@ fn the_text_ops_are_the_golden_file() {
         assert_eq!(run(op, rest), expected, "{command}");
         checked += 1;
     }
-    assert_eq!(checked, 76);
+    assert_eq!(checked, 82);
 }

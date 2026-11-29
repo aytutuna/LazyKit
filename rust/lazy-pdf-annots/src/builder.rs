@@ -2,8 +2,8 @@
 //! the same code. The system renderer ignores /CA and /NeedAppearances, so the stream carries opacity, blend mode and
 //! everything else itself.
 //!
-//! The kinds drawn here are the text markups, shapes, lines, ink, links, notes, carets and redaction marks. Free text,
-//! stamps and file attachments need fonts or file data and are not drawn yet.
+//! The kinds drawn here are the text markups, shapes, lines, ink, links, notes, carets, redaction marks, free text and
+//! stamps. File attachments need file data and are not drawn yet.
 
 use lazy_pdf_syntax::{Dict, Document, Object, Stream};
 
@@ -11,6 +11,7 @@ use crate::annotation::{self, Annotation, AnnotationType, LineEnding};
 use crate::border::BorderStyle;
 use crate::canvas::Canvas;
 use crate::cloud;
+use crate::text_box::{self, Fonts, NoFont};
 
 pub const YELLOW: [f64; 3] = [1.0, 1.0, 0.0];
 pub const RED: [f64; 3] = [1.0, 0.0, 0.0];
@@ -42,15 +43,28 @@ pub fn can_draw(kind: AnnotationType) -> bool {
             | AnnotationType::Text
             | AnnotationType::Caret
             | AnnotationType::Redact
+            | AnnotationType::FreeText
+            | AnnotationType::Stamp
     )
 }
 
 /// The appearance stream drawn from the annotation's keys; none when its subtype is not drawn here or its rectangle
 /// has no area.
 pub fn draw(doc: &mut Document, dict: &Dict) -> Option<Stream> {
-    let a = annotation::parse(doc, dict, None, -1)?;
+    draw_with(doc, dict, &mut Fonts::new(None)).ok().flatten()
+}
+
+/// Like `draw`, with fonts for free text and stamps from `fonts`; an error when no font can draw the text.
+pub fn draw_with(
+    doc: &mut Document,
+    dict: &Dict,
+    fonts: &mut Fonts,
+) -> Result<Option<Stream>, NoFont> {
+    let Some(a) = annotation::parse(doc, dict, None, -1) else {
+        return Ok(None);
+    };
     if a.rect.is_empty() {
-        return None;
+        return Ok(None);
     }
     let mut c = Canvas::new(a.rect.left, a.rect.bottom, a.rect.width(), a.rect.height());
     match a.kind {
@@ -68,9 +82,11 @@ pub fn draw(doc: &mut Document, dict: &Dict) -> Option<Stream> {
         AnnotationType::Text => note(doc, &mut c, &a),
         AnnotationType::Caret => caret(doc, &mut c, &a),
         AnnotationType::Redact => redact(doc, &mut c, &a),
-        _ => return None,
+        AnnotationType::FreeText => text_box::free_text(doc, &mut c, &a, fonts)?,
+        AnnotationType::Stamp => text_box::stamp(doc, &mut c, &a, fonts)?,
+        _ => return Ok(None),
     }
-    Some(c.into_stream())
+    Ok(Some(c.into_stream()))
 }
 
 fn paints(color: Option<&[f64]>) -> bool {
@@ -496,7 +512,13 @@ fn rotate(x: f64, y: f64, angle: f64) -> Point {
 }
 
 // `dir` is the unit vector pointing away from the line, out of the tip.
-fn draw_ending(c: &mut Canvas, a: &Annotation, ending: LineEnding, tip: Point, dir: Point) {
+pub(crate) fn draw_ending(
+    c: &mut Canvas,
+    a: &Annotation,
+    ending: LineEnding,
+    tip: Point,
+    dir: Point,
+) {
     if ending == LineEnding::None || a.border.width <= 0.0 {
         return;
     }
@@ -584,17 +606,41 @@ fn draw_ending(c: &mut Canvas, a: &Annotation, ending: LineEnding, tip: Point, d
     c.w.restore();
 }
 
+/// Marks the appearance of a stamp this layer drew, so that a redraw does not replace artwork it did not make.
+const STAMP_MARK: &str = "LazyPDFText";
+
 /// Replaces the annotation's /AP with a new stream drawn from its other keys; false, and nothing touched, when the
 /// subtype is not drawn here or the rectangle has no area.
 pub fn apply(doc: &mut Document, dict: &mut Dict) -> bool {
-    let Some(stream) = draw(doc, dict) else {
-        return false;
+    apply_with(doc, dict, &mut Fonts::new(None)).unwrap_or(false)
+}
+
+/// Like `apply`, with fonts for free text and stamps from `fonts`; an error, and nothing touched, when no font can
+/// draw the text.
+pub fn apply_with(doc: &mut Document, dict: &mut Dict, fonts: &mut Fonts) -> Result<bool, NoFont> {
+    // Artwork that is not our text box (an image, a foreign stamp) would be lost to a redraw.
+    if crate::util::name(doc, dict, "Subtype").as_deref() == Some("Stamp")
+        && let Some(ap) = crate::util::dict(doc, dict, "AP")
+        && let Some(art) = ap
+            .get("N")
+            .and_then(|n| doc.resolve(n))
+            .map(|v| v.into_shared())
+        && let Object::Stream(art) = &*art
+        && !art.dict.contains_key(STAMP_MARK)
+    {
+        return Ok(false);
+    }
+    let Some(mut stream) = draw_with(doc, dict, fonts)? else {
+        return Ok(false);
     };
+    if crate::util::name(doc, dict, "Subtype").as_deref() == Some("Stamp") {
+        stream.dict.insert(STAMP_MARK, Object::Bool(true));
+    }
     let Ok(reference) = doc.add(Object::Stream(stream)) else {
-        return false;
+        return Ok(false);
     };
     let mut ap = Dict::new();
     ap.insert("N", Object::Ref(reference));
     dict.insert("AP", Object::Dict(ap));
-    true
+    Ok(true)
 }

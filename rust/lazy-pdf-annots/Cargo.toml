@@ -8,6 +8,8 @@ publish.workspace = true
 
 [dependencies]
 lazy-pdf-fonts = { path = "../lazy-pdf-fonts" }
+lazy-pdf-embed = { path = "../lazy-pdf-embed" }
+lazy-pdf-text = { path = "../lazy-pdf-text" }
 miniz_oxide = "0.9"
 getrandom = "0.4"
 lazy-pdf-syntax = { path = "../lazy-pdf-syntax" }

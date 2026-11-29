@@ -36,6 +36,7 @@ pub use content_parser::{
 pub use content_writer::ContentWriter;
 pub use embedded::{
     EmbedStatus, EmbeddedFont, FontDescriptorValues, WidthRun, build, build_glyphs,
+    build_glyphs_parsed,
 };
 pub use encodings::{
     Encoding, code_of, encoding_by_name, glyph_name_of, mac_expert, mac_roman, pdf_doc, standard,
@@ -52,7 +53,7 @@ pub use matrix::Matrix;
 pub use names::{cff_strings, mac_glyphs, standard_encoding, standard_encoding_sids};
 pub use outline::{Bounds, Outline, OutlineOp, Segment};
 pub use standard14::{FontBox, Standard14};
-pub use subset::{SubsetResult, SubsetStatus, subset};
+pub use subset::{SubsetResult, SubsetStatus, subset, subset_parsed};
 pub use tounicode::{OutOfRange, write_to_unicode};
 pub use truetype::TrueTypeFont;
 pub use type1::Type1Font;
