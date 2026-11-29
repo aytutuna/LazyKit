@@ -2,14 +2,19 @@ import { readJson } from "./http";
 import { purchaseKey } from "./purchase";
 import { NotConfiguredError, ReceiptRejectedError, services, type Product, type Store } from "./services";
 import { accountService } from "./account/api";
-import { type Plan, entitlementOf } from "./account/entitlements";
+import { PAST_DUE_GRACE, type Plan, entitlementOf } from "./account/entitlements";
+import { RateLimiter } from "./ratelimit";
 import { verifySignature } from "./stripe";
 
 const ID = /^[0-9a-f]{32}$/;
 const MAX_EVENT = 256 * 1024;
 const EVENT_KEEP_MS = 7 * 86_400_000;
 const LIVE = ["active", "trialing", "past_due"];
-const DEAD = ["canceled", "unpaid", "incomplete_expired"];
+// Over for good. "unpaid" is not: it ends the time, and a later payment on the same subscription starts it again.
+const DEAD = ["canceled", "incomplete_expired"];
+
+// A Checkout or portal page is made at most this often per account.
+const sessionLimit = new RateLimiter(10, 3_600_000);
 
 const fail = (error: string, status: number) => Response.json({ error }, { status });
 
@@ -43,8 +48,7 @@ export async function planApi(req: Request, env: Cloudflare.Env, path: string): 
     return Response.json({ accountToken: (await quotaOf(env, s.account).status()).accountToken, entitlements: await entitlements() });
   }
   if (req.method !== "POST") return fail("method not allowed", 405);
-  const body = await readJson(req);
-  if (!body) return fail("bad body", 400);
+  const body = (await readJson(req)) ?? {};
 
   if (path === "plan/receipt") {
     const { store, receipt } = body;
@@ -57,15 +61,29 @@ export async function planApi(req: Request, env: Cloudflare.Env, path: string): 
     return Response.json({ entitlements: await entitlements() });
   }
 
-  if (path === "plan/checkout") {
-    if (body.plan !== "monthly" && body.plan !== "yearly") return fail("bad plan", 400);
-    const price = body.plan === "monthly" ? env.STRIPE_PRICE_MONTHLY : env.STRIPE_PRICE_YEARLY;
-    if (!price) return fail("not configured", 501);
+  if (path === "plan/checkout" || path === "plan/portal") {
+    if (!sessionLimit.allow(s.account)) return Response.json({ error: "slow down" }, { status: 429, headers: { "Retry-After": "3600" } });
+    const ent = entitlementOf(env, s.account);
     try {
-      return Response.json(await services().stripe.checkout(env, { account: s.account, price }));
+      if (path === "plan/portal") {
+        const customer = await ent.customer();
+        return customer ? Response.json(await services().stripe.portal(env, customer)) : fail("no billing", 409);
+      }
+      if (body.plan !== "monthly" && body.plan !== "yearly") return fail("bad plan", 400);
+      const price = body.plan === "monthly" ? env.STRIPE_PRICE_MONTHLY : env.STRIPE_PRICE_YEARLY;
+      if (!price) return fail("not configured", 501);
+      // Whoever already holds the plan, from a store or Stripe, changes it there; a second one would bill twice.
+      if ((await ent.get()).alazy) return fail("subscribed", 409);
+      let customer = await ent.customer();
+      if (!customer) {
+        customer = await services().stripe.customer(env, s.account);
+        if (!(await ent.setCustomer(customer))) return fail("account is being deleted", 409);
+      }
+      return Response.json(await services().stripe.checkout(env, { account: s.account, customer, price }));
     } catch (e) {
       if (e instanceof NotConfiguredError) return fail("not configured", 501);
-      throw e;
+      console.error("stripe call failed", e instanceof Error ? e.message : "error");
+      return fail("billing", 502);
     }
   }
   return fail("not found", 404);
@@ -95,9 +113,12 @@ async function rawBody(req: Request): Promise<string | undefined> {
   return raw.length > MAX_EVENT ? undefined : raw;
 }
 
-interface StripeSubscription {
+interface StripeObject {
   id?: string;
   status?: string;
+  customer?: string | { id?: string };
+  charge?: string;
+  refunded?: boolean;
   current_period_end?: number;
   metadata?: { account?: string };
   items?: { data?: { current_period_end?: number; price?: { id?: string } }[] };
@@ -111,7 +132,7 @@ async function stripeWebhook(req: Request, env: Cloudflare.Env): Promise<Respons
   const raw = await rawBody(req);
   if (raw === undefined) return fail("bad body", 400);
   if (!(await verifySignature(raw, req.headers.get("Stripe-Signature"), env.STRIPE_WEBHOOK_SECRET, Date.now()))) return fail("bad signature", 400);
-  let event: { id?: unknown; type?: unknown; data?: { object?: StripeSubscription } };
+  let event: { id?: unknown; type?: unknown; created?: unknown; data?: { object?: StripeObject } };
   try {
     event = JSON.parse(raw);
   } catch {
@@ -121,25 +142,64 @@ async function stripeWebhook(req: Request, env: Cloudflare.Env): Promise<Respons
   const seen = env.SPENT.get(env.SPENT.idFromName(`stripe event ${event.id}`));
   if (await seen.has()) return Response.json({ duplicate: true });
 
-  if (event.type.startsWith("customer.subscription.")) await subscription(env, event.type, event.data?.object ?? {});
+  const object = event.data?.object ?? {};
+  const at = typeof event.created === "number" ? event.created * 1000 : Date.now();
+  if (event.type.startsWith("customer.subscription.")) await subscription(env, event.type, object, at);
+  else if (event.type === "charge.refunded" && object.refunded) await giveBack(env, customerOf(object.customer));
+  else if (event.type === "charge.dispute.created" && typeof object.charge === "string") await giveBack(env, await services().stripe.customerOfCharge(env, object.charge));
   await seen.take(Date.now() + EVENT_KEEP_MS);
   return Response.json({ received: true });
 }
 
-async function subscription(env: Cloudflare.Env, type: string, sub: StripeSubscription): Promise<void> {
+const customerOf = (c: StripeObject["customer"]) => (typeof c === "string" ? c : c?.id);
+
+// A full refund or a dispute ends the plan and stops the billing: the customer's subscriptions made
+// for this service are revoked here and cancelled at Stripe. Other products' subscriptions on the
+// same Stripe account carry no account in their metadata and are left alone.
+async function giveBack(env: Cloudflare.Env, customer: string | undefined): Promise<void> {
+  if (!customer) return;
+  for (const sub of await services().stripe.subscriptions(env, customer)) {
+    if (!sub.account || !ID.test(sub.account)) continue;
+    await env.PURCHASES.get(env.PURCHASES.idFromName(await purchaseKey("stripe", sub.id))).revoke();
+    await services().stripe.cancel(env, sub.id);
+  }
+}
+
+async function subscription(env: Cloudflare.Env, type: string, sub: StripeObject, at: number): Promise<void> {
   if (!sub.id) return;
   const key = await purchaseKey("stripe", sub.id);
   const owner = env.PURCHASES.get(env.PURCHASES.idFromName(key));
   if (type === "customer.subscription.deleted" || DEAD.includes(sub.status ?? "")) return owner.revoke();
+
+  const account = sub.metadata?.account;
+  if (!account || !ID.test(account)) return;
+  const ent = entitlementOf(env, account);
+  if (sub.status === "unpaid") return ent.end(key);
   if (!LIVE.includes(sub.status ?? "")) return;
 
   const item = sub.items?.data?.[0];
   const price = item?.price?.id;
   const known = price && (price === env.STRIPE_PRICE_MONTHLY || price === env.STRIPE_PRICE_YEARLY);
   const end = (item?.current_period_end ?? sub.current_period_end ?? 0) * 1000;
-  const account = sub.metadata?.account;
-  if (!known || !end || !account || !ID.test(account)) return;
-  if (!(await env.ACCOUNTS.get(env.ACCOUNTS.idFromName(account)).exists())) return;
-  if (!(await owner.bind(account, end))) return;
-  await entitlementOf(env, account).grant("alazy", end, { key, sub: sub.id });
+  if (!known || !end) return;
+  const customer = customerOf(sub.customer);
+  // A subscription that outlived its account is stopped, not left billing a person who is gone.
+  const stop = async () => {
+    await owner.revoke();
+    if (customer) await services().stripe.dropCustomer(env, customer);
+    else await services().stripe.cancel(env, sub.id!);
+  };
+  if (!(await env.ACCOUNTS.get(env.ACCOUNTS.idFromName(account)).exists())) return stop();
+  // A second subscription for an account that already pays another way is cancelled and given back.
+  if (!(await ent.tied(key)) && (await ent.holdsOther("alazy", key))) {
+    await owner.revoke();
+    return services().stripe.cancel(env, sub.id, true);
+  }
+
+  const failedAt = sub.status === "past_due";
+  const until = failedAt ? (await ent.failedSince(key, at)) + PAST_DUE_GRACE : end;
+  if (!(await owner.bind(account, until))) return;
+  if (!failedAt) await ent.recovered(key);
+  // The account may have been deleted while this ran.
+  if (!(await ent.grant("alazy", until, { key }))) return stop();
 }

@@ -180,7 +180,7 @@ describe("entitlements", () => {
     expect(res.status).toBe(200);
     expect(((await res.json()) as any).deleted.apps.entitlements).toEqual({ plans: ["alazy"] });
     expect(await rpc.entitlements(id)).toEqual({});
-    await runInDurableObject(grants(id), async (_o, state) => expect([...(await state.storage.list())]).toEqual([]));
+    await runInDurableObject(grants(id), async (_o, state) => expect([...(await state.storage.list()).keys()]).toEqual(["closed"]));
   });
 });
 

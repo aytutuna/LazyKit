@@ -31,10 +31,19 @@ export interface StoreEvent {
 }
 
 export interface StripeApi {
-  // A subscription Checkout Session for the account; resolves to the page to send the buyer to.
-  checkout(env: Cloudflare.Env, args: { account: string; price: string }): Promise<{ url: string }>;
-  // Ends a subscription at once, with no refund. A subscription that is already gone is not an error.
-  cancel(env: Cloudflare.Env, subscription: string): Promise<void>;
+  // The Stripe customer of an account, made once.
+  customer(env: Cloudflare.Env, account: string): Promise<string>;
+  // A subscription Checkout Session for the customer, after expiring any still open; resolves to the page to send the buyer to.
+  checkout(env: Cloudflare.Env, args: { account: string; customer: string; price: string }): Promise<{ url: string }>;
+  // Stripe's billing portal, where a subscriber changes the card or stops paying.
+  portal(env: Cloudflare.Env, customer: string): Promise<{ url: string }>;
+  // The customer's subscriptions with the account each was made for (absent on one that is not ours).
+  subscriptions(env: Cloudflare.Env, customer: string): Promise<{ id: string; status: string; account?: string }[]>;
+  // Ends a subscription at once, giving back what it charged when `refund` is set. One that is already over is left alone.
+  cancel(env: Cloudflare.Env, subscription: string, refund?: boolean): Promise<void>;
+  // Cancels whatever still bills the customer, then deletes the customer.
+  dropCustomer(env: Cloudflare.Env, customer: string): Promise<void>;
+  customerOfCharge(env: Cloudflare.Env, charge: string): Promise<string | undefined>;
 }
 
 export interface PurchaseVerifier {
@@ -95,8 +104,13 @@ const notConfigured: Services = {
     },
   },
   stripe: {
+    customer: (env, account) => stripeApi.customer(env, account),
     checkout: (env, args) => stripeApi.checkout(env, args),
-    cancel: (env, sub) => stripeApi.cancel(env, sub),
+    portal: (env, customer) => stripeApi.portal(env, customer),
+    subscriptions: (env, customer) => stripeApi.subscriptions(env, customer),
+    cancel: (env, sub, refund) => stripeApi.cancel(env, sub, refund),
+    dropCustomer: (env, customer) => stripeApi.dropCustomer(env, customer),
+    customerOfCharge: (env, charge) => stripeApi.customerOfCharge(env, charge),
   },
   appleRoots: [fromBase64(APPLE_ROOT)],
   keys: publishedKeys(),

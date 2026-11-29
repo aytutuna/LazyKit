@@ -107,8 +107,8 @@ export class Quota extends DurableObject<Cloudflare.Env> {
       const owner = this.env.PURCHASES.get(this.env.PURCHASES.idFromName(key));
       if ((await owner.state())?.revoked) return "rejected";
       if (!(await owner.bind(this.account, until))) return "bound";
-      await entitlementOf(this.env, this.account).grant(planOf(product ?? "relay"), until, { key });
-      return "ok";
+      // An account that is being deleted takes no new plan.
+      return (await entitlementOf(this.env, this.account).grant(planOf(product ?? "relay"), until, { key })) ? "ok" : "rejected";
     } catch (e) {
       if (e instanceof NotConfiguredError) return "not-configured";
       if (e instanceof ReceiptRejectedError) return "rejected";

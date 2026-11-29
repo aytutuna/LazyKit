@@ -42,6 +42,5 @@ declare namespace Cloudflare {
     STRIPE_PRICE_MONTHLY?: string;
     STRIPE_PRICE_YEARLY?: string;
     STRIPE_RETURN_URL?: string;
-    STRIPE_API_BASE?: string;
   }
 }

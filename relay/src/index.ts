@@ -22,7 +22,7 @@ const ID = /^[0-9a-f]{32}$/;
 const ROOM_PATH = /^\/relay\/v1\/([^/]+)$/;
 const ACCOUNT_PATH = /^\/account\/v1\/(.+)$/;
 
-const PLAN_PATH = /^(plan(\/(receipt|checkout))?|store\/(apple|google)|stripe\/webhook)$/;
+const PLAN_PATH = /^(plan(\/(receipt|checkout|portal))?|store\/(apple|google)|stripe\/webhook)$/;
 
 const limiter = new RateLimiter(1200, 60_000);
 
