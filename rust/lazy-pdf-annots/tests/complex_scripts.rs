@@ -94,7 +94,7 @@ fn rich_free_text_in_arabic_and_devanagari_is_drawn_and_reads_back() {
 
 #[test]
 fn a_long_devanagari_free_text_breaks_between_words() {
-    let long = vec![DEVANAGARI; 8].join(" ");
+    let long = [DEVANAGARI; 8].join(" ");
     let copied = free_text("SansDevanagari", &long, None);
     assert!(copied.lines().count() > 1, "{copied:?}");
     assert_eq!(

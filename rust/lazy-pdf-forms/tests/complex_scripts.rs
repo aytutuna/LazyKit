@@ -70,7 +70,7 @@ fn flattening_burns_the_shaped_text_into_the_page() {
 #[test]
 fn a_multiline_field_breaks_a_long_text_between_words_and_clusters() {
     // Typed with a font size set, so that the text has to wrap.
-    let long = vec![DEVANAGARI; 12].join(" ");
+    let long = [DEVANAGARI; 12].join(" ");
     let mut doc = fixtures::open(fixtures::standard("/NeedAppearances true"));
     let mut form = Form::read_with_fonts(&mut doc, noto("SansDevanagari"));
     let result = form.set_value(&mut doc, "bio", Some(&long)).unwrap();
