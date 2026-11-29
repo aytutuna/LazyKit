@@ -146,24 +146,25 @@ async function stripeWebhook(req: Request, env: Cloudflare.Env): Promise<Respons
   const object = event.data?.object ?? {};
   const at = typeof event.created === "number" ? event.created * 1000 : Date.now();
   if (event.type.startsWith("customer.subscription.")) await subscription(env, event.type, object, at);
-  else if (event.type === "charge.refunded" && object.refunded) await giveBack(env, customerOf(object.customer));
-  else if (event.type === "charge.dispute.created" && typeof object.charge === "string") await giveBack(env, await services().stripe.customerOfCharge(env, object.charge));
+  else if (event.type === "charge.refunded" && object.refunded) await giveBack(env, object.id, true);
+  else if (event.type === "charge.dispute.created" && typeof object.charge === "string") await giveBack(env, object.charge);
   await seen.take(Date.now() + EVENT_KEEP_MS);
   return Response.json({ received: true });
 }
 
 const customerOf = (c: StripeObject["customer"]) => (typeof c === "string" ? c : c?.id);
 
-// A full refund or a dispute ends the plan and stops the billing: the customer's subscriptions made
-// for this service are revoked here and cancelled at Stripe. Other products' subscriptions on the
-// same Stripe account carry no account in their metadata and are left alone.
-async function giveBack(env: Cloudflare.Env, customer: string | undefined): Promise<void> {
-  if (!customer) return;
-  for (const sub of await services().stripe.subscriptions(env, customer)) {
-    if (!sub.account || !ID.test(sub.account)) continue;
-    await env.PURCHASES.get(env.PURCHASES.idFromName(await purchaseKey("stripe", sub.id))).revoke();
-    await services().stripe.cancel(env, sub.id);
-  }
+// A full refund or a dispute ends the plan of the one subscription the charge paid for, and cancels
+// it at Stripe. A charge of another subscription of the account (an old invoice refunded by hand), or
+// of another product on the same Stripe account (no account in its metadata), is left alone, and so
+// is a refund this service made itself when it gave a duplicate back.
+async function giveBack(env: Cloudflare.Env, charge: string | undefined, ours = false): Promise<void> {
+  if (!charge) return;
+  if (ours && (await services().stripe.refundedByUs(env, charge))) return;
+  const sub = await services().stripe.subscriptionOfCharge(env, charge);
+  if (!sub?.account || !ID.test(sub.account)) return;
+  await env.PURCHASES.get(env.PURCHASES.idFromName(await purchaseKey("stripe", sub.id))).revoke();
+  await services().stripe.cancel(env, sub.id);
 }
 
 async function subscription(env: Cloudflare.Env, type: string, sub: StripeObject, at: number): Promise<void> {

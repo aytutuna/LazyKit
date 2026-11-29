@@ -54,6 +54,16 @@ interface Sub {
   metadata?: { account?: string };
 }
 
+async function subscriptionsOf(env: Cloudflare.Env, customer: string) {
+  try {
+    const subs = await call<{ data: Sub[] }>(env, "GET", "/v1/subscriptions", { customer, status: "all", limit: 10 });
+    return subs.data;
+  } catch (e) {
+    if (missing(e)) return [];
+    throw e;
+  }
+}
+
 export const stripeApi: StripeApi = {
   async customer(env, account) {
     // The same account gets the same customer, so a retry after a lost answer finds it.
@@ -86,16 +96,6 @@ export const stripeApi: StripeApi = {
     return { url: made.url };
   },
 
-  async subscriptions(env, customer) {
-    try {
-      const subs = await call<{ data: Sub[] }>(env, "GET", "/v1/subscriptions", { customer, status: "all", limit: 10 });
-      return subs.data.map((s) => ({ id: s.id, status: s.status, account: s.metadata?.account }));
-    } catch (e) {
-      if (missing(e)) return [];
-      throw e;
-    }
-  },
-
   // The live status decides, not what we last heard: a subscription that is already over is left alone.
   async cancel(env, id, refund = false) {
     const path = `/v1/subscriptions/${encodeURIComponent(id)}`;
@@ -113,7 +113,7 @@ export const stripeApi: StripeApi = {
       const paid = await call<{ data: { status: string; payment?: { payment_intent?: string | null } }[] }>(env, "GET", "/v1/invoice_payments", { invoice });
       const intent = paid.data.find((p) => p.status === "paid")?.payment?.payment_intent;
       if (intent) {
-        await call(env, "POST", "/v1/refunds", { payment_intent: intent }, `refund-${intent}`).catch((e) => {
+        await call(env, "POST", "/v1/refunds", { payment_intent: intent, metadata: { lazy_duplicate: "1" } }, `refund-${intent}`).catch((e) => {
           if (!(e instanceof StripeError && e.code === "charge_already_refunded")) throw e;
         });
       }
@@ -123,7 +123,7 @@ export const stripeApi: StripeApi = {
 
   // Anything still billing the customer stops, then the customer goes, so no trace is left at Stripe.
   async dropCustomer(env, customer) {
-    for (const s of await stripeApi.subscriptions(env, customer)) await stripeApi.cancel(env, s.id);
+    for (const s of await subscriptionsOf(env, customer)) await stripeApi.cancel(env, s.id);
     try {
       await call(env, "DELETE", `/v1/customers/${encodeURIComponent(customer)}`);
     } catch (e) {
@@ -135,13 +135,28 @@ export const stripeApi: StripeApi = {
     return (await call<{ status?: string }>(env, "GET", `/v1/invoices/${encodeURIComponent(invoice)}`)).status === "paid";
   },
 
-  async customerOfCharge(env, charge) {
+  // charge -> payment intent -> the invoice it paid -> that invoice's subscription.
+  async subscriptionOfCharge(env, charge) {
     try {
-      return idOf((await call<{ customer?: unknown }>(env, "GET", `/v1/charges/${encodeURIComponent(charge)}`)).customer);
+      const intent = idOf((await call<{ payment_intent?: unknown }>(env, "GET", `/v1/charges/${encodeURIComponent(charge)}`)).payment_intent);
+      if (!intent) return undefined;
+      const paid = await call<{ data: { invoice?: unknown }[] }>(env, "GET", "/v1/invoice_payments", { payment: { type: "payment_intent", payment_intent: intent } });
+      const invoice = idOf(paid.data[0]?.invoice);
+      if (!invoice) return undefined;
+      const inv = await call<{ subscription?: unknown; parent?: { subscription_details?: { subscription?: unknown } } }>(env, "GET", `/v1/invoices/${encodeURIComponent(invoice)}`);
+      const id = idOf(inv.parent?.subscription_details?.subscription) ?? idOf(inv.subscription);
+      if (!id) return undefined;
+      const sub = await call<Sub>(env, "GET", `/v1/subscriptions/${encodeURIComponent(id)}`);
+      return { id: sub.id, status: sub.status, account: sub.metadata?.account };
     } catch (e) {
       if (missing(e)) return undefined;
       throw e;
     }
+  },
+
+  async refundedByUs(env, charge) {
+    const refunds = await call<{ data: { metadata?: { lazy_duplicate?: string } }[] }>(env, "GET", "/v1/refunds", { charge, limit: 10 });
+    return refunds.data.length > 0 && refunds.data.every((r) => r.metadata?.lazy_duplicate === "1");
   },
 };
 

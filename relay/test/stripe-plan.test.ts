@@ -27,8 +27,8 @@ function fakeStripe() {
     dropped: [] as string[],
     cancelled: [] as { id: string; refund: boolean }[],
     checkouts: [] as { account: string; customer: string; price: string }[],
-    subs: {} as Record<string, { id: string; status: string; account?: string }[]>,
-    chargeOwner: {} as Record<string, string>,
+    charges: {} as Record<string, { id: string; status: string; account?: string }>,
+    ours: new Set<string>(),
     failDrop: false,
     failCheckout: false,
   };
@@ -44,13 +44,13 @@ function fakeStripe() {
       return { url: `https://checkout.test/${args.customer}/${args.price}` };
     },
     portal: async (_e, customer) => ({ url: `https://portal.test/${customer}` }),
-    subscriptions: async (_e, customer) => f.subs[customer] ?? [],
     cancel: async (_e, id, refund = false) => void f.cancelled.push({ id, refund }),
     dropCustomer: async (_e, customer) => {
       if (f.failDrop) throw new Error("stripe down");
       f.dropped.push(customer);
     },
-    customerOfCharge: async (_e, charge) => f.chargeOwner[charge],
+    subscriptionOfCharge: async (_e, charge) => f.charges[charge],
+    refundedByUs: async (_e, charge) => f.ours.has(charge),
     invoicePaid: async (_e, invoice) => invoice.startsWith("in_paid"),
   };
   return { f, api };
@@ -400,14 +400,13 @@ describe("refunds and disputes", () => {
     const token = await signUp(who.email, PASSWORD);
     const sub = fresh("sub");
     await webhook(subscription(idOf(token), sub));
-    const customer = `cus_${idOf(token)}`;
-    stripe.f.subs[customer] = [{ id: sub, status: "active", account: idOf(token) }, { id: "sub_collect", status: "active" }];
-    return { token, sub, customer };
+    stripe.f.charges.ch_1 = { id: sub, status: "active", account: idOf(token) };
+    return { token, sub };
   }
 
   it("ends the plan and cancels the subscription on a full refund", async () => {
-    const { token, sub, customer } = await paying();
-    await webhook(charge("charge.refunded", { customer, refunded: true }));
+    const { token, sub } = await paying();
+    await webhook(charge("charge.refunded", { id: "ch_1", refunded: true }));
     expect(await held(token)).toEqual({});
     expect(stripe.f.cancelled).toEqual([{ id: sub, refund: false }]);
     await webhook(subscription(idOf(token), sub));
@@ -415,18 +414,53 @@ describe("refunds and disputes", () => {
   });
 
   it("leaves a partial refund alone", async () => {
-    const { token, customer } = await paying();
-    await webhook(charge("charge.refunded", { customer, refunded: false, amount: 1499, amount_refunded: 500 }));
+    const { token } = await paying();
+    await webhook(charge("charge.refunded", { id: "ch_1", refunded: false, amount: 1499, amount_refunded: 500 }));
     expect(await held(token)).toEqual({ alazy: expect.any(Number) });
     expect(stripe.f.cancelled).toEqual([]);
   });
 
   it("ends the plan when the buyer disputes the charge", async () => {
-    const { token, sub, customer } = await paying();
-    stripe.f.chargeOwner.ch_1 = customer;
+    const { token, sub } = await paying();
     await webhook(charge("charge.dispute.created", { charge: "ch_1" }));
     expect(await held(token)).toEqual({});
     expect(stripe.f.cancelled.map((c) => c.id)).toEqual([sub]);
+  });
+
+  it("leaves a charge of another product on the Stripe account alone", async () => {
+    const { token } = await paying();
+    stripe.f.charges.ch_collect = { id: "sub_collect", status: "active" };
+    await webhook(charge("charge.refunded", { id: "ch_collect", refunded: true }));
+    await webhook(charge("charge.dispute.created", { charge: "ch_collect" }));
+    expect(await held(token)).toEqual({ alazy: expect.any(Number) });
+    expect(stripe.f.cancelled).toEqual([]);
+  });
+
+  it("does not let the refund of a duplicate end the subscription that already pays", async () => {
+    const { token, sub } = await paying();
+    const duplicate = fresh("sub");
+    await webhook(subscription(idOf(token), duplicate));
+    expect(stripe.f.cancelled).toEqual([{ id: duplicate, refund: true }]);
+    stripe.f.charges.ch_2 = { id: duplicate, status: "canceled", account: idOf(token) };
+    await webhook(charge("charge.refunded", { id: "ch_2", refunded: true }));
+    expect(await held(token)).toEqual({ alazy: expect.any(Number) });
+    expect(stripe.f.cancelled).toEqual([{ id: duplicate, refund: true }, { id: duplicate, refund: false }]);
+    expect(stripe.f.cancelled.some((c) => c.id === sub)).toBe(false);
+  });
+
+  it("skips a refund this service made, even if the charge were matched to the paying subscription", async () => {
+    const { token } = await paying();
+    stripe.f.ours.add("ch_1");
+    await webhook(charge("charge.refunded", { id: "ch_1", refunded: true }));
+    expect(await held(token)).toEqual({ alazy: expect.any(Number) });
+    expect(stripe.f.cancelled).toEqual([]);
+  });
+
+  it("leaves the current subscription alone when an old invoice is refunded by hand", async () => {
+    const { token } = await paying();
+    stripe.f.charges.ch_old = { id: fresh("old"), status: "canceled", account: idOf(token) };
+    await webhook(charge("charge.refunded", { id: "ch_old", refunded: true }));
+    expect(await held(token)).toEqual({ alazy: expect.any(Number) });
   });
 });
 
@@ -461,6 +495,29 @@ describe("the real Stripe client", () => {
     calls.length = 0;
     await stripeApi.dropCustomer(live, "cus_1");
     expect(calls).toEqual(["GET /v1/subscriptions", "GET /v1/subscriptions/sub_1", "DELETE /v1/subscriptions/sub_1", "DELETE /v1/customers/cus_1"]);
+  });
+
+  it("finds the subscription of a charge through its invoice, and tags the refund of a duplicate", async () => {
+    const calls: string[] = [];
+    let refundBody = "";
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = new URL(String(input instanceof Request ? input.url : input));
+      calls.push(`${init?.method} ${url.pathname}`);
+      if (url.pathname === "/v1/charges/ch_1") return answer(200, { payment_intent: "pi_1" });
+      if (url.pathname === "/v1/invoice_payments") {
+        if (url.searchParams.has("payment[type]")) expect(url.searchParams.get("payment[payment_intent]")).toBe("pi_1");
+        return answer(200, { data: [{ invoice: "in_1", status: "paid", payment: { payment_intent: "pi_1" } }] });
+      }
+      if (url.pathname === "/v1/invoices/in_1") return answer(200, { parent: { subscription_details: { subscription: "sub_1" } } });
+      if (url.pathname === "/v1/subscriptions/sub_1" && init?.method === "GET") return answer(200, { id: "sub_1", status: "active", latest_invoice: "in_1", metadata: { account: "a" } });
+      if (url.pathname === "/v1/refunds" && init?.method === "POST") refundBody = String(init.body);
+      if (url.pathname === "/v1/refunds" && init?.method === "GET") return answer(200, { data: [{ metadata: { lazy_duplicate: "1" } }] });
+      return answer(200, {});
+    });
+    expect(await stripeApi.subscriptionOfCharge(live, "ch_1")).toEqual({ id: "sub_1", status: "active", account: "a" });
+    await stripeApi.cancel(live, "sub_1", true);
+    expect(new URLSearchParams(refundBody).get("metadata[lazy_duplicate]")).toBe("1");
+    expect(await stripeApi.refundedByUs(live, "ch_1")).toBe(true);
   });
 
   it("treats a customer that is already gone as done", async () => {
