@@ -6,6 +6,11 @@
 //! - Text that none of the form's fonts can show (and every right-to-left text) needs a font added to the file, which
 //!   waits for the font embedder and the line shaper: the call fails with `FormError::NoFont`. A standard font the
 //!   form lacks is added, as the reference does.
+//! - A refused text changes nothing: fill, reset, calculate, restyle and flatten check every font first. Flatten fails
+//!   with `NoFont` where the reference burns the field as it is.
+//! - A comb field with more than 1000 cells is drawn as one line of text, without dividers.
+//! - Permissions: `Form::can_fill` and `can_annotate` believe /Perms over /P when they disagree (R6), and read the
+//!   fill bit (bit 9) only from revision 3 on, where the reference reads it from any revision.
 //! - Authoring fields (`AddField` and the rest of the reference's author calls), button actions, FDF import and
 //!   reading blanks from the pixels of a scanned page are not ported yet.
 //! - Dates are read by a fixed list of patterns that stands for .NET's exact and loose parsers; a text only the loose

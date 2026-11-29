@@ -138,8 +138,9 @@ impl Form {
     /// Burns the widgets of the fields (all fields when none) into their pages' content as the annotation flattener
     /// does (ISO 32000-1 12.5.5), takes the fields out of the form, and removes /AcroForm when none is left. A widget
     /// that is hidden shows nothing and is dropped without a trace. A field whose appearance is missing, or all of
-    /// them when /NeedAppearances is set, is drawn first from its value; one that cannot be drawn (no font for its
-    /// text) is burned as it is. Returns the number of widgets burned in.
+    /// them when /NeedAppearances is set, is drawn first from its value. If one of them cannot be drawn (no form font
+    /// shows its text) the call fails with `FormError::NoFont` and the document is left as it was; the reference burns
+    /// such a field as it is. Returns the number of widgets burned in.
     pub fn flatten(
         &mut self,
         doc: &mut Document,
