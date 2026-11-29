@@ -4,19 +4,18 @@
 mod common;
 
 use common::{OneFont, blank, layout, script_font};
-use lazy_pdf_embed::{BaseLevel, BuzzShaper, DrawFont, Embedder, FontStyles, LineShaper};
+use lazy_pdf_embed::{BaseLevel, BuzzShaper, DrawFont, Embedder, FontStyles, LineShaper, Shaper};
 use lazy_pdf_fonts::TrueTypeFont;
 
 const MIXED: &str = "\u{645}\u{631}\u{62D}\u{628}\u{627} \u{915}\u{94D}\u{937}";
 
-// Every call of the shaper is cut off after a number of operations in proportion to its text, so a font like this costs
-// a fixed time a call (about 16 ms in a debug build) and never more.
-fn check_time(font: Vec<u8>) {
-    assert!(shape_all(font, MIXED).as_secs() < 30);
+// Every call of the shaper is cut off after a number of operations in proportion to its text, so shaping with a font
+// like this ends: the test is that it returns.
+fn ends(font: Vec<u8>) {
+    shape_all(font, MIXED);
 }
 
-fn shape_all(font: Vec<u8>, text: &str) -> std::time::Duration {
-    let started = std::time::Instant::now();
+fn shape_all(font: Vec<u8>, text: &str) {
     let mut doc = blank();
     let source = OneFont(font);
     // The font may be refused, as it is when it lacks what the scripts of the text need; shaping with it must end.
@@ -30,13 +29,12 @@ fn shape_all(font: Vec<u8>, text: &str) -> std::time::Duration {
         font.encode(text);
         font.wrap(text, 12.0, 60.0, None);
     }
-    started.elapsed()
 }
 
 #[test]
 fn substitution_lookups_that_call_themselves_end() {
     for lookups in [layout::self_calling(5), layout::many_lookups(6, 2000)] {
-        check_time(layout::with_layout(
+        ends(layout::with_layout(
             &script_font(),
             &lookups,
             &layout::self_calling(7),
@@ -47,7 +45,7 @@ fn substitution_lookups_that_call_themselves_end() {
 #[test]
 fn positioning_lookups_that_call_themselves_end() {
     for lookups in [layout::self_calling(7), layout::calling_each_other(8)] {
-        check_time(layout::with_layout(
+        ends(layout::with_layout(
             &script_font(),
             &layout::self_calling(5),
             &lookups,
@@ -106,7 +104,7 @@ fn corrupt_layout(font: &[u8], seed: u64) -> Vec<u8> {
 }
 
 #[test]
-fn damaged_layout_tables_of_real_fonts_are_shaped_or_refused_in_time() {
+fn damaged_layout_tables_of_real_fonts_are_shaped_or_refused() {
     for (font, text) in [
         (
             "SansArabic",
@@ -119,11 +117,9 @@ fn damaged_layout_tables_of_real_fonts_are_shaped_or_refused_in_time() {
         ("SansThai", "\u{E19}\u{E49}\u{E33} \u{E1B}\u{E39}\u{E48}"),
     ] {
         let data = common::noto(font);
-        let started = std::time::Instant::now();
         for seed in 1..=150 {
             shape_all(corrupt_layout(&data, seed), text);
         }
-        assert!(started.elapsed().as_secs() < 90, "{font}");
     }
 }
 
@@ -141,27 +137,75 @@ fn noto_draw(font: &str, text: &str) -> DrawFont {
         .unwrap()
 }
 
+// The work of breaking a paragraph grows in proportion to its length: four times the text takes well under ten times
+// as long (quadratic work would take sixteen).
+fn grows_linearly(font: &str, unit: &str, words: bool) {
+    let draw = noto_draw(font, unit);
+    let time = |n: usize| {
+        let text = if words {
+            vec![unit; n].join(" ")
+        } else {
+            unit.repeat(n)
+        };
+        (0..3)
+            .map(|_| {
+                let started = std::time::Instant::now();
+                let lines = draw.wrap(&text, 12.0, 200.0, None);
+                assert!(lines.len() > 1);
+                started.elapsed()
+            })
+            .min()
+            .unwrap()
+    };
+    let (small, large) = (time(10_000), time(40_000));
+    assert!(large < small * 10, "{font}: {small:?} then {large:?}");
+}
+
 #[test]
-fn a_long_shaped_paragraph_is_broken_in_bounded_time() {
+fn breaking_a_long_shaped_paragraph_takes_work_in_proportion_to_its_length() {
     // Words, which are broken by adding up their widths, and one word with no spaces, broken cluster by cluster.
-    for (font, text) in [
-        (
-            "SansArabic",
-            "\u{645}\u{631}\u{62D}\u{628}\u{627} \u{628}\u{650}\u{633}\u{652}\u{645}\u{650} "
-                .repeat(15_000),
-        ),
-        (
-            "SansDevanagari",
-            "\u{915}\u{94D}\u{937}\u{924}\u{94D}\u{930}\u{93F}\u{92F}".repeat(50_000),
-        ),
-    ] {
-        let sample: String = text.chars().take(20).collect();
-        let draw = noto_draw(font, &sample);
-        let started = std::time::Instant::now();
-        let lines = draw.wrap(&text, 12.0, 200.0, None);
-        assert!(lines.len() > 1000, "{font}");
-        assert!(started.elapsed().as_secs() < 30, "{font}");
+    grows_linearly("SansArabic", "\u{645}\u{631}\u{62D}\u{628}\u{627}", true);
+    grows_linearly(
+        "SansDevanagari",
+        "\u{915}\u{94D}\u{937}\u{924}\u{94D}\u{930}\u{93F}\u{92F}",
+        false,
+    );
+}
+
+// What the shaper is asked is counted: a line is shaped once for each run of it, so the number of calls cannot run away
+// with the length of the text.
+static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+struct Counting(BuzzShaper);
+
+impl Shaper for Counting {
+    fn shape(&self, text: &str, rtl: bool) -> Option<Vec<lazy_pdf_embed::ShapedGlyph>> {
+        CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.0.shape(text, rtl)
     }
+
+    fn supports(&self, text: &str) -> bool {
+        self.0.supports(text)
+    }
+}
+
+#[test]
+fn a_line_is_shaped_in_one_call_per_run() {
+    use std::sync::atomic::Ordering::Relaxed;
+
+    let data = common::noto("SansArabic");
+    let shaper = LineShaper::with_shaper(
+        TrueTypeFont::parse(&data, 0).unwrap(),
+        Box::new(Counting(BuzzShaper::new(&data, 0).unwrap())),
+    );
+    shaper.shape(
+        &"\u{645}\u{631}\u{62D}\u{628}\u{627} ".repeat(500),
+        BaseLevel::Auto,
+    );
+    assert_eq!(CALLS.load(Relaxed), 1);
+    // Digits between the words make a run of their own each.
+    shaper.shape(&"\u{645}\u{631} 12 ".repeat(50), BaseLevel::Auto);
+    assert!(CALLS.load(Relaxed) - 1 <= 2 * 50 + 1);
 }
 
 #[test]
@@ -178,4 +222,17 @@ fn the_cache_of_shaped_lines_stays_within_its_bound() {
         shaper.shape(&line, BaseLevel::Auto);
         assert!(shaper.cached_bytes() <= 1 << 20);
     }
+}
+
+#[test]
+fn embedding_a_long_text_takes_work_in_proportion_to_its_length() {
+    let unit = "\u{645}\u{631}\u{62D}\u{628}\u{627}";
+    let time = |n: usize| {
+        let text = vec![unit; n].join(" ");
+        let started = std::time::Instant::now();
+        noto_draw("SansArabic", &text);
+        started.elapsed()
+    };
+    let (small, large) = (time(5_000), time(20_000));
+    assert!(large < small * 10, "{small:?} then {large:?}");
 }

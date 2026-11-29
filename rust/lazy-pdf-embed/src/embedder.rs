@@ -341,12 +341,14 @@ fn collect(
 ) {
     let units: Vec<u16> = line.text.encode_utf16().collect();
     let mut clusters: Vec<((usize, usize), Vec<&LineGlyph>)> = Vec::new();
+    let mut index: HashMap<(usize, usize), usize> = HashMap::new();
     for glyph in &line.glyphs {
         let key = (glyph.start, glyph.end);
-        match clusters.iter_mut().find(|c| c.0 == key) {
-            Some(known) => known.1.push(glyph),
-            None => clusters.push((key, vec![glyph])),
-        }
+        let at = *index.entry(key).or_insert_with(|| {
+            clusters.push((key, Vec::new()));
+            clusters.len() - 1
+        });
+        clusters[at].1.push(glyph);
     }
     for ((start, end), glyphs) in clusters {
         let slice = String::from_utf16_lossy(&units[start.min(units.len())..end.min(units.len())]);
