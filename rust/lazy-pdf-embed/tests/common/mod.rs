@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 
+pub mod layout;
 pub mod pdf;
 
 use std::path::PathBuf;

@@ -25,8 +25,10 @@ fn noto(name: &str) -> Arc<dyn FontSource> {
     ))))
 }
 
-const ARABIC: &str = "\u{644}\u{627} \u{645}\u{631}\u{62D}\u{628}\u{627} \u{628}\u{650}\u{633}\u{652}\u{645}\u{650}";
-const DEVANAGARI: &str = "\u{915}\u{94D}\u{937}\u{924}\u{94D}\u{930}\u{93F}\u{92F} \u{915}\u{930}\u{94D}\u{92E}";
+const ARABIC: &str =
+    "\u{644}\u{627} \u{645}\u{631}\u{62D}\u{628}\u{627} \u{628}\u{650}\u{633}\u{652}\u{645}\u{650}";
+const DEVANAGARI: &str =
+    "\u{915}\u{94D}\u{937}\u{924}\u{94D}\u{930}\u{93F}\u{92F} \u{915}\u{930}\u{94D}\u{92E}";
 
 fn page_text(doc: &mut Document, annotations: bool) -> String {
     let pages = doc.pages();
@@ -34,7 +36,9 @@ fn page_text(doc: &mut Document, annotations: bool) -> String {
         include_annotations: annotations,
         ..TextPageOptions::default()
     };
-    TextPage::create(doc, &pages[0], &options).text().to_string()
+    TextPage::create(doc, &pages[0], &options)
+        .text()
+        .to_string()
 }
 
 #[test]

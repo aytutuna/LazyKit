@@ -29,7 +29,8 @@ fn blank() -> Document {
     Document::open(pdf.finish(), Box::new(StandardFilters)).unwrap()
 }
 
-const ARABIC: &str = "\u{644}\u{627} \u{645}\u{631}\u{62D}\u{628}\u{627} \u{628}\u{650}\u{633}\u{652}\u{645}\u{650}";
+const ARABIC: &str =
+    "\u{644}\u{627} \u{645}\u{631}\u{62D}\u{628}\u{627} \u{628}\u{650}\u{633}\u{652}\u{645}\u{650}";
 const DEVANAGARI: &str = "\u{915}\u{94D}\u{937}\u{924}\u{94D}\u{930}\u{93F}\u{92F} \u{915}\u{930}\u{94D}\u{92E} \u{915}\u{93F}\u{924}\u{93E}\u{92C}";
 
 fn source(font: &str) -> OneFont {
@@ -85,9 +86,8 @@ fn free_text_in_arabic_and_devanagari_is_drawn_and_reads_back() {
 #[test]
 fn rich_free_text_in_arabic_and_devanagari_is_drawn_and_reads_back() {
     for (font, text) in [("SansArabic", ARABIC), ("SansDevanagari", DEVANAGARI)] {
-        let rich = format!(
-            "<body xmlns=\"http://www.w3.org/1999/xhtml\"><p><b>{text}</b></p></body>"
-        );
+        let rich =
+            format!("<body xmlns=\"http://www.w3.org/1999/xhtml\"><p><b>{text}</b></p></body>");
         assert_eq!(free_text(font, "", Some(&rich)), text, "{font}");
     }
 }
@@ -97,7 +97,10 @@ fn a_long_devanagari_free_text_breaks_between_words() {
     let long = vec![DEVANAGARI; 8].join(" ");
     let copied = free_text("SansDevanagari", &long, None);
     assert!(copied.lines().count() > 1, "{copied:?}");
-    assert_eq!(copied.split_whitespace().collect::<Vec<_>>().join(" "), long);
+    assert_eq!(
+        copied.split_whitespace().collect::<Vec<_>>().join(" "),
+        long
+    );
 }
 
 #[test]
