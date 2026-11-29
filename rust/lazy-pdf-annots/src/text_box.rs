@@ -47,29 +47,37 @@ impl<'a> Fonts<'a> {
             .collect()
     }
 
+    // The font for a format, chosen and built but not written into the document, so that text no font can show leaves
+    // the file as it was. The fonts of a call are kept in the order they were first asked for.
     fn font_for(
         &mut self,
-        doc: &mut Document,
         format: &TextFormat,
         texts: &[String],
-        cache: &mut HashMap<(String, FontStyles), Arc<DrawFont>>,
+        cache: &mut FontCache,
     ) -> Result<Arc<DrawFont>, NoFont> {
         let style = FontStyles::new(format.bold, format.italic);
-        if let Some(known) = cache.get(&(format.family.clone(), style)) {
+        let key = (format.family.clone(), style);
+        if let Some((_, known)) = cache.iter().find(|(k, _)| *k == key) {
             return Ok(known.clone());
         }
         let embedder = Embedder::new(self.source);
-        let font = embedder
-            .add_covering(doc, &format.family, style, texts)
-            .or_else(|| embedder.add(doc, "Helvetica", style, texts, false))
+        let prepared = embedder
+            .prepare_covering(&format.family, style, texts)
+            .or_else(|| embedder.prepare("Helvetica", style, texts, false))
             .ok_or(NoFont)?;
-        self.undrawn
-            .extend(font.missing().iter().filter_map(|m| u32::try_from(*m).ok()));
-        let font = Arc::new(font);
-        cache.insert((format.family.clone(), style), font.clone());
+        self.undrawn.extend(
+            prepared
+                .missing()
+                .iter()
+                .filter_map(|m| u32::try_from(*m).ok()),
+        );
+        let font = Arc::new(prepared.into_draw_font());
+        cache.push((key, font.clone()));
         Ok(font)
     }
 }
+
+type FontCache = Vec<((String, FontStyles), Arc<DrawFont>)>;
 
 // A stretch of one run set in one font. `offset` is where it starts in the paragraph's text, in UTF-16 units; with
 // `right_to_left` it is a right-to-left run of the line and is drawn as one.
@@ -384,18 +392,48 @@ pub(crate) fn free_text(
         area = a.rect;
     }
     let width = a.border.width;
-    c.transparency(doc, a.opacity, false);
+    // Whether the border paints: the colour is a gray, an RGB or a CMYK.
+    let border = width > 0.0 && matches!(a.color.as_deref().map(<[f64]>::len), Some(1 | 3 | 4));
 
+    // The text is laid out first, with fonts not yet in the file, so that a text no font can show leaves it untouched.
+    let paragraphs = paragraphs(a, &format);
+    let inset = TEXT_PADDING + if border { width } else { 0.0 };
+    let text_box = Rect {
+        left: area.left + inset,
+        bottom: area.bottom + inset,
+        right: area.right - inset,
+        top: area.top - inset,
+    };
+    let mut cache: FontCache = Vec::new();
+    let lines = if text_box.is_empty() || paragraphs.is_empty() {
+        Vec::new()
+    } else {
+        let runs: Vec<&TextRun> = paragraphs.iter().flatten().collect();
+        // A font only has to cover the runs that are set in it.
+        let mut font_for = |f: &TextFormat| {
+            let texts: Vec<String> = runs
+                .iter()
+                .filter(|r| {
+                    r.format.family == f.family
+                        && r.format.bold == f.bold
+                        && r.format.italic == f.italic
+                })
+                .map(|r| r.text.clone())
+                .collect();
+            fonts.font_for(f, &texts, &mut cache)
+        };
+        layout(&paragraphs, text_box.width(), &format, &mut font_for)?
+    };
+
+    c.transparency(doc, a.opacity, false);
     if a.interior_color.as_ref().is_some_and(|c| !c.is_empty())
         && c.color(a.interior_color.as_deref(), false)
     {
         let (x, y) = (c.x(area.left), c.y(area.bottom));
         c.w.rect(x, y, area.width(), area.height()).fill();
     }
-    let border = width > 0.0
-        && a.color.as_ref().is_some_and(|c| !c.is_empty())
-        && c.color(a.color.as_deref(), true);
     if border {
+        c.color(a.color.as_deref(), true);
         let dash = (a.border.style == BorderStyle::Dashed).then_some(a.border.dash.as_slice());
         c.stroke_style(width, dash);
         let (x, y) = (c.x(area.left), c.y(area.bottom));
@@ -410,38 +448,13 @@ pub(crate) fn free_text(
     if a.callout.len() >= 4 {
         callout(doc, c, a, border);
     }
-
-    let paragraphs = paragraphs(a, &format);
-    let inset = TEXT_PADDING + if border { width } else { 0.0 };
-    let text_box = Rect {
-        left: area.left + inset,
-        bottom: area.bottom + inset,
-        right: area.right - inset,
-        top: area.top - inset,
-    };
-    if text_box.is_empty() || paragraphs.is_empty() {
+    if lines.is_empty() {
         return Ok(());
     }
-
-    let runs: Vec<&TextRun> = paragraphs.iter().flatten().collect();
-    let mut cache = HashMap::new();
+    for (_, font) in &cache {
+        font.write_to(doc).ok_or(NoFont)?;
+    }
     let mut names: HashMap<u32, String> = HashMap::new();
-    // A font only has to cover the runs that are set in it.
-    let lines = {
-        let mut font_for = |f: &TextFormat| {
-            let texts: Vec<String> = runs
-                .iter()
-                .filter(|r| {
-                    r.format.family == f.family
-                        && r.format.bold == f.bold
-                        && r.format.italic == f.italic
-                })
-                .map(|r| r.text.clone())
-                .collect();
-            fonts.font_for(doc, f, &texts, &mut cache)
-        };
-        layout(&paragraphs, text_box.width(), &format, &mut font_for)?
-    };
 
     c.w.save();
     let (x, y) = (c.x(area.left), c.y(area.bottom));
@@ -581,6 +594,15 @@ pub(crate) fn stamp(
     let name = a.icon_name.as_deref().unwrap_or("Draft");
     let label = stamp_label(name);
     let color = a.color.clone().unwrap_or_else(|| stamp_color(name));
+    let bold = TextFormat {
+        family: "Helvetica".into(),
+        size: 12.0,
+        bold: true,
+        italic: false,
+        underline: false,
+        color: color.clone(),
+    };
+    let font = fonts.font_for(&bold, &[label.to_string()], &mut Vec::new())?;
     c.transparency(doc, a.opacity, false);
     let (w, h) = (a.rect.width(), a.rect.height());
     let line = (w.min(h) / 14.0).clamp(1.0, 4.0);
@@ -597,15 +619,6 @@ pub(crate) fn stamp(
         );
         c.w.stroke();
     }
-    let bold = TextFormat {
-        family: "Helvetica".into(),
-        size: 12.0,
-        bold: true,
-        italic: false,
-        underline: false,
-        color: color.clone(),
-    };
-    let font = fonts.font_for(doc, &bold, &[label.to_string()], &mut HashMap::new())?;
     let pad = line * 2.0;
     let size = (h * 0.5).min((w - 2.0 * pad) / font.width(label, 1.0).max(0.001));
     if size < 1.0 {
@@ -613,6 +626,7 @@ pub(crate) fn stamp(
     }
     let text_width = font.width(label, size);
     let baseline = (h - (font.ascent + font.descent) * size) / 2.0;
+    font.write_to(doc).ok_or(NoFont)?;
     let font_name = c.add_font(doc, font.reference());
     c.color(Some(&color), false);
     c.w.begin_text()

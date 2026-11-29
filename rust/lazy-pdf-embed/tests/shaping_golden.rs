@@ -32,16 +32,6 @@ fn dump(font: &[u8], input: &str) -> String {
             .splitn(if row.starts_with("wrap") { 4 } else { 3 }, ' ')
             .collect();
         let text = parts[parts.len() - 1];
-        let mut doc = blank();
-        let draw = Embedder::new(Some(&source))
-            .add(
-                &mut doc,
-                "Script Sans",
-                FontStyles::REGULAR,
-                &[text.to_string()],
-                false,
-            )
-            .unwrap();
         if parts[0] == "line" {
             let line = shaper.shape(text, level(parts[1]));
             out += &format!("line {} {}\n", parts[1], points(text));
@@ -70,6 +60,16 @@ fn dump(font: &[u8], input: &str) -> String {
             out += &format!("  glyphs {}\n", glyphs.join(" "));
             out += &format!("  text {}\n", points(&line.actual_text()));
         } else {
+            let mut doc = blank();
+            let draw = Embedder::new(Some(&source))
+                .add(
+                    &mut doc,
+                    "Script Sans",
+                    FontStyles::REGULAR,
+                    &[text.to_string()],
+                    false,
+                )
+                .unwrap();
             let width: f64 = parts[2].parse().unwrap();
             let rtl = match parts[1] {
                 "auto" => None,

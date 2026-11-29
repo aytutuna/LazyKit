@@ -1,13 +1,13 @@
 //! A font added to a document: its reference for a /Font resource, the encoding of text for `Tj`, and measurements for
 //! laying text out.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use lazy_pdf_fonts::{EmbeddedFont, Standard14, win_ansi};
-use lazy_pdf_syntax::Ref;
+use lazy_pdf_syntax::{Document, Ref};
 use lazy_pdf_text::BidiParagraph;
 
-use crate::embedder::win_ansi_code;
+use crate::embedder::{add_standard, add_type0, win_ansi_code};
 use crate::line::{BaseLevel, LineGlyph, LineShaper, ShapedLine};
 use crate::scripts::{is_invisible, needs_bidi};
 use crate::text::replace_line_endings;
@@ -21,7 +21,7 @@ enum Kind {
 }
 
 pub struct DrawFont {
-    reference: Ref,
+    reference: OnceLock<Ref>,
     kind: Kind,
     /// In em; the descent is negative.
     pub ascent: f64,
@@ -29,18 +29,18 @@ pub struct DrawFont {
 }
 
 impl DrawFont {
-    pub(crate) fn standard(reference: Ref, standard: &'static Standard14) -> DrawFont {
+    pub(crate) fn standard(standard: &'static Standard14) -> DrawFont {
         DrawFont {
-            reference,
+            reference: OnceLock::new(),
             kind: Kind::Standard(standard),
             ascent: standard.ascent as f64 / 1000.0,
             descent: standard.descent as f64 / 1000.0,
         }
     }
 
-    pub(crate) fn embedded(reference: Ref, font: EmbeddedFont, lines: LineShaper) -> DrawFont {
+    pub(crate) fn embedded(font: EmbeddedFont, lines: LineShaper) -> DrawFont {
         DrawFont {
-            reference,
+            reference: OnceLock::new(),
             ascent: font.descriptor.ascent as f64 / 1000.0,
             descent: font.descriptor.descent as f64 / 1000.0,
             kind: Kind::Embedded {
@@ -50,9 +50,25 @@ impl DrawFont {
         }
     }
 
-    /// The font object, to put in a /Font resource.
+    /// Writes the font's objects into the document, once; the later calls give the same reference. None when the
+    /// document has no object numbers left.
+    pub fn write_to(&self, doc: &mut Document) -> Option<Ref> {
+        if let Some(done) = self.reference.get() {
+            return Some(*done);
+        }
+        let reference = match &self.kind {
+            Kind::Standard(standard) => add_standard(doc, standard)?,
+            Kind::Embedded { font, .. } => add_type0(doc, font)?,
+        };
+        Some(*self.reference.get_or_init(|| reference))
+    }
+
+    /// The font object, to put in a /Font resource. Zero until `write_to` has put the font in a document.
     pub fn reference(&self) -> Ref {
-        self.reference
+        self.reference.get().copied().unwrap_or(Ref {
+            number: 0,
+            generation: 0,
+        })
     }
 
     pub fn is_embedded(&self) -> bool {

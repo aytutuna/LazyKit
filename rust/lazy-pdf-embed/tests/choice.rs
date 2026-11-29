@@ -78,3 +78,12 @@ fn hebrew_text_tries_the_families_that_carry_hebrew() {
             .is_none()
     );
 }
+
+#[test]
+fn arabic_text_gets_no_embedded_font() {
+    let arabic = "\u{645}\u{631}\u{62D}";
+    assert_eq!(missing("Carlito", arabic), None);
+    assert_eq!(missing("Script Sans", &format!("{arabic} \u{5D0}")), None);
+    // Hebrew, which needs no joining, is embedded.
+    assert_eq!(missing("Script Sans", "\u{5D0}\u{5D1}"), Some(vec![]));
+}

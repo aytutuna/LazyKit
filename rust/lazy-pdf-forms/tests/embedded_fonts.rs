@@ -196,3 +196,23 @@ fn a_widget_whose_own_font_cannot_show_the_text_takes_the_fields_and_loses_nothi
     let shown = ap.split("Tj").next().unwrap().rsplit('<').next().unwrap();
     assert_eq!(shown.trim_end_matches("> ").len(), 3 * 4, "{ap}");
 }
+
+#[test]
+fn arabic_is_refused_until_letters_are_joined_and_nothing_changes() {
+    // The script font has no Arabic, Carlito neither; the refusal does not depend on the font having the letters.
+    for source in [
+        carlito(),
+        Arc::new(OneFont(golden_bytes("shaping/script.ttf"))),
+    ] {
+        let mut doc = fixtures::open_standard();
+        let mut form = Form::read_with_fonts(&mut doc, source);
+        let before = dump_all(&mut doc);
+        let r = form.set_value(
+            &mut doc,
+            "name",
+            Some("\u{645}\u{631}\u{62D}\u{628}\u{627}"),
+        );
+        assert_eq!(r, Err(FormError::NoFont));
+        assert_eq!(dump_all(&mut doc), before);
+    }
+}

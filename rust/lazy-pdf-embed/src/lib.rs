@@ -2,6 +2,13 @@
 //! turns text into glyphs in display order (bidi levels, one glyph a code point from the cmap). It sits above
 //! lazy-pdf-fonts and lazy-pdf-text, which it needs for the font programs and the bidi algorithm, so neither can
 //! hold it.
+//!
+//! Differences from the reference engine that are meant to stay until the shaping slice:
+//! - Text with Arabic-script letters gets no embedded font (the embedder returns none), since nothing joins the letters
+//!   yet. `LineShaper` still lays such text out, in isolated forms, for the goldens.
+//! - An OpenType font with CFF outlines is embedded whole; there is no CFF subsetter. TrueType fonts are cut down.
+//! - There is no external shaper hook; the cmap is the only shaper.
+//!
 //! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
 
 mod draw;

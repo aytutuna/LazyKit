@@ -5,8 +5,10 @@
 //! - A field or widget written as a direct dictionary can be read but not changed; nothing names it.
 //! - Text that none of the form's fonts can show (and every right-to-left text) is set in a font embedded from the
 //!   form's font source (`Form::read_with_fonts`), as the reference does: one font for each font name the fields use,
-//!   under a new name when the form had a font of that name. Letters come from the cmap without joining or other
-//!   substitution, so Arabic stays in its isolated forms until the shaping slice. Without a font source, or when the
+//!   under a new name when the form had a font of that name. Letters come from the cmap without substitution, so
+//!   text with Arabic-script letters is refused (`NoFont`, nothing written) until the shaping slice joins them: isolated
+//!   forms would be broken Arabic. Hebrew and other scripts that need no joining are set. An OpenType font with CFF
+//!   outlines is embedded whole, not cut down to the glyphs used; there is no CFF subsetter yet. Without a font source, or when the
 //!   source has no file that opens, the call fails with `FormError::NoFont`. A standard font the form lacks is added,
 //!   as the reference does.
 //! - A refused text changes nothing: fill, reset, calculate, restyle and flatten choose every font first and write them

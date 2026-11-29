@@ -75,23 +75,19 @@ impl Prepared {
         }
     }
 
+    /// The font for measuring and encoding text; its objects are written into a document by `DrawFont::write_to`.
+    pub fn into_draw_font(self) -> DrawFont {
+        match self.kind {
+            PreparedKind::Standard(standard) => DrawFont::standard(standard),
+            PreparedKind::Embedded(font, lines) => DrawFont::embedded(*font, *lines),
+        }
+    }
+
     /// Writes the font's objects into the document. None when the document has no object numbers left.
     pub fn add_to(self, doc: &mut Document) -> Option<DrawFont> {
-        match self.kind {
-            PreparedKind::Standard(standard) => {
-                let mut dict = Dict::new();
-                dict.insert("Type", Object::name("Font"));
-                dict.insert("Subtype", Object::name("Type1"));
-                dict.insert("BaseFont", Object::name(&standard.name));
-                dict.insert("Encoding", Object::name("WinAnsiEncoding"));
-                let reference = doc.add(Object::Dict(dict)).ok()?;
-                Some(DrawFont::standard(reference, standard))
-            }
-            PreparedKind::Embedded(font, lines) => {
-                let reference = add_type0(doc, &font)?;
-                Some(DrawFont::embedded(reference, *font, *lines))
-            }
-        }
+        let font = self.into_draw_font();
+        font.write_to(doc)?;
+        Some(font)
     }
 }
 
@@ -162,6 +158,11 @@ impl<'a> Embedder<'a> {
     }
 
     fn pick(&self, families: &[String], style: FontStyles, texts: &[String]) -> Option<Prepared> {
+        // Arabic letters join, and nothing here joins them yet: isolated forms would be broken Arabic, so the text is
+        // refused until the shaper lands.
+        if has_arabic(texts) {
+            return None;
+        }
         let source = self.source?;
         let mut best: Option<(EmbeddedFont, LineShaper)> = None;
         for name in families {
@@ -298,6 +299,15 @@ fn collect(line: &ShapedLine, unicode_of: &mut BTreeMap<i64, String>, missing: &
     }
 }
 
+pub(crate) fn add_standard(doc: &mut Document, standard: &Standard14) -> Option<Ref> {
+    let mut dict = Dict::new();
+    dict.insert("Type", Object::name("Font"));
+    dict.insert("Subtype", Object::name("Type1"));
+    dict.insert("BaseFont", Object::name(&standard.name));
+    dict.insert("Encoding", Object::name("WinAnsiEncoding"));
+    doc.add(Object::Dict(dict)).ok()
+}
+
 fn find_standard(family: &str, style: FontStyles) -> Option<&'static Standard14> {
     let bold = if style.bold() { "Bold" } else { "" };
     let italics: &[&str] = if style.italic() {
@@ -369,7 +379,7 @@ fn text_string(text: &str) -> Object {
 
 // The objects of a Type0 font with Identity-H for the pieces `build_glyphs` made, in the order the reference adds them:
 // the program, the descriptor, /ToUnicode, the CID font, the Type0 font.
-fn add_type0(doc: &mut Document, font: &EmbeddedFont) -> Option<Ref> {
+pub(crate) fn add_type0(doc: &mut Document, font: &EmbeddedFont) -> Option<Ref> {
     let mut file_dict = Dict::new();
     file_dict.insert("Length1", Object::int(font.program.len() as i64));
     if font.is_cff {
