@@ -44,6 +44,8 @@ export interface StripeApi {
   // Cancels whatever still bills the customer, then deletes the customer.
   dropCustomer(env: Cloudflare.Env, customer: string): Promise<void>;
   customerOfCharge(env: Cloudflare.Env, charge: string): Promise<string | undefined>;
+  // Whether an invoice has been paid.
+  invoicePaid(env: Cloudflare.Env, invoice: string): Promise<boolean>;
 }
 
 export interface PurchaseVerifier {
@@ -111,6 +113,7 @@ const notConfigured: Services = {
     cancel: (env, sub, refund) => stripeApi.cancel(env, sub, refund),
     dropCustomer: (env, customer) => stripeApi.dropCustomer(env, customer),
     customerOfCharge: (env, charge) => stripeApi.customerOfCharge(env, charge),
+    invoicePaid: (env, invoice) => stripeApi.invoicePaid(env, invoice),
   },
   appleRoots: [fromBase64(APPLE_ROOT)],
   keys: publishedKeys(),

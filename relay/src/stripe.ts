@@ -131,6 +131,10 @@ export const stripeApi: StripeApi = {
     }
   },
 
+  async invoicePaid(env, invoice) {
+    return (await call<{ status?: string }>(env, "GET", `/v1/invoices/${encodeURIComponent(invoice)}`)).status === "paid";
+  },
+
   async customerOfCharge(env, charge) {
     try {
       return idOf((await call<{ customer?: unknown }>(env, "GET", `/v1/charges/${encodeURIComponent(charge)}`)).customer);

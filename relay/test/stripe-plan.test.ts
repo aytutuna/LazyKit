@@ -51,6 +51,7 @@ function fakeStripe() {
       f.dropped.push(customer);
     },
     customerOfCharge: async (_e, charge) => f.chargeOwner[charge],
+    invoicePaid: async (_e, invoice) => invoice.startsWith("in_paid"),
   };
   return { f, api };
 }
@@ -78,6 +79,7 @@ interface Opts {
   created?: number;
   type?: string;
   metadata?: Record<string, string>;
+  paid?: boolean;
 }
 
 const subscription = (accountId: string, sub: string, o: Opts = {}) => ({
@@ -88,6 +90,7 @@ const subscription = (accountId: string, sub: string, o: Opts = {}) => ({
     object: {
       id: sub,
       status: o.status ?? "active",
+      latest_invoice: o.paid === false ? "in_open_1" : "in_paid_1",
       customer: o.customer ?? `cus_${accountId}`,
       metadata: o.metadata ?? { account: accountId },
       items: { data: [{ current_period_end: Math.floor((o.end ?? Date.now() + 30 * day) / 1000), price: { id: o.price ?? MONTHLY } }] },
@@ -228,19 +231,39 @@ describe("the webhook", () => {
   it("gives a failed renewal seven days from the first failure, not the period Stripe moved ahead", async () => {
     const token = await signUp(who.email, PASSWORD);
     const sub = fresh("sub");
-    const failed = Date.now() - day;
-    await webhook(subscription(idOf(token), sub, { status: "past_due", created: failed, end: Date.now() + 29 * day }));
+    const paidEnd = Date.now() - 30 * 60_000;
+    await webhook(subscription(idOf(token), sub, { end: paidEnd, created: paidEnd - 30 * day }));
+    // Renewal: the period moves ahead while the subscription is still active and the invoice is open.
+    const moved = Date.now() + 30 * day;
+    await webhook(subscription(idOf(token), sub, { end: moved, paid: false, created: paidEnd }));
+    expect(await held(token)).toEqual({});
+    const failed = Date.now();
+    await webhook(subscription(idOf(token), sub, { status: "past_due", end: moved, paid: false, created: failed }));
     expect(await held(token)).toEqual({ alazy: seconds(failed) + PAST_DUE_GRACE });
     // A retry's event comes later and does not move the start.
-    await webhook(subscription(idOf(token), sub, { status: "past_due", created: Date.now(), end: Date.now() + 29 * day }));
+    await webhook(subscription(idOf(token), sub, { status: "past_due", end: moved, paid: false, created: failed + day }));
     expect(await held(token)).toEqual({ alazy: seconds(failed) + PAST_DUE_GRACE });
-    // Paid at last: the whole period counts, and a new failure counts from itself.
-    const end = Date.now() + 30 * day;
-    await webhook(subscription(idOf(token), sub, { end }));
-    expect(await held(token)).toEqual({ alazy: seconds(end) });
-    const again = Date.now();
-    await webhook(subscription(idOf(token), sub, { status: "past_due", created: again }));
-    expect(await held(token)).toEqual({ alazy: seconds(end) });
+    // Paid at last: the whole period counts.
+    await webhook(subscription(idOf(token), sub, { end: moved }));
+    expect(await held(token)).toEqual({ alazy: seconds(moved) });
+  });
+
+  it("takes a renewal whose invoice is paid straight away", async () => {
+    const token = await signUp(who.email, PASSWORD);
+    const sub = fresh("sub");
+    await webhook(subscription(idOf(token), sub, { end: Date.now() + 5 * day }));
+    const next = Date.now() + 35 * day;
+    await webhook(subscription(idOf(token), sub, { end: next }));
+    expect(await held(token)).toEqual({ alazy: seconds(next) });
+  });
+
+  it("lowers a longer time to the grace when the renewal fails", async () => {
+    const token = await signUp(who.email, PASSWORD);
+    const sub = fresh("sub");
+    await webhook(subscription(idOf(token), sub, { end: Date.now() + 30 * day }));
+    const failed = Date.now();
+    await webhook(subscription(idOf(token), sub, { status: "past_due", paid: false, created: failed }));
+    expect(await held(token)).toEqual({ alazy: seconds(failed) + PAST_DUE_GRACE });
   });
 
   it("grants nothing for a price it does not sell or no account", async () => {

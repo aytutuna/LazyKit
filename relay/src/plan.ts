@@ -120,6 +120,7 @@ interface StripeObject {
   charge?: string;
   refunded?: boolean;
   current_period_end?: number;
+  latest_invoice?: string | { id?: string };
   metadata?: { account?: string };
   items?: { data?: { current_period_end?: number; price?: { id?: string } }[] };
 }
@@ -182,6 +183,11 @@ async function subscription(env: Cloudflare.Env, type: string, sub: StripeObject
   const known = price && (price === env.STRIPE_PRICE_MONTHLY || price === env.STRIPE_PRICE_YEARLY);
   const end = (item?.current_period_end ?? sub.current_period_end ?? 0) * 1000;
   if (!known || !end) return;
+  const failed = sub.status === "past_due";
+  // At renewal Stripe moves the period ahead and says so while the subscription is still active,
+  // before the payment has gone through. A period counts only once its invoice is paid.
+  const invoice = typeof sub.latest_invoice === "string" ? sub.latest_invoice : sub.latest_invoice?.id;
+  if (!failed && !(invoice && (await services().stripe.invoicePaid(env, invoice)))) return;
   const customer = customerOf(sub.customer);
   // A subscription that outlived its account is stopped, not left billing a person who is gone.
   const stop = async () => {
@@ -196,10 +202,16 @@ async function subscription(env: Cloudflare.Env, type: string, sub: StripeObject
     return services().stripe.cancel(env, sub.id, true);
   }
 
-  const failedAt = sub.status === "past_due";
-  const until = failedAt ? (await ent.failedSince(key, at)) + PAST_DUE_GRACE : end;
-  if (!(await owner.bind(account, until))) return;
-  if (!failedAt) await ent.recovered(key);
+  if (failed) {
+    // Seven days from the first failure, whatever period Stripe has moved ahead to.
+    const until = (await ent.failedSince(key, at)) + PAST_DUE_GRACE;
+    if (!(await owner.bind(account, until))) return;
+    await owner.cap(until);
+    if (!(await ent.grace("alazy", key, until))) return stop();
+    return;
+  }
+  if (!(await owner.bind(account, end))) return;
+  await ent.recovered(key);
   // The account may have been deleted while this ran.
-  if (!(await ent.grant("alazy", until, { key }))) return stop();
+  if (!(await ent.grant("alazy", end, { key }))) return stop();
 }

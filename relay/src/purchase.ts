@@ -59,6 +59,14 @@ export class Purchase extends DurableObject<Cloudflare.Env> {
     await this.ctx.storage.setAlarm(kept.until);
   }
 
+  // A failed renewal shortens the time to its grace, whatever longer time was bound before.
+  async cap(until: number): Promise<void> {
+    const kept = await this.ctx.storage.get<Kept>("bound");
+    if (!kept || kept.until <= until) return;
+    await this.ctx.storage.put("bound", { ...kept, until });
+    await this.ctx.storage.setAlarm(Math.max(until, Date.now()));
+  }
+
   async state(): Promise<{ until: number; revoked: boolean; account?: string } | undefined> {
     const kept = await this.ctx.storage.get<Kept>("bound");
     return kept && kept.until > Date.now() ? { until: kept.until, revoked: Boolean(kept.revoked), account: kept.account } : undefined;

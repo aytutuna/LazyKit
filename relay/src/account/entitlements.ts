@@ -96,6 +96,16 @@ export class Entitlement extends DurableObject<Cloudflare.Env> {
     return Math.max(...PLANS.map((p) => kept[p] ?? 0), ...tied.map((g) => g.until));
   }
 
+  // Sets one purchase's time exactly, shorter or longer: what a failed renewal is given, counted from the failure.
+  async grace(plan: Plan, key: string, until: number): Promise<boolean> {
+    if (await this.closed()) return false;
+    const tied = (await this.ctx.storage.get<Record<string, Tied>>("k")) ?? {};
+    tied[key] = { plan, until };
+    await this.ctx.storage.put("k", tied);
+    await this.ctx.storage.setAlarm(Math.max(until, Date.now() + 1));
+    return true;
+  }
+
   // A tie the account holds now, whatever the plan, for telling a renewal from a second purchase.
   async tied(key: string): Promise<boolean> {
     return (await this.live(Date.now())).some((g) => g.key === key);
