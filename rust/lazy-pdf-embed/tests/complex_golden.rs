@@ -1,4 +1,4 @@
-// Lines and wraps set with the Noto fonts (testdata/pdf/fonts/noto) by rustybuzz. The reference has no output of its own
+// Lines and wraps set with the Noto fonts (testdata/pdf/fonts/noto) by HarfRust. The reference has no output of its own
 // for these: its Core takes the apps' shaper for them. The file was written by this test (REGENERATE=1) and checked by
 // eye and against HarfBuzz itself; glyphs are shown by name so that a change reads.
 
@@ -6,7 +6,7 @@ mod common;
 
 use common::{assert_lines, blank, golden, n, noto, points};
 use lazy_pdf_embed::{
-    BaseLevel, BuzzShaper, Embedder, FontFile, FontSource, FontStyles, LineShaper,
+    BaseLevel, Embedder, FontFile, FontSource, FontStyles, HarfShaper, LineShaper,
 };
 use lazy_pdf_fonts::TrueTypeFont;
 
@@ -44,7 +44,7 @@ fn dump(input: &str) -> String {
             let measure = TrueTypeFont::parse(&data, 0).unwrap();
             let names = TrueTypeFont::parse(&data, 0).unwrap();
             let shaper =
-                LineShaper::with_shaper(measure, Box::new(BuzzShaper::new(&data, 0).unwrap()));
+                LineShaper::with_shaper(measure, Box::new(HarfShaper::new(&data, 0).unwrap()));
             let line = shaper.shape(text, level(parts[2]));
             out += &format!("line {} {} {}\n", parts[1], parts[2], points(text));
             out += &format!(

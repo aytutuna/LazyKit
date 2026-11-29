@@ -1,4 +1,4 @@
-// Complex scripts set by rustybuzz with the Noto fonts of testdata/pdf/fonts/noto: what each script needs (joining,
+// Complex scripts set by HarfRust with the Noto fonts of testdata/pdf/fonts/noto: what each script needs (joining,
 // ligatures, conjuncts, reordering, marks), that text copied back is the logical text, and that a font without the
 // tables a script needs is not used for it.
 
@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use common::{OneFont, blank, layout, noto, page_with, script_font};
 use lazy_pdf_embed::{
-    BaseLevel, BuzzShaper, DrawFont, Embedder, FontFile, FontSource, FontStyles, LineShaper,
+    BaseLevel, DrawFont, Embedder, FontFile, FontSource, FontStyles, HarfShaper, LineShaper,
 };
 use lazy_pdf_fonts::{PdfFont, StandardFilters, TrueTypeFont};
 use lazy_pdf_syntax::Document;
@@ -27,7 +27,7 @@ fn shape(font: &str, text: &str) -> Vec<Glyph> {
     let data = noto(font);
     let shaper = LineShaper::with_shaper(
         TrueTypeFont::parse(&data, 0).unwrap(),
-        Box::new(BuzzShaper::new(&data, 0).unwrap()),
+        Box::new(HarfShaper::new(&data, 0).unwrap()),
     );
     let names = TrueTypeFont::parse(&data, 0).unwrap();
     shaper
@@ -342,7 +342,7 @@ fn accepts(scripts: &[&[u8; 4]], features: &[&[u8; 4]], text: &str) -> bool {
 fn a_font_needs_the_features_that_join_or_build_not_only_the_script_record() {
     let arabic = "\u{645}\u{631}\u{62D}\u{628}\u{627}";
     let devanagari = "\u{915}\u{94D}\u{937}";
-    // Features under DFLT are what rustybuzz uses for a script the font does not list.
+    // Features under DFLT are what HarfRust uses for a script the font does not list.
     assert!(accepts(&[b"DFLT"], &[b"fina", b"init", b"medi"], arabic));
     assert!(accepts(&[b"arab"], &[b"fina", b"init", b"medi"], arabic));
     assert!(accepts(&[b"dev2"], &[b"akhn", b"half"], devanagari));
@@ -363,7 +363,13 @@ fn a_piece_of_a_very_long_joining_word_is_never_drawn_as_a_box() {
     let source = OneFont(noto("SansArabic"));
     let mut doc = blank();
     let draw = Embedder::new(Some(&source))
-        .add(&mut doc, "Noto", FontStyles::REGULAR, &[word.clone()], true)
+        .add(
+            &mut doc,
+            "Noto",
+            FontStyles::REGULAR,
+            std::slice::from_ref(&word),
+            true,
+        )
         .unwrap();
     assert!(draw.missing().is_empty());
     let lines = draw.wrap(&word, 12.0, 60.0, None);

@@ -1,10 +1,11 @@
-//! Turning one run of text into positioned glyphs: the trait the line shaper calls, and the rustybuzz implementation
+//! Turning one run of text into positioned glyphs: the trait the line shaper calls, and the HarfRust implementation
 //! that joins Arabic and its relatives, builds Indic syllables and places marks.
 
-use rustybuzz::ttf_parser::Tag;
-use rustybuzz::{
-    BufferClusterLevel, BufferFlags, Direction, Face, Script as BuzzScript, UnicodeBuffer,
+use harfrust::{
+    Buffer, BufferFlags, ClusterLevel, Direction, Font, Script as HarfScript, ShapeOptions,
+    ShaperFont, Tag,
 };
+use ttf_parser::{Face, Tag as TtfTag};
 use unicode_script::{Script, UnicodeScript};
 
 use crate::line::ShapedGlyph;
@@ -23,35 +24,64 @@ pub trait Shaper: Send + Sync {
     fn supports(&self, text: &str) -> bool;
 }
 
-/// rustybuzz over the bytes of one font file.
-pub struct BuzzShaper {
+/// HarfRust over the bytes of one font file.
+pub struct HarfShaper {
     data: Vec<u8>,
     index: u32,
+    font: Font,
 }
 
-// A damaged font can trip an assertion in the parser; the file is then one that cannot be shaped, not a reason to stop.
+// A damaged font can still trip an assertion in a parser; the file is then one that cannot be shaped, not a reason to
+// stop. (Where panics abort, as on wasm32, only fonts the app knows may be shaped.)
 fn guarded<T>(work: impl FnOnce() -> Option<T>) -> Option<T> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).ok()?
 }
 
-impl BuzzShaper {
-    /// None when the file is not a font rustybuzz reads.
-    pub fn new(data: &[u8], collection_index: i64) -> Option<BuzzShaper> {
+// Where a panic aborts (wasm32) it cannot be caught, and a damaged font can make the parsers panic, so there only fonts
+// the app ships and knows are shaped: the SHA-256 of each file is on this list. The Noto fonts of the tests are the
+// starting entries; an app adds the fonts it bundles.
+const KNOWN_FONTS: &[&str] = &[
+    "bdff3e5659d67e67def05b33f749683b9376ae819d65d3dd62ac4640b3aaef48",
+    "b55c62ee531e3214da6c0701daecea89a52ba42db7d8206b92e6b51f397a3193",
+    "4e3c66638958c3e2ab5d37f47a8deb89fffeb7be9985c665a519bbc7ba762313",
+    "cdefaf8efd47045f6820928eba84db5bed7557539328952b5f828315485e02ee",
+    "10f9066fe5cedcaa41c17d471bcadc7fb22880ce81ff2c06578671768ff44fbb",
+    "c756efb2c40f754107d76fa4e401fc3b8b7edec5cc65db549d3d0236ac6d08a1",
+    "4440929bf1a47bb50179e8d8495641d208c63d607355e451f29ea2d3e5343290",
+    "3c0a186feb3c63c7f6d63e1511dcdc144e745ae09b98e217c83f3e317974f6f9",
+    "61cf814eec46b294d6ea4401ac295d0cecd5207bd2331dcc5a15e7301d30ee44",
+];
+
+fn is_known(data: &[u8]) -> bool {
+    use sha2::{Digest, Sha256};
+    let digest: String = Sha256::digest(data)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    KNOWN_FONTS.contains(&digest.as_str())
+}
+impl HarfShaper {
+    /// None when the file is not a font HarfRust reads.
+    pub fn new(data: &[u8], collection_index: i64) -> Option<HarfShaper> {
         let index = u32::try_from(collection_index).ok()?;
-        guarded(|| Face::from_slice(data, index).map(|_| ()))?;
-        Some(BuzzShaper {
+        if cfg!(target_arch = "wasm32") && !is_known(data) {
+            return None;
+        }
+        let font = guarded(|| Font::new(data.to_vec(), index))?;
+        Some(HarfShaper {
             data: data.to_vec(),
             index,
+            font,
         })
     }
 
     fn face(&self) -> Option<Face<'_>> {
-        Face::from_slice(&self.data, self.index)
+        Face::parse(&self.data, self.index).ok()
     }
 
     fn shape_run(&self, text: &str, right_to_left: bool) -> Option<Vec<ShapedGlyph>> {
-        let face = self.face()?;
-        let scale = 1000.0 / f64::from(face.units_per_em());
+        let shaper_font = ShaperFont::new(&self.font);
+        let scale = 1000.0 / f64::from(self.font.units_per_em());
         let direction = if right_to_left {
             Direction::RightToLeft
         } else {
@@ -60,10 +90,10 @@ impl BuzzShaper {
         let mut pieces = Vec::new();
         let mut unit = 0;
         for (start, end, script) in segments(text) {
-            let mut buffer = UnicodeBuffer::new();
+            let mut buffer = Buffer::new();
             for c in text[start..end].chars() {
                 if keep(c) {
-                    buffer.add(c, u32::try_from(unit).unwrap_or(u32::MAX));
+                    buffer.push(c as u32, u32::try_from(unit).unwrap_or(u32::MAX));
                 }
                 unit += c.len_utf16();
             }
@@ -71,21 +101,23 @@ impl BuzzShaper {
                 continue;
             }
             buffer.set_direction(direction);
-            if let Some(script) = buzz_script(script) {
-                buffer.set_script(script);
-            }
-            buffer.set_cluster_level(BufferClusterLevel::MonotoneCharacters);
+            buffer.set_script(harf_script(script));
+            buffer.set_cluster_level(ClusterLevel::MonotoneCharacters);
             buffer.set_flags(
                 BufferFlags::BEGINNING_OF_TEXT
                     | BufferFlags::END_OF_TEXT
                     | BufferFlags::REMOVE_DEFAULT_IGNORABLES
                     | BufferFlags::DO_NOT_INSERT_DOTTED_CIRCLE,
             );
-            let out = rustybuzz::shape(&face, &[], buffer);
-            let glyphs: Vec<ShapedGlyph> = out
+            // A buffer that could not grow or a misuse of the API is a run the font cannot shape.
+            harfrust::shape(&shaper_font, &mut buffer, ShapeOptions::new()).ok()?;
+            if !buffer.allocation_successful() {
+                return None;
+            }
+            let glyphs: Vec<ShapedGlyph> = buffer
                 .glyph_infos()
                 .iter()
-                .zip(out.glyph_positions())
+                .zip(buffer.glyph_positions())
                 .map(|(info, pos)| ShapedGlyph {
                     glyph: i64::from(info.glyph_id),
                     advance: f64::from(pos.x_advance) * scale,
@@ -104,7 +136,7 @@ impl BuzzShaper {
     }
 }
 
-impl Shaper for BuzzShaper {
+impl Shaper for HarfShaper {
     fn shape(&self, text: &str, right_to_left: bool) -> Option<Vec<ShapedGlyph>> {
         guarded(|| self.shape_run(text, right_to_left))
     }
@@ -164,13 +196,13 @@ pub(crate) fn segments(text: &str) -> Vec<(usize, usize, Script)> {
     segments
 }
 
-fn buzz_script(script: Script) -> Option<BuzzScript> {
+fn harf_script(script: Script) -> Option<HarfScript> {
     if script == Script::Common {
         return None;
     }
     let name = script.short_name().as_bytes();
     let tag: [u8; 4] = name.try_into().ok()?;
-    BuzzScript::from_iso15924_tag(Tag::from_bytes(&tag))
+    HarfScript::from_iso15924_tag(Tag::new(&tag))
 }
 
 // The OpenType script tags a font lists for the script, newest first, when the script needs substitution tables to be
@@ -201,7 +233,7 @@ fn needed_tags(script: Script) -> Option<&'static [&'static [u8; 4]]> {
     })
 }
 
-// Whether the font can set the script: its substitution tables list the script (or DFLT, which is what rustybuzz falls
+// Whether the font can set the script: its substitution tables list the script (or DFLT, which is what HarfRust falls
 // back to) with the features that do the work, or it is an Apple font with a morx table. A joining script needs its
 // final form and an initial or medial one; the others need any of the features that build a syllable.
 fn has_tables(face: &Face, script: Script) -> bool {
@@ -216,22 +248,26 @@ fn has_tables(face: &Face, script: Script) -> bool {
     };
     let found = tags
         .iter()
-        .find_map(|tag| gsub.scripts.index(Tag::from_bytes(tag)))
-        .or_else(|| gsub.scripts.index(Tag::from_bytes(b"DFLT")));
+        .find_map(|tag| gsub.scripts.index(TtfTag::from_bytes(tag)))
+        .or_else(|| gsub.scripts.index(TtfTag::from_bytes(b"DFLT")));
     let Some(system) = found
         .and_then(|i| gsub.scripts.get(i))
         .and_then(|s| s.default_language)
     else {
         return false;
     };
-    let listed: Vec<Tag> = system
+    let listed: Vec<TtfTag> = system
         .required_feature
         .into_iter()
         .chain(system.feature_indices)
         .filter_map(|i| gsub.features.get(i))
         .map(|f| f.tag)
         .collect();
-    let has = |names: &[&[u8; 4]]| names.iter().any(|n| listed.contains(&Tag::from_bytes(n)));
+    let has = |names: &[&[u8; 4]]| {
+        names
+            .iter()
+            .any(|n| listed.contains(&TtfTag::from_bytes(n)))
+    };
     if is_joining_script(script) {
         has(&[b"fina", b"fin2", b"fin3"]) && has(&[b"init", b"medi", b"med2"])
     } else {
@@ -274,4 +310,25 @@ fn is_joining_script(script: Script) -> bool {
             | Script::Adlam
             | Script::Hanifi_Rohingya
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_known_fonts_are_the_noto_files_of_the_test_data() {
+        let dir =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/pdf/fonts/noto");
+        let mut found = 0;
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|e| e == "ttf") {
+                assert!(is_known(&std::fs::read(&path).unwrap()), "{path:?}");
+                found += 1;
+            }
+        }
+        assert_eq!(found, KNOWN_FONTS.len());
+        assert!(!is_known(b"not a listed font"));
+    }
 }

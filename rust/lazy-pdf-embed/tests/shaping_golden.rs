@@ -4,7 +4,7 @@
 mod common;
 
 use common::{OneFont, assert_lines, blank, golden, n, points, script_font};
-use lazy_pdf_embed::{BaseLevel, BuzzShaper, Embedder, FontStyles, LineShaper};
+use lazy_pdf_embed::{BaseLevel, Embedder, FontStyles, HarfShaper, LineShaper};
 use lazy_pdf_fonts::TrueTypeFont;
 
 fn level(token: &str) -> BaseLevel {
@@ -23,7 +23,7 @@ fn dump(font: &[u8], input: &str, buzz: bool) -> String {
     let mut out = String::new();
     let measure = TrueTypeFont::parse(font, 0).unwrap();
     let shaper = if buzz {
-        LineShaper::with_shaper(measure, Box::new(BuzzShaper::new(font, 0).unwrap()))
+        LineShaper::with_shaper(measure, Box::new(HarfShaper::new(font, 0).unwrap()))
     } else {
         LineShaper::new(measure)
     };
@@ -106,9 +106,9 @@ fn lines_and_wraps_match_the_golden_file() {
 }
 
 #[test]
-fn rustybuzz_gives_the_same_lines_where_the_font_has_no_tables() {
+fn harfrust_gives_the_same_lines_where_the_font_has_no_tables() {
     // The script font has no substitution or positioning tables, so shaping it adds nothing to the cmap's glyphs, but
-    // for one thing: rustybuzz places the points of the Hebrew row (lines 42 and 43 of the output) over their letters
+    // for one thing: HarfRust places the points of the Hebrew row (lines 42 and 43 of the output) over their letters
     // by the shapes of the glyphs, drawn first and moved, where the cmap leaves them after the letter, unmoved.
     let actual = dump(&script_font(), &golden("shaping/lines-input.txt"), true);
     let expected = golden("shaping/lines-output.txt");

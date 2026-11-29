@@ -1,4 +1,4 @@
-// Fields filled and flattened in Arabic and Devanagari, set by rustybuzz in a Noto font (testdata/pdf/fonts/noto): the
+// Fields filled and flattened in Arabic and Devanagari, set by HarfRust in a Noto font (testdata/pdf/fonts/noto): the
 // text is drawn joined or built, and what a reader copies back is the text that was typed.
 
 mod common;

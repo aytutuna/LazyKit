@@ -1,4 +1,4 @@
-// Free text and stamps in Arabic and Devanagari, set by rustybuzz in a Noto font (testdata/pdf/fonts/noto): the
+// Free text and stamps in Arabic and Devanagari, set by HarfRust in a Noto font (testdata/pdf/fonts/noto): the
 // annotation is written and its appearance reads back as the text that was typed.
 
 mod common;

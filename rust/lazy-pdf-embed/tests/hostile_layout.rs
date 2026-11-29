@@ -4,7 +4,7 @@
 mod common;
 
 use common::{OneFont, blank, layout, script_font};
-use lazy_pdf_embed::{BaseLevel, BuzzShaper, DrawFont, Embedder, FontStyles, LineShaper, Shaper};
+use lazy_pdf_embed::{BaseLevel, DrawFont, Embedder, FontStyles, HarfShaper, LineShaper, Shaper};
 use lazy_pdf_fonts::TrueTypeFont;
 
 const MIXED: &str = "\u{645}\u{631}\u{62D}\u{628}\u{627} \u{915}\u{94D}\u{937}";
@@ -176,7 +176,7 @@ fn breaking_a_long_shaped_paragraph_takes_work_in_proportion_to_its_length() {
 // with the length of the text.
 static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-struct Counting(BuzzShaper);
+struct Counting(HarfShaper);
 
 impl Shaper for Counting {
     fn shape(&self, text: &str, rtl: bool) -> Option<Vec<lazy_pdf_embed::ShapedGlyph>> {
@@ -196,7 +196,7 @@ fn a_line_is_shaped_in_one_call_per_run() {
     let data = common::noto("SansArabic");
     let shaper = LineShaper::with_shaper(
         TrueTypeFont::parse(&data, 0).unwrap(),
-        Box::new(Counting(BuzzShaper::new(&data, 0).unwrap())),
+        Box::new(Counting(HarfShaper::new(&data, 0).unwrap())),
     );
     shaper.shape(
         &"\u{645}\u{631}\u{62D}\u{628}\u{627} ".repeat(500),
@@ -213,7 +213,7 @@ fn the_cache_of_shaped_lines_stays_within_its_bound() {
     let data = common::noto("SansArabic");
     let shaper = LineShaper::with_shaper(
         TrueTypeFont::parse(&data, 0).unwrap(),
-        Box::new(BuzzShaper::new(&data, 0).unwrap()),
+        Box::new(HarfShaper::new(&data, 0).unwrap()),
     );
     // The prefixes of a paragraph, as breaking it measures them.
     let mut line = String::new();

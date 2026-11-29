@@ -16,7 +16,7 @@ use crate::line::{BaseLevel, LineGlyph, LineShaper, ShapedLine};
 use crate::scripts::{
     has_arabic, has_hebrew, is_complex, is_invisible, needs_joining, needs_shaping,
 };
-use crate::shaper::BuzzShaper;
+use crate::shaper::HarfShaper;
 use crate::source::{FontFile, FontSource, FontStyles};
 use crate::text::replace_line_endings;
 
@@ -230,7 +230,7 @@ fn dedup_ignoring_case(names: &mut Vec<String>) {
 // font this layer can embed.
 fn try_font(file: &FontFile, texts: &[String]) -> Option<(EmbeddedFont, LineShaper)> {
     let measure = TrueTypeFont::parse(&file.data, file.collection_index)?;
-    let lines = match BuzzShaper::new(&file.data, file.collection_index) {
+    let lines = match HarfShaper::new(&file.data, file.collection_index) {
         Some(shaper) => LineShaper::with_shaper(measure, Box::new(shaper)),
         None => LineShaper::new(measure),
     };

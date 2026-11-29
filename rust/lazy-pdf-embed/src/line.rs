@@ -1,5 +1,5 @@
 //! A line of text turned into glyphs in display order: bidi levels (UAX 9), directional runs, each run shaped by the
-//! line's shaper (rustybuzz for an embedded font; without one, one glyph a code point from the font's cmap), and the
+//! line's shaper (HarfRust for an embedded font; without one, one glyph a code point from the font's cmap), and the
 //! runs put in order.
 
 use std::collections::{BTreeMap, HashMap};
