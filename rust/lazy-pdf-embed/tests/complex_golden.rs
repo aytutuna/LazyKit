@@ -120,3 +120,21 @@ fn lines_and_wraps_match_the_golden_file() {
     }
     assert_lines(&golden("shaping/complex-output.txt"), &actual);
 }
+
+// HarfBuzz itself, through hb-check.py (uharfbuzz), shapes the one-run lines of the input; the glyphs, advances, offsets
+// and clusters of ours are the same. That keeps the golden file from being only a snapshot of this code.
+#[test]
+fn lines_match_harfbuzz() {
+    let ours = dump(&golden("shaping/complex-input.txt"));
+    let ours: Vec<&str> = ours.lines().collect();
+    let theirs = golden("shaping/hb-output.txt");
+    let theirs: Vec<&str> = theirs.lines().collect();
+    assert!(theirs.len() >= 40);
+    for pair in theirs.chunks(2) {
+        let at = ours
+            .iter()
+            .position(|l| *l == pair[0])
+            .unwrap_or_else(|| panic!("no line {}", pair[0]));
+        assert_eq!(ours[at + 2], pair[1], "{}", pair[0]);
+    }
+}
