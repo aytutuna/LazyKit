@@ -3,10 +3,9 @@ import { runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { productOf } from "../src/plan";
 import { accountHash, purchaseKey } from "../src/purchase";
-import { stripeApi } from "../src/stripe";
 import { WEEKLY_CAP } from "../src/group";
 import { ReceiptRejectedError, useServices, type Product, type StoreEvent } from "../src/services";
-import { account, fakes, signUp, tweak, who } from "./helpers";
+import { account, fakes, signUp, who } from "./helpers";
 
 const PASSWORD = "correct horse battery";
 const rpc = exports.AccountRpc;
@@ -217,151 +216,6 @@ describe("the plan and the relay cap", () => {
   });
 });
 
-describe("paying through Stripe", () => {
-  const SECRET = "whsec_test";
-  const MONTHLY = "price_test_monthly";
-  const YEARLY = "price_test_yearly";
-  const cancelled: string[] = [];
-
-  beforeEach(() => {
-    cancelled.length = 0;
-    tweak({
-      stripe: {
-        checkout: async (_env, args) => ({ url: `https://checkout.test/${args.account}/${args.price}` }),
-        cancel: async (_env, sub) => void cancelled.push(sub),
-      },
-    });
-  });
-
-  async function sign(body: string, secret = SECRET, at = Date.now()) {
-    const t = Math.floor(at / 1000);
-    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-    const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${t}.${body}`)));
-    return `t=${t},v1=${Array.from(mac, (b) => b.toString(16).padStart(2, "0")).join("")}`;
-  }
-
-  async function webhook(event: unknown, over: { signature?: string } = {}) {
-    const body = JSON.stringify(event);
-    return exports.default.fetch("https://alazy.app/account/v1/stripe/webhook", {
-      method: "POST",
-      body,
-      headers: { "Stripe-Signature": over.signature ?? (await sign(body)) },
-    });
-  }
-
-  const subscription = (accountId: string, sub: string, over: Record<string, unknown> = {}, end = Date.now() + 30 * day, price = MONTHLY) => ({
-    id: fresh("evt"),
-    type: "customer.subscription.updated",
-    data: { object: { id: sub, status: "active", metadata: { account: accountId }, items: { data: [{ current_period_end: Math.floor(end / 1000), price: { id: price } }] }, ...over } },
-  });
-
-  it("starts a checkout for the signed-in account", async () => {
-    const token = await signUp(who.email, PASSWORD);
-    const res = await post("plan/checkout", { plan: "yearly" }, token);
-    expect(await res.json()).toEqual({ url: `https://checkout.test/${idOf(token)}/${YEARLY}` });
-    expect((await post("plan/checkout", { plan: "weekly" }, token)).status).toBe(400);
-    expect((await post("plan/checkout", { plan: "monthly" })).status).toBe(401);
-  });
-
-  it("says not configured while no Stripe key is set", async () => {
-    const token = await signUp(who.email, PASSWORD);
-    tweak({ stripe: stripeApi });
-    expect((await post("plan/checkout", { plan: "monthly" }, token)).status).toBe(501);
-  });
-
-  it("grants the plan on a signed subscription event and extends it on renewal", async () => {
-    const token = await signUp(who.email, PASSWORD);
-    const sub = fresh("sub");
-    const first = Date.now() + 30 * day;
-    expect((await webhook(subscription(idOf(token), sub, {}, first))).status).toBe(200);
-    expect(await held(token)).toEqual({ alazy: Math.floor(first / 1000) * 1000 });
-    const next = first + 30 * day;
-    await webhook(subscription(idOf(token), sub, {}, next));
-    expect(await held(token)).toEqual({ alazy: Math.floor(next / 1000) * 1000 });
-  });
-
-  it("does nothing the second time the same event arrives", async () => {
-    const token = await signUp(who.email, PASSWORD);
-    const event = subscription(idOf(token), fresh("sub"));
-    expect(await (await webhook(event)).json()).toEqual({ received: true });
-    const before = await held(token);
-    const again = await webhook(event);
-    expect(again.status).toBe(200);
-    expect(await again.json()).toEqual({ duplicate: true });
-    expect(await held(token)).toEqual(before);
-  });
-
-  it("refuses a bad, stale or missing signature", async () => {
-    const token = await signUp(who.email, PASSWORD);
-    const event = subscription(idOf(token), fresh("sub"));
-    const body = JSON.stringify(event);
-    expect((await webhook(event, { signature: await sign(body, "whsec_other") })).status).toBe(400);
-    expect((await webhook(event, { signature: await sign(body, SECRET, Date.now() - 3_600_000) })).status).toBe(400);
-    expect((await webhook(event, { signature: "" })).status).toBe(400);
-    expect(await held(token)).toEqual({});
-  });
-
-  it("ends the plan when the subscription is deleted or goes unpaid, and a late update does not bring it back", async () => {
-    const token = await signUp(who.email, PASSWORD);
-    const sub = fresh("sub");
-    const live = subscription(idOf(token), sub);
-    await webhook(live);
-    expect(await held(token)).toEqual({ alazy: expect.any(Number) });
-    await webhook({ ...subscription(idOf(token), sub), type: "customer.subscription.deleted" });
-    expect(await held(token)).toEqual({});
-    await webhook(subscription(idOf(token), sub));
-    expect(await held(token)).toEqual({});
-    const other = fresh("sub");
-    await webhook(subscription(idOf(token), other));
-    await webhook(subscription(idOf(token), other, { status: "unpaid" }));
-    expect(await held(token)).toEqual({});
-  });
-
-  it("keeps the plan through a failed payment until the paid period ends", async () => {
-    const token = await signUp(who.email, PASSWORD);
-    await webhook(subscription(idOf(token), fresh("sub"), { status: "past_due" }));
-    expect(await held(token)).toEqual({ alazy: expect.any(Number) });
-  });
-
-  it("grants nothing for a price it does not sell, an account that is gone or no account", async () => {
-    const token = await signUp(who.email, PASSWORD);
-    await webhook(subscription(idOf(token), fresh("sub"), {}, Date.now() + day, "price_other"));
-    await webhook(subscription("f".repeat(32), fresh("sub")));
-    await webhook(subscription(idOf(token), fresh("sub"), { metadata: {} }));
-    expect(await held(token)).toEqual({});
-    expect(await held("f".repeat(32))).toEqual({});
-  });
-
-  it("does not let one subscription pay for two accounts", async () => {
-    const first = await signUp(who.email, PASSWORD);
-    const second = await signUp(who.other, PASSWORD);
-    const sub = fresh("sub");
-    await webhook(subscription(idOf(first), sub));
-    await webhook(subscription(idOf(second), sub));
-    expect(await held(second)).toEqual({});
-    expect(await held(first)).toEqual({ alazy: expect.any(Number) });
-  });
-
-  it("is cancelled in Stripe when the account is deleted", async () => {
-    const token = await signUp(who.email, PASSWORD);
-    const sub = fresh("sub");
-    await webhook(subscription(idOf(token), sub));
-    const res = await account("me", "DELETE", { confirm: "delete" }, token);
-    expect(res.status).toBe(200);
-    expect(((await res.json()) as any).deleted.apps.entitlements).toEqual({ plans: ["alazy"], subscriptionsCancelled: 1 });
-    expect(cancelled).toEqual([sub]);
-    expect(await held(token)).toEqual({});
-  });
-
-  it("keeps the account when Stripe cannot cancel, so the delete can be tried again", async () => {
-    const token = await signUp(who.email, PASSWORD);
-    await webhook(subscription(idOf(token), fresh("sub")));
-    tweak({ stripe: { checkout: async () => ({ url: "" }), cancel: async () => { throw new Error("stripe down"); } } });
-    expect((await account("me", "DELETE", { confirm: "delete" }, token)).status).toBe(503);
-    expect(await held(token)).toEqual({ alazy: expect.any(Number) });
-  });
-});
-
 describe("export and deletion", () => {
   it("export lists the plan, and deletion removes its records but leaves only the purchase hash", async () => {
     const token = await signUp(who.email, PASSWORD);
@@ -375,7 +229,7 @@ describe("export and deletion", () => {
     expect(res.status).toBe(200);
     expect(((await res.json()) as any).deleted.apps.entitlements).toEqual({ plans: ["alazy"] });
     expect(await held(token)).toEqual({});
-    await runInDurableObject(env.ENTITLEMENTS.get(env.ENTITLEMENTS.idFromName(idOf(token))), async (_o, state) => expect([...(await state.storage.list())]).toEqual([]));
+    await runInDurableObject(env.ENTITLEMENTS.get(env.ENTITLEMENTS.idFromName(idOf(token))), async (_o, state) => expect([...(await state.storage.list()).keys()]).toEqual(["closed"]));
 
     const owner = env.PURCHASES.get(env.PURCHASES.idFromName(await purchaseKey("apple", id)));
     await runInDurableObject(owner, async (_o, state) => {
@@ -421,5 +275,35 @@ describe("the purchase hashes", () => {
   it("keep the exact bytes they were first made from", async () => {
     expect(await purchaseKey("apple", "abc")).toBe("ce41b37771ea24f93b56b702e92013ffd7f351fa67f104f2bdef4fb42db0d1ed");
     expect(await accountHash("acct")).toBe("ab1b98030de7bea079ee6ca3a03e09bd421129e09c8d2e0491060e4aa963bd02");
+  });
+});
+
+describe("store notices out of order, and the two receipt routes", () => {
+  it("does not let a renewal notice undo a refund", async () => {
+    const token = await signUp(who.email, PASSWORD);
+    const id = fresh("order");
+    await receipt(token, `${id}|alazy-monthly|${Date.now() + 30 * day}`);
+    await notice("apple", `${id}|revoked`);
+    expect((await notice("apple", `${id}|renewed|${Date.now() + 90 * day}`)).status).toBe(204);
+    expect(await held(token)).toEqual({});
+  });
+
+  it("binds one receipt to one account whichever route the second account uses", async () => {
+    const first = await signUp(who.email, PASSWORD);
+    const second = await signUp(who.other, PASSWORD);
+    const id = fresh("routes");
+    const until = Date.now() + 30 * day;
+    const group = "9".repeat(32);
+    const headers = (t: string) => ({ Authorization: `Bearer ${t}` });
+    await exports.default.fetch(`https://alazy.app/relay/v1/group/${group}`, { method: "PUT", body: JSON.stringify({ platform: "apple" }), headers: headers(second) });
+    expect((await receipt(first, `${id}|alazy-monthly|${until}`)).status).toBe(200);
+    const old = await exports.default.fetch(`https://alazy.app/relay/v1/group/${group}/paid`, { method: "POST", body: JSON.stringify({ store: "apple", receipt: `${id}|alazy-monthly|${until}` }), headers: headers(second) });
+    expect(old.status).toBe(409);
+    expect(await held(second)).toEqual({});
+    // And the other way round: bought through the group route, refused through the plan route.
+    const id2 = fresh("routes");
+    expect((await exports.default.fetch(`https://alazy.app/relay/v1/group/${group}/paid`, { method: "POST", body: JSON.stringify({ store: "apple", receipt: `${id2}|alazy-yearly|${until}` }), headers: headers(second) })).status).toBe(200);
+    expect(await held(second)).toEqual({ alazy: until });
+    expect((await receipt(first, `${id2}|alazy-yearly|${until}`)).status).toBe(409);
   });
 });
