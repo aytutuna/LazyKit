@@ -1,6 +1,6 @@
 import { readJson } from "./http";
 import { purchaseKey } from "./purchase";
-import { NotConfiguredError, ReceiptRejectedError, services, type Product, type Store } from "./services";
+import { NotConfiguredError, ReceiptRejectedError, services, type Product, type Store, type StripeSubscription } from "./services";
 import { accountService } from "./account/api";
 import { PAST_DUE_GRACE, type Plan, entitlementOf } from "./account/entitlements";
 import { RateLimiter } from "./ratelimit";
@@ -115,16 +115,11 @@ async function rawBody(req: Request): Promise<string | undefined> {
   return raw.length > MAX_EVENT ? undefined : raw;
 }
 
-interface StripeObject {
-  id?: string;
-  status?: string;
-  customer?: string | { id?: string };
+interface StripeObject extends StripeSubscription {
   charge?: string;
   refunded?: boolean;
-  current_period_end?: number;
-  latest_invoice?: string | { id?: string };
-  metadata?: { account?: string };
-  items?: { data?: { current_period_end?: number; price?: { id?: string } }[] };
+  subscription?: string | { id?: string };
+  parent?: { subscription_details?: { subscription?: string | { id?: string } } };
 }
 
 // Subscription events carry everything: the account (set on the subscription at checkout), the
@@ -148,6 +143,7 @@ async function stripeWebhook(req: Request, env: Cloudflare.Env): Promise<Respons
   const object = event.data?.object ?? {};
   const at = typeof event.created === "number" ? event.created * 1000 : Date.now();
   if (event.type.startsWith("customer.subscription.")) await subscription(env, event.type, object, at);
+  else if (event.type === "invoice.paid") await invoicePaid(env, object, at);
   else if (event.type === "charge.refunded" && object.refunded) await giveBack(env, object.id, true);
   else if (event.type === "charge.dispute.created" && typeof object.charge === "string") await giveBack(env, object.charge);
   await seen.take(Date.now() + EVENT_KEEP_MS);
@@ -169,6 +165,16 @@ async function giveBack(env: Cloudflare.Env, charge: string | undefined, ours = 
   await services().stripe.cancel(env, sub.id);
 }
 
+// A renewal is announced while its invoice is still open, and nothing says so again when it is paid
+// except the invoice: the subscription is read as Stripe has it now and run like an update.
+async function invoicePaid(env: Cloudflare.Env, invoice: StripeObject, at: number): Promise<void> {
+  const ref = invoice.parent?.subscription_details?.subscription ?? invoice.subscription;
+  const id = typeof ref === "string" ? ref : ref?.id;
+  if (!id) return;
+  const sub = await services().stripe.subscription(env, id);
+  if (sub) await subscription(env, "customer.subscription.updated", sub, at);
+}
+
 async function subscription(env: Cloudflare.Env, type: string, sub: StripeObject, at: number): Promise<void> {
   if (!sub.id) return;
   const key = await purchaseKey("stripe", sub.id);
@@ -178,7 +184,8 @@ async function subscription(env: Cloudflare.Env, type: string, sub: StripeObject
   const account = sub.metadata?.account;
   if (!account || !ID.test(account)) return;
   const ent = entitlementOf(env, account);
-  if (sub.status === "unpaid") return ent.end(key);
+  // Unpaid takes back the grace of a failed renewal, not time that was paid for.
+  if (sub.status === "unpaid") return owner.cap(await ent.end(key));
   if (!LIVE.includes(sub.status ?? "")) return;
 
   const item = sub.items?.data?.[0];
@@ -206,11 +213,11 @@ async function subscription(env: Cloudflare.Env, type: string, sub: StripeObject
   }
 
   if (failed) {
-    // Seven days from the first failure, whatever period Stripe has moved ahead to.
+    // Seven days from the first failure, and never less than what was already paid: a failed
+    // mid-period invoice cannot cut a paid year short.
     const until = (await ent.failedSince(key, at)) + PAST_DUE_GRACE;
     if (!(await owner.bind(account, until))) return;
-    await owner.cap(until);
-    if (!(await ent.grace("alazy", key, until))) return stop();
+    if (!(await ent.grant("alazy", until, { key, grace: true }))) return stop();
     return;
   }
   if (!(await owner.bind(account, end))) return;

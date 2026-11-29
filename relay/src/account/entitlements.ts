@@ -26,6 +26,8 @@ const CLOSED_MS = 3_600_000;
 interface Tied {
   plan: Plan;
   until: number;
+  // The part of `until` that was paid for; a failed renewal's grace runs beyond it. Absent means all of it.
+  paid?: number;
 }
 
 // One per account, named by the account id. The account service owns it: the relay and other
@@ -74,12 +76,15 @@ export class Entitlement extends DurableObject<Cloudflare.Env> {
   // A plan only ever runs longer: an older receipt arriving late changes nothing. With a purchase
   // key the grant follows that purchase: its renewals extend it and its refund ends it. Nothing is
   // granted to an account that has just been deleted, which answers undefined.
-  async grant(plan: Plan, until: number, tie?: { key: string }): Promise<Entitlements | undefined> {
+  async grant(plan: Plan, until: number, tie?: { key: string; grace?: boolean }): Promise<Entitlements | undefined> {
     if (await this.closed()) return undefined;
     if (tie) {
       const tied = (await this.ctx.storage.get<Record<string, Tied>>("k")) ?? {};
       for (const [k, g] of Object.entries(tied)) if (g.until <= Date.now()) delete tied[k];
-      tied[tie.key] = { plan, until: Math.max(until, tied[tie.key]?.until ?? 0) };
+      const was = tied[tie.key];
+      // A grace never makes paid time of itself, and never shortens time already paid.
+      const paid = tie.grace ? (was?.paid ?? was?.until ?? 0) : Math.max(until, was?.paid ?? was?.until ?? 0);
+      tied[tie.key] = { plan, until: Math.max(until, was?.until ?? 0), paid };
       await this.ctx.storage.put("k", tied);
     } else {
       const kept = (await this.ctx.storage.get<Entitlements>("s")) ?? {};
@@ -94,16 +99,6 @@ export class Entitlement extends DurableObject<Cloudflare.Env> {
     const kept = (await this.ctx.storage.get<Entitlements>("s")) ?? {};
     const tied = Object.values((await this.ctx.storage.get<Record<string, Tied>>("k")) ?? {});
     return Math.max(...PLANS.map((p) => kept[p] ?? 0), ...tied.map((g) => g.until));
-  }
-
-  // Sets one purchase's time exactly, shorter or longer: what a failed renewal is given, counted from the failure.
-  async grace(plan: Plan, key: string, until: number): Promise<boolean> {
-    if (await this.closed()) return false;
-    const tied = (await this.ctx.storage.get<Record<string, Tied>>("k")) ?? {};
-    tied[key] = { plan, until };
-    await this.ctx.storage.put("k", tied);
-    await this.ctx.storage.setAlarm(Math.max(until, Date.now() + 1));
-    return true;
   }
 
   // A tie the account holds now, whatever the plan, for telling a renewal from a second purchase.
@@ -135,12 +130,18 @@ export class Entitlement extends DurableObject<Cloudflare.Env> {
     await this.ctx.storage.put("late", late);
   }
 
-  // Ends one purchase's time at once without forbidding a later payment for it.
-  async end(key: string): Promise<void> {
+  // Takes back the time beyond what was paid for, without forbidding a later payment. Answers the
+  // paid time that is left, 0 for none.
+  async end(key: string): Promise<number> {
     const tied = (await this.ctx.storage.get<Record<string, Tied>>("k")) ?? {};
-    delete tied[key];
-    await this.ctx.storage.put("k", tied);
+    const g = tied[key];
     await this.recovered(key);
+    if (!g) return 0;
+    const paid = g.paid ?? g.until;
+    if (paid <= Date.now()) delete tied[key];
+    else tied[key] = { ...g, until: paid };
+    await this.ctx.storage.put("k", tied);
+    return Math.max(paid, 0);
   }
 
   async customer(): Promise<string | undefined> {

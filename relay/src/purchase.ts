@@ -59,7 +59,7 @@ export class Purchase extends DurableObject<Cloudflare.Env> {
     await this.ctx.storage.setAlarm(kept.until);
   }
 
-  // A failed renewal shortens the time to its grace, whatever longer time was bound before.
+  // An unpaid subscription keeps only the time that was paid for: the grace beyond it goes.
   async cap(until: number): Promise<void> {
     const kept = await this.ctx.storage.get<Kept>("bound");
     if (!kept || kept.until <= until) return;

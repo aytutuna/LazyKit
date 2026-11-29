@@ -1,4 +1,4 @@
-import { NotConfiguredError, type StripeApi } from "./services";
+import { NotConfiguredError, type StripeApi, type StripeSubscription } from "./services";
 
 // The version the code was written against, not the account's default.
 const API_VERSION = "2025-10-29.clover";
@@ -65,6 +65,15 @@ async function subscriptionsOf(env: Cloudflare.Env, customer: string) {
 }
 
 export const stripeApi: StripeApi = {
+  async subscription(env, id) {
+    try {
+      return await call<StripeSubscription>(env, "GET", `/v1/subscriptions/${encodeURIComponent(id)}`);
+    } catch (e) {
+      if (missing(e)) return undefined;
+      throw e;
+    }
+  },
+
   async customer(env, account) {
     // The same account gets the same customer, so a retry after a lost answer finds it.
     const made = await call<{ id: string }>(env, "POST", "/v1/customers", { metadata: { account } }, `customer-${account}`);

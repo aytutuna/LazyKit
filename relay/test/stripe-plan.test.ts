@@ -30,10 +30,12 @@ function fakeStripe() {
     checkouts: [] as { account: string; customer: string; price: string }[],
     charges: {} as Record<string, { id: string; status: string; account?: string }>,
     ours: new Set<string>(),
+    live: {} as Record<string, unknown>,
     failDrop: false,
     failCheckout: false,
   };
   const api: StripeApi = {
+    subscription: async (_e, id) => f.live[id] as any,
     customer: async (_e, acct) => {
       const id = `cus_${acct}`;
       if (!f.customers.includes(id)) f.customers.push(id);
@@ -226,14 +228,26 @@ describe("the webhook", () => {
     expect(await held(token)).toEqual({});
   });
 
-  it("ends the time of an unpaid subscription but takes the next payment on it", async () => {
+  it("takes back the grace of an unpaid subscription but takes the next payment on it", async () => {
     const token = await signUp(who.email, PASSWORD);
     const sub = fresh("sub");
-    await webhook(subscription(idOf(token), sub));
-    await webhook(subscription(idOf(token), sub, { status: "unpaid" }));
-    expect(await held(token)).toEqual({});
+    const paidEnd = Date.now() + day;
+    await webhook(subscription(idOf(token), sub, { end: paidEnd }));
+    await webhook(subscription(idOf(token), sub, { status: "past_due", paid: false, created: Date.now() - day }));
+    expect((await held(token)).alazy).toBeGreaterThan(paidEnd);
+    await webhook(subscription(idOf(token), sub, { status: "unpaid", paid: false }));
+    expect(await held(token)).toEqual({ alazy: seconds(paidEnd) });
     const end = Date.now() + 30 * day;
     await webhook(subscription(idOf(token), sub, { end }));
+    expect(await held(token)).toEqual({ alazy: seconds(end) });
+  });
+
+  it("does not end a paid period when the subscription goes unpaid", async () => {
+    const token = await signUp(who.email, PASSWORD);
+    const sub = fresh("sub");
+    const end = Date.now() + 200 * day;
+    await webhook(subscription(idOf(token), sub, { end }));
+    await webhook(subscription(idOf(token), sub, { status: "unpaid", paid: false }));
     expect(await held(token)).toEqual({ alazy: seconds(end) });
   });
 
@@ -266,13 +280,41 @@ describe("the webhook", () => {
     expect(await held(token)).toEqual({ alazy: seconds(next) });
   });
 
-  it("lowers a longer time to the grace when the renewal fails", async () => {
+  it("keeps a paid year when a mid-period invoice fails", async () => {
     const token = await signUp(who.email, PASSWORD);
     const sub = fresh("sub");
-    await webhook(subscription(idOf(token), sub, { end: Date.now() + 30 * day }));
-    const failed = Date.now();
-    await webhook(subscription(idOf(token), sub, { status: "past_due", paid: false, created: failed }));
-    expect(await held(token)).toEqual({ alazy: seconds(failed) + PAST_DUE_GRACE });
+    const end = Date.now() + 300 * day;
+    await webhook(subscription(idOf(token), sub, { end, price: YEARLY }));
+    await webhook(subscription(idOf(token), sub, { status: "past_due", paid: false, created: Date.now(), end, price: YEARLY }));
+    expect(await held(token)).toEqual({ alazy: seconds(end) });
+  });
+
+  it("extends the plan when the renewal's invoice is paid after the period was announced", async () => {
+    const token = await signUp(who.email, PASSWORD);
+    const sub = fresh("sub");
+    const first = Date.now() + 2 * day;
+    await webhook(subscription(idOf(token), sub, { end: first }));
+    // At renewal: the new period arrives while the invoice is open.
+    const next = first + 30 * day;
+    await webhook(subscription(idOf(token), sub, { end: next, paid: false }));
+    expect(await held(token)).toEqual({ alazy: seconds(first) });
+    // An hour later the payment goes through and only the invoice says so.
+    stripe.f.live[sub] = subscription(idOf(token), sub, { end: next }).data.object;
+    const paid = { id: fresh("evt"), type: "invoice.paid", created: Math.floor(Date.now() / 1000), data: { object: { id: "in_paid_1", parent: { subscription_details: { subscription: sub } } } } };
+    expect((await webhook(paid)).status).toBe(200);
+    expect(await held(token)).toEqual({ alazy: seconds(next) });
+    // The older kind of invoice names its subscription directly.
+    const again = { ...paid, id: fresh("evt"), data: { object: { id: "in_paid_1", subscription: sub } } };
+    expect((await webhook(again)).status).toBe(200);
+    expect(await held(token)).toEqual({ alazy: seconds(next) });
+  });
+
+  it("ignores an invoice that belongs to no subscription or one Stripe no longer has", async () => {
+    const token = await signUp(who.email, PASSWORD);
+    for (const object of [{ id: "in_paid_x" }, { id: "in_paid_y", subscription: "sub_gone" }]) {
+      expect((await webhook({ id: fresh("evt"), type: "invoice.paid", created: 1, data: { object } })).status).toBe(200);
+    }
+    expect(await held(token)).toEqual({});
   });
 
   it("grants nothing for a price it does not sell or no account", async () => {

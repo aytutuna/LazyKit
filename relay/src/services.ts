@@ -30,7 +30,20 @@ export interface StoreEvent {
   until?: number;
 }
 
+// The parts of a Stripe subscription the service reads.
+export interface StripeSubscription {
+  id?: string;
+  status?: string;
+  customer?: string | { id?: string };
+  current_period_end?: number;
+  latest_invoice?: string | { id?: string };
+  metadata?: { account?: string };
+  items?: { data?: { current_period_end?: number; price?: { id?: string } }[] };
+}
+
 export interface StripeApi {
+  // A subscription as Stripe has it now.
+  subscription(env: Cloudflare.Env, id: string): Promise<StripeSubscription | undefined>;
   // The Stripe customer of an account, made once.
   customer(env: Cloudflare.Env, account: string): Promise<string>;
   // A subscription Checkout Session for the customer, after expiring any still open; resolves to the page to send the buyer to.
@@ -107,6 +120,7 @@ const notConfigured: Services = {
     },
   },
   stripe: {
+    subscription: (env, id) => stripeApi.subscription(env, id),
     customer: (env, account) => stripeApi.customer(env, account),
     checkout: (env, args) => stripeApi.checkout(env, args),
     portal: (env, customer) => stripeApi.portal(env, customer),
