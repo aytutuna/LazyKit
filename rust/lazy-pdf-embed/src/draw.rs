@@ -220,6 +220,18 @@ impl DrawFont {
         let mut lines: Vec<String> = Vec::new();
         for paragraph in replace_line_endings(text, "\n").split('\n') {
             let first = lines.len();
+            if paragraph.len() > LONG_PARAGRAPH {
+                // The width of shaped text is the sum of its glyphs' too, whatever the order they are drawn in.
+                lines.extend(wrap_sums(
+                    paragraph,
+                    size,
+                    max_width,
+                    |t| self.width(t, 1000.0),
+                    true,
+                ));
+                self.direct_paragraph(&mut lines, first, paragraph, right_to_left);
+                continue;
+            }
             let mut line = String::new();
             for word in paragraph.split(' ') {
                 let joined = if line.is_empty() {
@@ -245,12 +257,22 @@ impl DrawFont {
                 }
             }
             lines.push(line.trim_end().to_string());
-            if self.is_embedded() && (right_to_left.is_some() || needs_bidi(paragraph)) {
-                let rtl = right_to_left.unwrap_or_else(|| self.is_right_to_left(paragraph));
-                self.direct(&mut lines, first, rtl);
-            }
+            self.direct_paragraph(&mut lines, first, paragraph, right_to_left);
         }
         lines
+    }
+
+    fn direct_paragraph(
+        &self,
+        lines: &mut [String],
+        first: usize,
+        paragraph: &str,
+        right_to_left: Option<bool>,
+    ) {
+        if self.is_embedded() && (right_to_left.is_some() || needs_bidi(paragraph)) {
+            let rtl = right_to_left.unwrap_or_else(|| self.is_right_to_left(paragraph));
+            self.direct(lines, first, rtl);
+        }
     }
 
     fn direct(&self, lines: &mut [String], first: usize, right_to_left: bool) {
@@ -270,6 +292,65 @@ impl DrawFont {
     pub fn is_right_to_left(&self, text: &str) -> bool {
         needs_bidi(text) && BidiParagraph::new(text, None).level == 1
     }
+}
+
+/// A paragraph longer than this is broken by adding up the widths of its words, which is linear in its length; shorter
+/// ones are measured as the reference does, each joined line as one text.
+pub const LONG_PARAGRAPH: usize = 4000;
+
+/// Breaks one paragraph at spaces, a word wider than `max_width` at the character, adding the widths of words and
+/// spaces up instead of measuring each joined line again. `width_of(text)` is the width of the text at size 1000, that
+/// is in 1/1000 em; only for text that needs no shaping, whose widths are sums.
+pub fn wrap_sums(
+    paragraph: &str,
+    size: f64,
+    max_width: f64,
+    width_of: impl Fn(&str) -> f64,
+    trim: bool,
+) -> Vec<String> {
+    let space = width_of(" ");
+    let fits = |units: f64| units * size / 1000.0 <= max_width;
+    let ended = |line: String| {
+        if trim {
+            line.trim_end().to_string()
+        } else {
+            line
+        }
+    };
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    let mut line_units = 0.0;
+    for word in paragraph.split(' ') {
+        let word_units = width_of(word);
+        let joined = if line.is_empty() {
+            word_units
+        } else {
+            line_units + space + word_units
+        };
+        if fits(joined) {
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(word);
+            line_units = joined;
+            continue;
+        }
+        if !line.is_empty() {
+            lines.push(ended(std::mem::take(&mut line)));
+            line_units = 0.0;
+        }
+        for c in word.chars() {
+            let w = width_of(c.encode_utf8(&mut [0; 4]));
+            if !line.is_empty() && !fits(line_units + w) {
+                lines.push(std::mem::take(&mut line));
+                line_units = 0.0;
+            }
+            line.push(c);
+            line_units += w;
+        }
+    }
+    lines.push(ended(line));
+    lines
 }
 
 fn char_at_unit(text: &str, unit: usize) -> Option<char> {

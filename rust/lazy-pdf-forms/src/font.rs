@@ -219,6 +219,16 @@ impl FormFont {
     fn wrap_measured(&self, text: &str, size: f64, max_width: f64) -> Vec<String> {
         let mut lines = Vec::new();
         for paragraph in line_ends_to_lf(text).split('\n') {
+            if paragraph.len() > lazy_pdf_embed::LONG_PARAGRAPH && !needs_bidi(paragraph) {
+                lines.extend(lazy_pdf_embed::wrap_sums(
+                    paragraph,
+                    size,
+                    max_width,
+                    |t| self.width(t, 1000.0),
+                    false,
+                ));
+                continue;
+            }
             let mut line = String::new();
             for word in paragraph.split(' ') {
                 let joined = if line.is_empty() {

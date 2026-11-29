@@ -12,7 +12,7 @@ mod show;
 mod source;
 mod text;
 
-pub use draw::DrawFont;
+pub use draw::{DrawFont, LONG_PARAGRAPH, wrap_sums};
 pub use embedder::{Embedder, Prepared};
 pub use line::{BaseLevel, LineGlyph, LineShaper, ShapedGlyph, ShapedLine, cmap_shape};
 pub use scripts::{
