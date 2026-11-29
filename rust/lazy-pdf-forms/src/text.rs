@@ -18,3 +18,5 @@ pub fn at_most(max: &str) -> String {
 
 pub const NO_FONT: &str = "No font can draw this text. Choose another font.";
 pub const DYNAMIC_XFA: &str = "This is a dynamic XFA form. Lazy PDF cannot fill it.";
+
+pub const NOT_A_FIELD: &str = "This field is not part of the form.";

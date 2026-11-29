@@ -95,28 +95,40 @@ impl FormFont {
     }
 
     /// Lines no wider than `max_width`: broken at spaces and newlines, a word wider than the box at the character.
+    /// Widths add up character by character, so each word is measured once.
     pub fn wrap(&self, text: &str, size: f64, max_width: f64) -> Vec<String> {
+        let space = self.width(" ", size);
         let mut lines = Vec::new();
         for paragraph in line_ends_to_lf(text).split('\n') {
             let mut line = String::new();
+            let mut line_width = 0.0;
             for word in paragraph.split(' ') {
+                let word_width = self.width(word, size);
                 let joined = if line.is_empty() {
-                    word.to_string()
+                    word_width
                 } else {
-                    format!("{line} {word}")
+                    line_width + space + word_width
                 };
-                if self.width(&joined, size) <= max_width {
-                    line = joined;
+                if joined <= max_width {
+                    if !line.is_empty() {
+                        line.push(' ');
+                    }
+                    line.push_str(word);
+                    line_width = joined;
                     continue;
                 }
                 if !line.is_empty() {
                     lines.push(std::mem::take(&mut line));
+                    line_width = 0.0;
                 }
                 for c in word.chars() {
-                    if !line.is_empty() && self.width(&format!("{line}{c}"), size) > max_width {
+                    let w = self.width(c.encode_utf8(&mut [0; 4]), size);
+                    if !line.is_empty() && line_width + w > max_width {
                         lines.push(std::mem::take(&mut line));
+                        line_width = 0.0;
                     }
                     line.push(c);
+                    line_width += w;
                 }
             }
             lines.push(line);

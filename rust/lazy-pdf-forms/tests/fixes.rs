@@ -343,3 +343,108 @@ fn a_form_that_allows_neither_filling_nor_annotating_says_so() {
     assert!(form.can_fill(&fill_only));
     assert!(!lazy_pdf_annots::annotation::can_annotate(&fill_only));
 }
+
+#[test]
+fn a_list_box_with_a_tiny_font_is_drawn() {
+    let bytes = one_field(
+        "<</Type /Annot /Subtype /Widget /FT /Ch /T (l) /DA (/Helv 0.000000000000000000000001 Tf 0 g) /Opt [(a) (b)] /Rect [50 0 250 700] /P 3 0 R>>",
+        &[],
+    );
+    let mut doc = open(bytes);
+    let mut form = Form::read(&mut doc);
+    form.set_value(&mut doc, "l", Some("b")).unwrap();
+}
+
+#[test]
+fn a_long_multiline_text_is_wrapped_in_one_pass() {
+    let bytes = one_field(
+        "<</Type /Annot /Subtype /Widget /FT /Tx /Ff 4096 /T (m) /DA (/Helv 10 Tf 0 g) /Rect [0 0 90000000 700] /P 3 0 R>>",
+        &[],
+    );
+    let mut doc = open(bytes);
+    let mut form = Form::read(&mut doc);
+    let text = "a ".repeat(60_000);
+    let started = std::time::Instant::now();
+    form.set_value(&mut doc, "m", Some(&text)).unwrap();
+    // Measuring each joined line again took minutes; once per word takes a fraction of a second.
+    assert!(started.elapsed().as_secs() < 20);
+}
+
+#[test]
+fn an_element_with_many_attributes_and_a_huge_document_are_handled() {
+    let attrs: String = (0..60_000).map(|i| format!(" a{i}=\"\"")).collect();
+    let started = std::time::Instant::now();
+    lazy_pdf_annots::xml::parse_fragment(&format!("<p{attrs}/>")).unwrap();
+    assert!(started.elapsed().as_secs() < 20);
+    let dup = format!("<p{attrs} a7=\"\"/>");
+    assert!(lazy_pdf_annots::xml::parse_fragment(&dup).is_err());
+    let huge = format!("<a>{}</a>", " ".repeat((64 << 20) + 1));
+    assert!(lazy_pdf_annots::xml::parse_document(&huge).is_err());
+}
+
+#[test]
+fn changing_an_export_value_adds_no_empty_down_appearance() {
+    let mut doc = common::fixtures::open_standard();
+    let mut form = Form::read(&mut doc);
+    let agree = form.find_all("agree")[0];
+    form.set_export_value(&mut doc, agree, 0, "Accepted")
+        .unwrap();
+    let widget = doc.get(22).unwrap().as_dict().unwrap().clone();
+    let ap = lazy_pdf_annots::util::dict(&mut doc, &widget, "AP").unwrap();
+    assert!(!ap.contains_key("D"), "{ap}");
+}
+
+#[test]
+fn a_partial_flatten_updates_a_direct_acroform() {
+    let mut pdf = common::pdf::TestPdf::new();
+    pdf.obj(
+        1,
+        "<</Type /Catalog /Pages 2 0 R /AcroForm <</Fields [20 0 R 21 0 R] /CO [20 0 R 21 0 R] /DA (/Helv 0 Tf 0 g) /DR <</Font <</Helv 11 0 R>>>>>>>>",
+    );
+    pdf.obj(
+        2,
+        "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>",
+    );
+    pdf.obj(3, "<</Type /Page /Parent 2 0 R /Annots [20 0 R 21 0 R]>>");
+    pdf.obj(
+        11,
+        "<</Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding>>",
+    );
+    pdf.obj(
+        20,
+        "<</Type /Annot /Subtype /Widget /FT /Tx /T (a) /V (x) /Rect [50 700 250 720] /P 3 0 R>>",
+    );
+    pdf.obj(
+        21,
+        "<</Type /Annot /Subtype /Widget /FT /Tx /T (b) /Rect [50 600 250 620] /P 3 0 R>>",
+    );
+    let mut doc = open(pdf.finish());
+    let mut form = Form::read(&mut doc);
+    let first = form.find_all("a")[0];
+    form.flatten(&mut doc, Some(&[first])).unwrap();
+    let catalog = doc.get(1).unwrap().as_dict().unwrap().clone();
+    let acro = lazy_pdf_annots::util::dict(&mut doc, &catalog, "AcroForm").unwrap();
+    assert_eq!(acro.get("Fields").unwrap().to_string(), "[21 0 R]");
+    assert_eq!(acro.get("CO").unwrap().to_string(), "[21 0 R]");
+}
+
+#[test]
+fn a_field_or_widget_that_is_not_there_is_an_error() {
+    let mut doc = common::fixtures::open_standard();
+    let mut form = Form::read(&mut doc);
+    assert!(form.text_look(999).is_none());
+    assert!(form.set_font(&mut doc, 999, "Helv").is_err());
+    assert!(form.set_font_size(&mut doc, 999, 10.0).is_err());
+    assert!(form.set_text_color(&mut doc, 999, &[0.0]).is_err());
+    let agree = form.find_all("agree")[0];
+    assert!(form.set_export_value(&mut doc, agree, 9, "x").is_err());
+    assert!(form.set_export_value(&mut doc, 999, 0, "x").is_err());
+    assert_eq!(
+        form.flatten(&mut doc, Some(&[999])),
+        Err(lazy_pdf_forms::FormError::NotAField)
+    );
+    assert_eq!(
+        form.regenerate(&mut doc, Some(&[999])),
+        Err(lazy_pdf_forms::FormError::NotAField)
+    );
+}

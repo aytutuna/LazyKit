@@ -45,13 +45,14 @@ fn da_string(font: &str, size: f64, color: &[f64]) -> String {
 }
 
 impl Form {
-    pub fn text_look(&self, index: usize) -> TextLook {
-        let parsed = default_appearance::parse(self.fields[index].default_appearance.as_deref());
-        TextLook {
+    pub fn text_look(&self, index: usize) -> Option<TextLook> {
+        let parsed =
+            default_appearance::parse(self.fields.get(index)?.default_appearance.as_deref());
+        Some(TextLook {
             font: parsed.font.unwrap_or_else(|| "Helv".into()),
             size: parsed.size.unwrap_or(0.0),
             color: parsed.color.unwrap_or_else(|| vec![0.0]),
-        }
+        })
     }
 
     /// Sets the font of the field's text to a name in /DR /Font or one of the standard names (Helv, TiRo, Cour and
@@ -62,7 +63,7 @@ impl Form {
         index: usize,
         font: &str,
     ) -> Result<(), StyleError> {
-        self.require(doc)?;
+        self.require(doc, index)?;
         let known = default_appearance::is_standard(font)
             || acro_form(doc)
                 .and_then(|a| util::dict(doc, &a, "DR"))
@@ -83,7 +84,7 @@ impl Form {
         index: usize,
         size: f64,
     ) -> Result<(), StyleError> {
-        self.require(doc)?;
+        self.require(doc, index)?;
         if !(0.0..=200.0).contains(&size) {
             return Err(StyleError::Refused(
                 "The text size must be from 0 to 200 points.".into(),
@@ -100,7 +101,7 @@ impl Form {
         index: usize,
         color: &[f64],
     ) -> Result<(), StyleError> {
-        self.require(doc)?;
+        self.require(doc, index)?;
         if !matches!(color.len(), 1 | 3 | 4) || color.iter().any(|n| !(0.0..=1.0).contains(n)) {
             return Err(StyleError::Refused(
                 "A color is one, three or four numbers from 0 to 1.".into(),
@@ -109,7 +110,10 @@ impl Form {
         self.restyle(doc, index, None, None, Some(color))
     }
 
-    fn require(&self, doc: &mut Document) -> Result<(), StyleError> {
+    fn require(&self, doc: &mut Document, index: usize) -> Result<(), StyleError> {
+        if index >= self.fields.len() {
+            return Err(FormError::NotAField.into());
+        }
         if doc.has_xfa() && self.fields.is_empty() {
             return Err(FormError::DynamicXfa.into());
         }
@@ -169,8 +173,11 @@ impl Form {
         widget_index: usize,
         export: &str,
     ) -> Result<(), StyleError> {
-        self.require(doc)?;
+        self.require(doc, index)?;
         let field = self.fields[index].clone();
+        if widget_index >= field.widgets.len() {
+            return Err(FormError::NotAField.into());
+        }
         if !matches!(field.kind, FieldKind::CheckBox | FieldKind::Radio) {
             return Err(StyleError::Refused(
                 "Only a check box or radio button has an export value.".into(),
@@ -230,6 +237,9 @@ impl Form {
                     continue;
                 };
                 for key in ["N", "D"] {
+                    if !has_states(doc, n, key) {
+                        continue;
+                    }
                     util::edit_path(doc, n, &["AP", key], |states| {
                         if let Some(state) = states.get(&old).cloned() {
                             states.remove(&old);
@@ -265,4 +275,22 @@ impl Form {
         self.refresh(doc);
         Ok(())
     }
+}
+
+// Whether the widget has a dictionary of appearance states under /AP and the key.
+fn has_states(doc: &mut Document, number: u32, key: &str) -> bool {
+    let Some(d) = doc
+        .get(number)
+        .as_deref()
+        .and_then(|o| o.as_dict())
+        .cloned()
+    else {
+        return false;
+    };
+    let Some(ap) = util::dict(doc, &d, "AP") else {
+        return false;
+    };
+    ap.get(key)
+        .and_then(|v| doc.resolve(v).map(|r| r.into_shared()))
+        .is_some_and(|o| matches!(&*o, Object::Dict(_)))
 }

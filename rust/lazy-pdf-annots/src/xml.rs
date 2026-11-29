@@ -80,6 +80,8 @@ impl Element {
 }
 
 const MAX_DEPTH: usize = 256;
+/// The bytes of a document the reader takes, as the reference's limit of 64 million characters.
+const MAX_DOCUMENT: usize = 64 << 20;
 const MAX_NODES: usize = 4_000_000;
 
 /// The text of a file as the reader decodes it: a byte order mark decides between UTF-8 and UTF-16, else UTF-8.
@@ -114,6 +116,9 @@ pub fn decode(bytes: &[u8]) -> Result<String, XmlError> {
 
 /// A document: one root element, with comments and processing instructions around it.
 pub fn parse_document(text: &str) -> Result<Element, XmlError> {
+    if text.len() > MAX_DOCUMENT {
+        return error("the document is too long");
+    }
     let nodes = Reader::new(text).run(false)?;
     let mut root = None;
     for node in nodes {
@@ -496,6 +501,7 @@ impl Reader {
         self.at += 1;
         let qname = self.name()?;
         let mut raw: Vec<(String, String)> = Vec::new();
+        let mut names = std::collections::HashSet::new();
         loop {
             let spaced = self.skip_space();
             match self.peek() {
@@ -509,7 +515,7 @@ impl Reader {
                     self.at += 1;
                     self.skip_space();
                     let value = self.attribute_value()?;
-                    if raw.iter().any(|(n, _)| *n == name) {
+                    if !names.insert(name.clone()) {
                         return error("duplicate attribute");
                     }
                     raw.push((name, value));
@@ -583,12 +589,9 @@ impl Reader {
                 value,
             });
         }
-        for (i, a) in attrs.iter().enumerate() {
-            if !a.ns.is_empty()
-                && attrs[..i]
-                    .iter()
-                    .any(|b| b.ns == a.ns && b.local == a.local)
-            {
+        let mut qualified = std::collections::HashSet::new();
+        for a in &attrs {
+            if !a.ns.is_empty() && !qualified.insert((a.ns.as_str(), a.local.as_str())) {
                 return error("duplicate attribute");
             }
         }

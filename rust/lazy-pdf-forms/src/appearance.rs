@@ -483,8 +483,8 @@ fn list_box(
     if let Some(&first) = selected.first() {
         if first < top {
             top = first;
-        } else if first >= top + visible {
-            top = first - visible + 1;
+        } else if first >= top.saturating_add(visible) {
+            top = first.saturating_sub(visible).saturating_add(1);
         }
     }
     top = top.clamp(0, (count - visible).max(0));
@@ -499,7 +499,7 @@ fn list_box(
     }
     let mut lines: Vec<Placed> = Vec::new();
     let mut i = top;
-    while i < count && i < top + visible + 1 {
+    while i < count && i < top.saturating_add(visible).saturating_add(1) {
         let row_top = look.height() - pad - (i - top) as f64 * row;
         if selected.contains(&i) && c.color(Some(&SELECTION), false) {
             c.w.rect(inset, row_top - row, look.width() - 2.0 * inset, row)

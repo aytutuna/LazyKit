@@ -16,6 +16,8 @@ use crate::scripts::{self, FormScript};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum FormError {
+    /// The field or widget asked for is not in the form.
+    NotAField,
     /// No font of the form can show the text, and adding one is not done by this layer yet.
     NoFont,
     /// An XFA form that exists only as XFA; there is nothing here to fill.
@@ -27,6 +29,7 @@ impl std::fmt::Display for FormError {
         match self {
             FormError::NoFont => f.write_str(crate::text::NO_FONT),
             FormError::DynamicXfa => f.write_str(crate::text::DYNAMIC_XFA),
+            FormError::NotAField => f.write_str(crate::text::NOT_A_FIELD),
         }
     }
 }
@@ -406,6 +409,9 @@ impl Form {
         fields: Option<&[usize]>,
     ) -> Result<(), FormError> {
         self.require_fillable(doc)?;
+        if fields.is_some_and(|f| f.iter().any(|i| *i >= self.fields.len())) {
+            return Err(FormError::NotAField);
+        }
         let chosen: Vec<usize> = fields
             .map(<[usize]>::to_vec)
             .unwrap_or_else(|| (0..self.fields.len()).collect())

@@ -9,7 +9,7 @@ use lazy_pdf_syntax::{Document, Object};
 
 use crate::csv;
 use crate::fill::{FormError, catalog_number};
-use crate::model::{Field, FieldKind, Form, acro_form, flag};
+use crate::model::{Field, FieldKind, Form, flag};
 
 // The nesting stays as deep as the FDF reader reads; the rest of a longer name is kept as one part, so the name joins
 // back whole.
@@ -147,6 +147,9 @@ impl Form {
     ) -> Result<usize, FormError> {
         if doc.has_xfa() && self.fields.is_empty() {
             return Err(FormError::DynamicXfa);
+        }
+        if fields.is_some_and(|f| f.iter().any(|i| *i >= self.fields.len())) {
+            return Err(FormError::NotAField);
         }
         let chosen: Vec<usize> = fields
             .map(<[usize]>::to_vec)
@@ -307,21 +310,14 @@ fn remove_field(doc: &mut Document, field: &Field) {
     let Some(number) = field.number else {
         return;
     };
-    let acro_holder = acro_holder(doc);
-    if let Some(acro) = acro_holder {
-        remove_ref_from_array(doc, acro, "CO", number);
-    }
+    remove_from_acro(doc, "CO", number);
     let mut parent = match field.dict.get("Parent") {
         Some(Object::Ref(r)) => Some(r.number),
         _ => None,
     };
     match parent {
         Some(p) => remove_ref_from_array(doc, p, "Kids", number),
-        None => {
-            if let Some(acro) = acro_holder {
-                remove_ref_from_array(doc, acro, "Fields", number);
-            }
-        }
+        None => remove_from_acro(doc, "Fields", number),
     }
     doc.delete(number);
     // A parent left without kids goes too, and so on up.
@@ -340,11 +336,7 @@ fn remove_field(doc: &mut Document, field: &Field) {
             });
         match up {
             Some(u) => remove_ref_from_array(doc, u, "Kids", p),
-            None => {
-                if let Some(acro) = acro_holder {
-                    remove_ref_from_array(doc, acro, "Fields", p);
-                }
-            }
+            None => remove_from_acro(doc, "Fields", p),
         }
         doc.delete(p);
         parent = up;
@@ -352,17 +344,45 @@ fn remove_field(doc: &mut Document, field: &Field) {
     }
 }
 
-// The object that holds the AcroForm entries: its own object, or the catalog when it is written there.
-fn acro_holder(doc: &mut Document) -> Option<u32> {
-    let _ = acro_form(doc)?;
-    let root = catalog_number(doc)?;
-    match doc
+// Takes the reference out of an array of the AcroForm (/Fields, /CO), whether the form is an object of its own or
+// written inside the catalog, and the array written in it or an object of its own.
+fn remove_from_acro(doc: &mut Document, key: &str, target: u32) {
+    let Some(root) = catalog_number(doc) else {
+        return;
+    };
+    let entry = doc
         .get(root)
         .as_deref()
-        .and_then(|o| o.as_dict())?
-        .get("AcroForm")
-    {
-        Some(Object::Ref(r)) => Some(r.number),
-        _ => None,
+        .and_then(|o| o.as_dict())
+        .and_then(|d| d.get("AcroForm").cloned());
+    match entry {
+        Some(Object::Ref(r)) => remove_ref_from_array(doc, r.number, key, target),
+        Some(Object::Dict(acro)) => match acro.get(key) {
+            Some(Object::Array(_)) => {
+                util::edit_path(doc, root, &["AcroForm"], |a| {
+                    if let Some(Object::Array(items)) = a.get(key).cloned() {
+                        let kept = items
+                            .into_iter()
+                            .filter(|i| !matches!(i, Object::Ref(r) if r.number == target))
+                            .collect();
+                        a.insert(key, Object::Array(kept));
+                    }
+                });
+            }
+            Some(Object::Ref(r)) => {
+                let number = r.number;
+                if let Some(Object::Array(items)) = doc.get(number).as_deref().cloned() {
+                    let kept = items
+                        .into_iter()
+                        .filter(|i| !matches!(i, Object::Ref(r) if r.number == target))
+                        .collect();
+                    if let Some(slot) = doc.get_mut(number) {
+                        *slot = Object::Array(kept);
+                    }
+                }
+            }
+            _ => {}
+        },
+        _ => {}
     }
 }
