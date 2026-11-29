@@ -1,5 +1,7 @@
 //! Text helpers of the writers.
 
+use unicode_segmentation::UnicodeSegmentation;
+
 /// .NET's ReplaceLineEndings: CRLF, CR, LF, FF, NEL, LS and PS become `with` each.
 pub fn replace_line_endings(text: &str, with: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -17,4 +19,10 @@ pub fn replace_line_endings(text: &str, with: &str) -> String {
         }
     }
     out
+}
+
+/// The pieces of the text a line may be broken between: extended grapheme clusters, so that a letter keeps its marks
+/// and a conjunct its virama.
+pub fn clusters(text: &str) -> impl Iterator<Item = &str> {
+    UnicodeSegmentation::graphemes(text, true)
 }

@@ -315,13 +315,13 @@ fn tokens(text: &str) -> Vec<String> {
 fn chunks(word: &str, font: &DrawFont, size: f64, max_width: f64) -> Vec<String> {
     let mut out = Vec::new();
     let mut chunk = String::new();
-    for c in word.chars() {
+    for piece in lazy_pdf_embed::clusters(word) {
         let mut next = chunk.clone();
-        next.push(c);
+        next.push_str(piece);
         if !chunk.is_empty() && font.width(&next, size) > max_width {
             out.push(std::mem::take(&mut chunk));
         }
-        chunk.push(c);
+        chunk.push_str(piece);
     }
     if !chunk.is_empty() {
         out.push(chunk);

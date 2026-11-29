@@ -1,6 +1,6 @@
-//! A line of text turned into glyphs in display order: bidi levels (UAX 9), directional runs, one glyph a code point
-//! from the font's cmap, and the runs put in order. There is no joining or substitution yet, so Arabic letters stay
-//! in their isolated forms; Hebrew and Latin are right.
+//! A line of text turned into glyphs in display order: bidi levels (UAX 9), directional runs, each run shaped by the
+//! line's shaper (rustybuzz for an embedded font; without one, one glyph a code point from the font's cmap), and the
+//! runs put in order.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
@@ -9,6 +9,7 @@ use lazy_pdf_fonts::TrueTypeFont;
 use lazy_pdf_text::{BidiParagraph, BidiType, bidi_mirror, bidi_type_of};
 
 use crate::scripts::{is_invisible, needs_bidi};
+use crate::shaper::{Shaper, needs_tables};
 
 // The cache holds what is shaped again and again (the same few lines of a field); it is counted in bytes so that
 // shaping the growing prefixes of a long paragraph, as breaking it into lines does, cannot fill memory. A line past
@@ -95,14 +96,34 @@ enum Key {
 /// one.
 pub struct LineShaper {
     measure: TrueTypeFont,
+    shaper: Option<Box<dyn Shaper>>,
     cache: Mutex<Cache>,
 }
 
 impl LineShaper {
+    /// A shaper that takes one glyph a code point from the font's cmap.
     pub fn new(measure: TrueTypeFont) -> LineShaper {
         LineShaper {
             measure,
+            shaper: None,
             cache: Mutex::new(Cache::default()),
+        }
+    }
+
+    /// A shaper that has `shaper` set each run.
+    pub fn with_shaper(measure: TrueTypeFont, shaper: Box<dyn Shaper>) -> LineShaper {
+        LineShaper {
+            measure,
+            shaper: Some(shaper),
+            cache: Mutex::new(Cache::default()),
+        }
+    }
+
+    /// Whether the font has what the scripts of the text need; one without a shaper cannot set the scripts that need tables.
+    pub fn supports(&self, text: &str) -> bool {
+        match &self.shaper {
+            Some(shaper) => shaper.supports(text),
+            None => !needs_tables(text),
         }
     }
 
@@ -187,8 +208,11 @@ impl LineShaper {
         if rtl {
             run = mirror(original, &mut mirrored);
         }
-        let text = String::from_utf16_lossy(&run);
-        let shaped = cmap_shape(&self.measure, &text, rtl);
+        let shaped = self
+            .shaper
+            .as_ref()
+            .and_then(|s| s.shape(&String::from_utf16_lossy(original), rtl))
+            .unwrap_or_else(|| cmap_shape(&self.measure, &String::from_utf16_lossy(&run), rtl));
 
         // A glyph stands for the text from its cluster to the next cluster start, whichever way the run is drawn.
         let mut starts: Vec<usize> = shaped.iter().map(|g| g.cluster.min(run.len())).collect();

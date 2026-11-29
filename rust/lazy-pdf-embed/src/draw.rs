@@ -9,8 +9,8 @@ use lazy_pdf_text::BidiParagraph;
 
 use crate::embedder::{add_standard, add_type0, win_ansi_code};
 use crate::line::{BaseLevel, LineGlyph, LineShaper, ShapedLine};
-use crate::scripts::{is_invisible, needs_bidi};
-use crate::text::replace_line_endings;
+use crate::scripts::{is_invisible, needs_bidi, needs_shaping};
+use crate::text::{clusters, replace_line_endings};
 
 enum Kind {
     Standard(&'static Standard14),
@@ -152,7 +152,7 @@ impl DrawFont {
         let Kind::Embedded { lines, .. } = &self.kind else {
             return None;
         };
-        if base != BaseLevel::Rtl && !needs_bidi(text) {
+        if base != BaseLevel::Rtl && !needs_shaping(text) {
             return None;
         }
         Some(lines.shape(text, base))
@@ -163,7 +163,7 @@ impl DrawFont {
         let Kind::Embedded { lines, .. } = &self.kind else {
             return None;
         };
-        if !right_to_left && !needs_bidi(text) {
+        if !right_to_left && !needs_shaping(text) {
             return None;
         }
         Some(lines.shape_run(text, right_to_left))
@@ -263,13 +263,13 @@ impl DrawFont {
                     lines.push(line.trim_end().to_string());
                     line.clear();
                 }
-                for c in word.chars() {
+                for piece in clusters(word) {
                     let mut next = line.clone();
-                    next.push(c);
+                    next.push_str(piece);
                     if !line.is_empty() && self.width(&next, size) > max_width {
                         lines.push(std::mem::take(&mut line));
                     }
-                    line.push(c);
+                    line.push_str(piece);
                 }
             }
             lines.push(line.trim_end().to_string());
@@ -384,13 +384,13 @@ pub fn wrap_sums(
             lines.push(ended(std::mem::take(&mut line)));
             line_units = 0.0;
         }
-        for c in word.chars() {
-            let w = width_of(c.encode_utf8(&mut [0; 4]));
+        for piece in clusters(word) {
+            let w = width_of(piece);
             if !line.is_empty() && !fits(line_units + w) {
                 lines.push(std::mem::take(&mut line));
                 line_units = 0.0;
             }
-            line.push(c);
+            line.push_str(piece);
             line_units += w;
         }
     }

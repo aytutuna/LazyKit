@@ -105,7 +105,7 @@ fn text_of_the_other_joining_scripts_gets_no_embedded_font() {
         '\u{1E900}',
         '\u{1820}',
         '\u{870}',
-        '\u{10EC0}',
+        '\u{10EC2}',
     ] {
         assert_eq!(missing("Script Sans", &format!("ab{c}")), None, "{c:?}");
     }
