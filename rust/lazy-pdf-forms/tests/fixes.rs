@@ -55,3 +55,16 @@ fn a_date_in_year_zero_is_no_date() {
     form.set_value(&mut doc, "d", Some("0000-01-02")).unwrap();
     form.flatten(&mut doc, None).unwrap();
 }
+
+#[test]
+fn a_comb_field_with_millions_of_cells_is_not_drawn_cell_by_cell() {
+    let bytes = one_field(
+        "<</Type /Annot /Subtype /Widget /FT /Tx /Ff 16777216 /MaxLen 10000000 /T (c) /Rect [50 700 250 720] /P 3 0 R /MK <</BC [0]>>>>",
+        &[],
+    );
+    let mut doc = open(bytes);
+    let mut form = Form::read(&mut doc);
+    form.set_value(&mut doc, "c", Some("a")).unwrap();
+    let saved = doc.save_incremental().unwrap();
+    assert!(saved.len() < 100_000, "{}", saved.len());
+}

@@ -14,6 +14,8 @@ use crate::model::{Field, FieldKind, Widget, flag};
 const MIN_AUTO_SIZE: f64 = 4.0;
 const MAX_AUTO_MULTILINE: f64 = 12.0;
 const MAX_SIZE: f64 = 200.0;
+/// A comb field with more cells than this is drawn as one line of text, without dividers.
+const MAX_COMB_CELLS: i64 = 1000;
 const SELECTION: [f64; 3] = [0.6, 0.75, 0.85];
 
 const CHECK: char = '4';
@@ -364,7 +366,11 @@ fn text_field(
     let available_width = (look.width() - 2.0 * pad).max(1.0);
     let line_fit = (look.height() - 2.0 * inset - 2.0) / (font.ascent - font.descent);
 
-    if field.has(flag::COMB) && field.max_length > 0 && !field.has(flag::MULTILINE) {
+    if field.has(flag::COMB)
+        && field.max_length > 0
+        && field.max_length <= MAX_COMB_CELLS
+        && !field.has(flag::MULTILINE)
+    {
         comb(doc, &mut c, field, look, font, &text);
     } else if field.has(flag::MULTILINE) {
         let (size, lines) = multiline(font, &text, look, available_width, pad);
