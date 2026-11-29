@@ -1261,6 +1261,7 @@ version = "0.1.0"
 dependencies = [
  "lazy-pdf-annots",
  "lazy-pdf-crypt",
+ "lazy-pdf-embed",
  "lazy-pdf-filters",
  "lazy-pdf-fonts",
  "lazy-pdf-syntax",

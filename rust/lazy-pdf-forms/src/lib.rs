@@ -3,11 +3,14 @@
 //!
 //! Differences from the reference engines that are meant to stay or are still open:
 //! - A field or widget written as a direct dictionary can be read but not changed; nothing names it.
-//! - Text that none of the form's fonts can show (and every right-to-left text) needs a font added to the file, which
-//!   waits for the font embedder and the line shaper: the call fails with `FormError::NoFont`. A standard font the
-//!   form lacks is added, as the reference does.
-//! - A refused text changes nothing: fill, reset, calculate, restyle and flatten check every font first. Flatten fails
-//!   with `NoFont` where the reference burns the field as it is.
+//! - Text that none of the form's fonts can show (and every right-to-left text) is set in a font embedded from the
+//!   form's font source (`Form::read_with_fonts`), as the reference does: one font for each font name the fields use,
+//!   under a new name when the form had a font of that name. Letters come from the cmap without joining or other
+//!   substitution, so Arabic stays in its isolated forms until the shaping slice. Without a font source, or when the
+//!   source has no file that opens, the call fails with `FormError::NoFont`. A standard font the form lacks is added,
+//!   as the reference does.
+//! - A refused text changes nothing: fill, reset, calculate, restyle and flatten choose every font first and write them
+//!   only when all can be had. Flatten fails with `NoFont` where the reference burns the field as it is.
 //! - A comb field with more than 1000 cells is drawn as one line of text, without dividers.
 //! - Permissions: `Form::can_fill` and `can_annotate` believe /Perms over /P when they disagree (R6), and read the
 //!   fill bit (bit 9) only from revision 3 on, where the reference reads it from any revision.
