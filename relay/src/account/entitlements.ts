@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { accountHash } from "../purchase";
 import { services } from "../services";
 
 export type Plan = "relay" | "alazy";
@@ -24,15 +25,30 @@ interface Tied {
 // One per account, named by the account id. The account service owns it: the relay and other
 // services read it, and only a verified purchase writes it.
 export class Entitlement extends DurableObject<Cloudflare.Env> {
+  private get account(): string {
+    const name = this.ctx.id.name;
+    if (!name) throw new Error("an entitlement is named by its account id");
+    return name;
+  }
+
   async get(now = Date.now()): Promise<Entitlements> {
     const kept = await this.ctx.storage.get<Entitlements>("s");
     const held: Entitlements = {};
     for (const p of PLANS) if ((kept?.[p] ?? 0) > now) held[p] = kept![p];
-    for (const [key, g] of Object.entries((await this.ctx.storage.get<Record<string, Tied>>("k")) ?? {})) {
+    const tied = (await this.ctx.storage.get<Record<string, Tied>>("k")) ?? {};
+    const mine = await accountHash(this.account);
+    let pruned = false;
+    for (const [key, g] of Object.entries(tied)) {
       const state = await this.env.PURCHASES.get(this.env.PURCHASES.idFromName(key)).state();
-      const until = state?.revoked ? 0 : Math.max(g.until, state?.until ?? 0);
-      if (until > now && until > (held[g.plan] ?? 0)) held[g.plan] = until;
+      // A purchase that lapsed and was bound again belongs to whoever bound it last.
+      const theirs = state && (state.revoked || state.account !== mine);
+      const until = theirs ? 0 : Math.max(g.until, state?.until ?? 0);
+      if (until <= now) {
+        delete tied[key];
+        pruned = true;
+      } else if (until > (held[g.plan] ?? 0)) held[g.plan] = until;
     }
+    if (pruned) await this.ctx.storage.put("k", tied);
     return held;
   }
 

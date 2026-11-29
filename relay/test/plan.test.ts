@@ -2,7 +2,7 @@ import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { productOf } from "../src/plan";
-import { purchaseKey } from "../src/purchase";
+import { accountHash, purchaseKey } from "../src/purchase";
 import { stripeApi } from "../src/stripe";
 import { WEEKLY_CAP } from "../src/group";
 import { ReceiptRejectedError, useServices, type Product, type StoreEvent } from "../src/services";
@@ -384,5 +384,37 @@ describe("export and deletion", () => {
     // The receipt cannot be used again by a new account while its time runs.
     const other = await signUp(who.other, PASSWORD);
     expect((await receipt(other, `${id}|alazy-yearly|${until}`)).status).toBe(409);
+  });
+});
+
+describe("a purchase that lapsed and was bound again", () => {
+  it("pays for the new account only, never for the first one", async () => {
+    const first = await signUp(who.email, PASSWORD);
+    const second = await signUp(who.other, PASSWORD);
+    const id = fresh("rebound");
+    await receipt(first, `${id}|alazy-monthly|${Date.now() + 800}`);
+    expect(await held(first)).toEqual({ alazy: expect.any(Number) });
+    await new Promise((r) => setTimeout(r, 900));
+    const later = Date.now() + 30 * day;
+    expect((await receipt(second, `${id}|alazy-monthly|${later}`)).status).toBe(200);
+    expect(await held(second)).toEqual({ alazy: later });
+    expect(await held(first)).toEqual({});
+  });
+
+  it("drops a lapsed tie when the entitlements are read, not only when a grant is made", async () => {
+    const token = await signUp(who.email, PASSWORD);
+    await receipt(token, `${fresh("prune")}|alazy-monthly|${Date.now() + 500}`);
+    await new Promise((r) => setTimeout(r, 600));
+    expect(await held(token)).toEqual({});
+    await runInDurableObject(env.ENTITLEMENTS.get(env.ENTITLEMENTS.idFromName(idOf(token))), async (_o, state) => {
+      expect(Object.keys((await state.storage.get("k")) ?? {})).toEqual([]);
+    });
+  });
+});
+
+describe("the purchase hashes", () => {
+  it("keep the exact bytes they were first made from", async () => {
+    expect(await purchaseKey("apple", "abc")).toBe("ce41b37771ea24f93b56b702e92013ffd7f351fa67f104f2bdef4fb42db0d1ed");
+    expect(await accountHash("acct")).toBe("ab1b98030de7bea079ee6ca3a03e09bd421129e09c8d2e0491060e4aa963bd02");
   });
 });
