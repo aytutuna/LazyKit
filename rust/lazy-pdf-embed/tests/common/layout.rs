@@ -9,12 +9,13 @@ fn push32(out: &mut Vec<u8>, value: u32) {
     out.extend_from_slice(&value.to_be_bytes());
 }
 
-const SCRIPTS: [&[u8; 4]; 7] = [
-    b"DFLT", b"latn", b"hebr", b"arab", b"dev2", b"deva", b"thai",
+// Both lists are in tag order, as a font's are, since they are searched by bisection.
+const SCRIPTS: [&[u8; 4]; 9] = [
+    b"DFLT", b"arab", b"beng", b"bng2", b"dev2", b"deva", b"hebr", b"latn", b"thai",
 ];
 const FEATURES: [&[u8; 4]; 16] = [
-    b"ccmp", b"locl", b"init", b"medi", b"fina", b"isol", b"rlig", b"liga", b"calt", b"akhn",
-    b"half", b"abvs", b"blws", b"mark", b"mkmk", b"kern",
+    b"abvs", b"akhn", b"blws", b"calt", b"ccmp", b"fina", b"half", b"init", b"isol", b"kern",
+    b"liga", b"locl", b"mark", b"medi", b"mkmk", b"rlig",
 ];
 
 // A GSUB or GPOS table: every script's default language system uses every feature, and every feature runs the first
