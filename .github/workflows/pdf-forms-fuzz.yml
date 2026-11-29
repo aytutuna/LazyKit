@@ -6,6 +6,8 @@ on:
     paths:
       - rust/lazy-pdf-forms/**
       - rust/lazy-pdf-annots/**
+      - rust/lazy-pdf-embed/**
+      - rust/lazy-pdf-text/**
       - rust/lazy-pdf-fonts/**
       - rust/lazy-pdf-syntax/**
       - rust/lazy-pdf-filters/**
