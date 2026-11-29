@@ -16,19 +16,14 @@ const PENDING: [&str; 9] = [
 ];
 
 // The appearances that need fonts, icons or file specifications.
-const PENDING_AP: [&str; 12] = [
+const PENDING_AP: [&str; 7] = [
     "freetext",
     "freetext-wrap",
     "freetext-rich",
     "freetext-callout",
     "stamp",
     "stamp-custom",
-    "note",
-    "note-comment",
-    "caret",
     "attachments",
-    "redact",
-    "link",
 ];
 
 fn n(value: Option<f64>) -> String {
@@ -336,6 +331,51 @@ fn ap(name: &str) -> Option<Vec<String>> {
             })),
             None,
         ),
+        "note" => writer::add_note(
+            &mut doc,
+            page,
+            r(100.0, 700.0, 120.0, 720.0),
+            &info(),
+            "Note",
+            None,
+        ),
+        "note-comment" => writer::add_note(
+            &mut doc,
+            page,
+            r(100.0, 700.0, 120.0, 720.0),
+            &info(),
+            "Comment",
+            Some(&[1.0, 0.5, 0.0]),
+        ),
+        "caret" => writer::add_caret(
+            &mut doc,
+            page,
+            r(100.0, 600.0, 116.0, 616.0),
+            Some(&info()),
+            None,
+        ),
+        "redact" => writer::add_redact(
+            &mut doc,
+            page,
+            &quads,
+            Some(&info()),
+            Some(&[0.0, 0.0, 0.0]),
+            Some("REDACTED"),
+        ),
+        "link" => {
+            let first = writer::add_link_uri(
+                &mut doc,
+                page,
+                r(100.0, 600.0, 200.0, 620.0),
+                "https://example.com",
+                Some(&styled(|s| {
+                    s.color = Some(vec![0.0, 0.0, 1.0]);
+                    s.width = 2.0;
+                })),
+            );
+            first.unwrap();
+            writer::add_link_page(&mut doc, page, r(100.0, 500.0, 200.0, 520.0), page, None)
+        }
         _ => return None,
     };
     result.unwrap();
@@ -385,5 +425,5 @@ fn the_text_ops_are_the_golden_file() {
         assert_eq!(run(op, rest), expected, "{command}");
         checked += 1;
     }
-    assert_eq!(checked, 71);
+    assert_eq!(checked, 76);
 }

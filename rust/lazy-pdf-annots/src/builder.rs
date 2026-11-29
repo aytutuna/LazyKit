@@ -2,8 +2,8 @@
 //! the same code. The system renderer ignores /CA and /NeedAppearances, so the stream carries opacity, blend mode and
 //! everything else itself.
 //!
-//! The kinds drawn here are the text markups, shapes, lines, ink and links. Free text, stamps, notes, carets, file
-//! attachments and redactions need fonts or icons and are not drawn yet.
+//! The kinds drawn here are the text markups, shapes, lines, ink, links, notes, carets and redaction marks. Free text,
+//! stamps and file attachments need fonts or file data and are not drawn yet.
 
 use lazy_pdf_syntax::{Dict, Document, Object, Stream};
 
@@ -15,6 +15,7 @@ use crate::cloud;
 pub const YELLOW: [f64; 3] = [1.0, 1.0, 0.0];
 pub const RED: [f64; 3] = [1.0, 0.0, 0.0];
 pub const BLACK: [f64; 1] = [0.0];
+pub const NOTE_YELLOW: [f64; 3] = [1.0, 0.9, 0.2];
 
 type Point = (f64, f64);
 
@@ -38,6 +39,9 @@ pub fn can_draw(kind: AnnotationType) -> bool {
             | AnnotationType::Polygon
             | AnnotationType::Ink
             | AnnotationType::Link
+            | AnnotationType::Text
+            | AnnotationType::Caret
+            | AnnotationType::Redact
     )
 }
 
@@ -61,6 +65,9 @@ pub fn draw(doc: &mut Document, dict: &Dict) -> Option<Stream> {
         AnnotationType::Polygon => polygon(doc, &mut c, &a),
         AnnotationType::Ink => ink(doc, &mut c, &a),
         AnnotationType::Link => link(&mut c, &a),
+        AnnotationType::Text => note(doc, &mut c, &a),
+        AnnotationType::Caret => caret(doc, &mut c, &a),
+        AnnotationType::Redact => redact(doc, &mut c, &a),
         _ => return None,
     }
     Some(c.into_stream())
@@ -347,6 +354,138 @@ fn link(c: &mut Canvas, a: &Annotation) {
         a.rect.height() - a.border.width,
     );
     c.w.stroke();
+}
+
+// The system renderer draws its own icon for a note and ignores this one; other viewers use it.
+fn note(doc: &mut Document, c: &mut Canvas, a: &Annotation) {
+    let (w, h) = (a.rect.width(), a.rect.height());
+    c.transparency(doc, a.opacity, false);
+    c.color(Some(a.color.as_deref().unwrap_or(&NOTE_YELLOW)), false);
+    c.color(Some(&BLACK), true);
+    c.w.line_width(0.5f64.max(w.min(h) / 24.0));
+    if a.icon_name.as_deref() == Some("Comment") {
+        let m = 0.5;
+        c.w.move_to(m, h * 0.3)
+            .line_to(m, h - m)
+            .line_to(w - m, h - m)
+            .line_to(w - m, h * 0.3)
+            .line_to(w * 0.55, h * 0.3)
+            .line_to(w * 0.25, m)
+            .line_to(w * 0.3, h * 0.3)
+            .close()
+            .fill_and_stroke();
+        return;
+    }
+    c.w.rect(0.5, 0.5, w - 1.0, h - 1.0).fill_and_stroke();
+    if note_glyph(c, a.icon_name.as_deref(), w, h) {
+        return;
+    }
+    for i in 0..3 {
+        let y = h * (0.72 - 0.2 * f64::from(i));
+        c.w.move_to(w * 0.2, y).line_to(w * 0.8, y).stroke();
+    }
+}
+
+fn note_glyph(c: &mut Canvas, name: Option<&str>, w: f64, h: f64) -> bool {
+    match name {
+        Some("Help") => {
+            c.w.move_to(w * 0.35, h * 0.68)
+                .curve_to([w * 0.35, h * 0.88, w * 0.65, h * 0.88, w * 0.65, h * 0.68])
+                .curve_to([w * 0.65, h * 0.55, w * 0.5, h * 0.52, w * 0.5, h * 0.38])
+                .stroke();
+            c.color(Some(&BLACK), false);
+            c.w.rect(w * 0.45, h * 0.16, w * 0.1, h * 0.1).fill();
+            true
+        }
+        Some("Insert") => {
+            c.w.move_to(w * 0.2, h * 0.2)
+                .line_to(w * 0.5, h * 0.8)
+                .line_to(w * 0.8, h * 0.2)
+                .stroke();
+            true
+        }
+        Some("Key") => {
+            c.w.move_to(w * 0.15, h * 0.5)
+                .line_to(w * 0.3, h * 0.67)
+                .line_to(w * 0.45, h * 0.5)
+                .line_to(w * 0.3, h * 0.33)
+                .close()
+                .stroke();
+            c.w.move_to(w * 0.45, h * 0.5)
+                .line_to(w * 0.85, h * 0.5)
+                .stroke();
+            c.w.move_to(w * 0.68, h * 0.5)
+                .line_to(w * 0.68, h * 0.32)
+                .stroke();
+            c.w.move_to(w * 0.82, h * 0.5)
+                .line_to(w * 0.82, h * 0.32)
+                .stroke();
+            true
+        }
+        Some("NewParagraph") => {
+            c.w.move_to(w * 0.75, h * 0.8)
+                .line_to(w * 0.75, h * 0.4)
+                .line_to(w * 0.35, h * 0.4)
+                .stroke();
+            c.color(Some(&BLACK), false);
+            c.w.move_to(w * 0.18, h * 0.4)
+                .line_to(w * 0.38, h * 0.58)
+                .line_to(w * 0.38, h * 0.22)
+                .close()
+                .fill();
+            true
+        }
+        Some("Paragraph") => {
+            c.w.move_to(w * 0.7, h * 0.8)
+                .line_to(w * 0.45, h * 0.8)
+                .curve_to([w * 0.2, h * 0.8, w * 0.2, h * 0.46, w * 0.45, h * 0.46])
+                .line_to(w * 0.55, h * 0.46)
+                .stroke();
+            c.w.move_to(w * 0.55, h * 0.2)
+                .line_to(w * 0.55, h * 0.8)
+                .stroke();
+            c.w.move_to(w * 0.7, h * 0.2)
+                .line_to(w * 0.7, h * 0.8)
+                .stroke();
+            true
+        }
+        _ => false,
+    }
+}
+
+fn caret(doc: &mut Document, c: &mut Canvas, a: &Annotation) {
+    let (w, h) = (a.rect.width(), a.rect.height());
+    c.transparency(doc, a.opacity, false);
+    if !c.color(Some(a.color.as_deref().unwrap_or(&BLACK)), false) {
+        return;
+    }
+    c.w.move_to(0.0, 0.0)
+        .curve_to([w * 0.35, 0.0, w * 0.5, h * 0.4, w * 0.5, h])
+        .curve_to([w * 0.5, h * 0.4, w * 0.65, 0.0, w, 0.0])
+        .close()
+        .fill();
+}
+
+// Only the mark: an outline round the area to remove. The area itself is blanked by a later layer.
+fn redact(doc: &mut Document, c: &mut Canvas, a: &Annotation) {
+    c.transparency(doc, a.opacity, false);
+    if !c.color(Some(a.color.as_deref().unwrap_or(&RED)), true) {
+        return;
+    }
+    c.stroke_style(1.5, None);
+    let all = quads(a);
+    if all.is_empty() {
+        c.w.rect(0.75, 0.75, a.rect.width() - 1.5, a.rect.height() - 1.5)
+            .stroke();
+        return;
+    }
+    for q in all {
+        c.move_to(q[0], q[1])
+            .line_to(q[2], q[3])
+            .line_to(q[6], q[7])
+            .line_to(q[4], q[5]);
+        c.w.close().stroke();
+    }
 }
 
 fn rotate(x: f64, y: f64, angle: f64) -> Point {

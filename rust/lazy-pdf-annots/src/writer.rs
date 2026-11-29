@@ -192,6 +192,11 @@ fn place(doc: &mut Document, page: &Page, mut d: Dict) -> Result<u32, WriteError
     if !builder::apply(doc, &mut d) {
         return Err(WriteError::NoAppearance);
     }
+    attach(doc, page, d)
+}
+
+/// Adds the annotation to the page as it is and returns its object number.
+fn attach(doc: &mut Document, page: &Page, d: Dict) -> Result<u32, WriteError> {
     let reference = doc.add(Object::Dict(d)).map_err(|_| WriteError::Full)?;
     let page_dict = page.dict(doc);
     match page_dict.get("Annots") {
@@ -479,5 +484,142 @@ pub fn add_ink(
         ),
     );
     set_border(&mut d, &style);
+    place(doc, page, d)
+}
+
+fn place_link(
+    doc: &mut Document,
+    page: &Page,
+    rect: Rect,
+    key: &str,
+    target: Object,
+    style: Option<&Style>,
+) -> Result<u32, WriteError> {
+    let mut d = Dict::new();
+    d.insert("Type", Object::name("Annot"));
+    d.insert("Subtype", Object::name("Link"));
+    d.insert(
+        "Rect",
+        numbers(&[rect.left, rect.bottom, rect.right, rect.top]),
+    );
+    d.insert("F", Object::int(4));
+    d.insert(key, target);
+    if let Some(style) =
+        style.filter(|s| s.width > 0.0 && s.color.as_ref().is_some_and(|c| !c.is_empty()))
+    {
+        d.insert("C", numbers(style.color.as_deref().unwrap_or(&[])));
+        set_border(&mut d, style);
+        return place(doc, page, d);
+    }
+    d.insert("Border", numbers(&[0.0, 0.0, 0.0]));
+    attach(doc, page, d)
+}
+
+/// A link that opens an address. With a border in `style` (width above 0 and a colour) the link gets an appearance
+/// that draws it.
+pub fn add_link_uri(
+    doc: &mut Document,
+    page: &Page,
+    rect: Rect,
+    uri: &str,
+    style: Option<&Style>,
+) -> Result<u32, WriteError> {
+    let mut action = Dict::new();
+    action.insert("Type", Object::name("Action"));
+    action.insert("S", Object::name("URI"));
+    action.insert(
+        "URI",
+        Object::String(lazy_pdf_syntax::PdfString {
+            bytes: uri.bytes().collect(),
+            hex: false,
+        }),
+    );
+    place_link(doc, page, rect, "A", Object::Dict(action), style)
+}
+
+/// A link to a page of the document, shown whole (/Fit).
+pub fn add_link_page(
+    doc: &mut Document,
+    page: &Page,
+    rect: Rect,
+    target: &Page,
+    style: Option<&Style>,
+) -> Result<u32, WriteError> {
+    let destination = Object::Array(vec![Object::Ref(target.reference), Object::name("Fit")]);
+    place_link(doc, page, rect, "Dest", destination, style)
+}
+
+/// A note: a text annotation with an icon (Note, Comment, Help, Insert, Key, NewParagraph or Paragraph). It keeps its
+/// size under zoom and turning, as in Acrobat.
+pub fn add_note(
+    doc: &mut Document,
+    page: &Page,
+    rect: Rect,
+    info: &Info,
+    icon: &str,
+    color: Option<&[f64]>,
+) -> Result<u32, WriteError> {
+    let mut with_flags = info.clone();
+    with_flags.flags = Some(info.flags.unwrap_or(4) | 8 | 16);
+    let mut d = new_annotation(
+        "Text",
+        rect,
+        Some(&with_flags),
+        Some(color.unwrap_or(&builder::NOTE_YELLOW)),
+        1.0,
+    );
+    d.insert("Name", Object::name(icon));
+    d.insert("Open", Object::Bool(false));
+    place(doc, page, d)
+}
+
+/// An insertion mark.
+pub fn add_caret(
+    doc: &mut Document,
+    page: &Page,
+    rect: Rect,
+    info: Option<&Info>,
+    style: Option<&Style>,
+) -> Result<u32, WriteError> {
+    let style = style.cloned().unwrap_or_default();
+    let color = style
+        .color
+        .clone()
+        .unwrap_or_else(|| builder::BLACK.to_vec());
+    let mut d = new_annotation("Caret", rect, info, Some(&color), style.opacity);
+    d.insert("Sy", Object::name("P"));
+    place(doc, page, d)
+}
+
+/// The mark for a redaction over the quads (ISO 32000-2 12.5.6.23); the content under it stays until a later step
+/// removes it. `fill` is the colour the area gets then and `overlay_text` the text drawn on it.
+pub fn add_redact(
+    doc: &mut Document,
+    page: &Page,
+    quads: &[[f64; 8]],
+    info: Option<&Info>,
+    fill: Option<&[f64]>,
+    overlay_text: Option<&str>,
+) -> Result<u32, WriteError> {
+    if quads.is_empty() {
+        return Err(WriteError::Bad("A redaction needs at least one quad."));
+    }
+    let all: Vec<Point> = quads
+        .iter()
+        .flat_map(|q| [(q[0], q[1]), (q[2], q[3]), (q[4], q[5]), (q[6], q[7])])
+        .collect();
+    let mut d = new_annotation(
+        "Redact",
+        inflate(bounds_of(&all), 2.0),
+        info,
+        Some(&RED),
+        1.0,
+    );
+    let flat_quads: Vec<f64> = quads.iter().flatten().copied().collect();
+    d.insert("QuadPoints", numbers(&flat_quads));
+    d.insert("IC", numbers(fill.unwrap_or(&builder::BLACK)));
+    if let Some(text) = overlay_text.filter(|t| !t.is_empty()) {
+        d.insert("OverlayText", Object::String(pdf_text::to_object(text)));
+    }
     place(doc, page, d)
 }

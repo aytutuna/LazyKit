@@ -1,9 +1,9 @@
-//! PDF annotations: reading them, drawing the appearances of the shapes, markups and ink, creating them, flattening,
+//! PDF annotations: reading them, drawing the appearances of the shapes, markups, ink, links, notes and carets, creating them, flattening,
 //! and the text formats, default appearance strings and rich text of free text boxes.
 //!
 //! Open work and differences from the reference engines:
-//! - Annotations the writer cannot make: free text, stamps, notes, carets, file attachments, redactions and links,
-//!   which need fonts (the font embedder and line shaper), icons or file specifications.
+//! - Annotations the writer cannot make: free text and stamps, which need fonts (the font embedder and line shaper),
+//!   and file attachments, which need the embedded file and its checksum.
 //! - Editing what exists (move, resize, recolour, contents), comment lists, layers, attachments and document facts.
 //! - FDF reading, annotation export and import, and XFDF in both directions; `fdf` writes the fields only.
 //! - The squiggly line draws at most 200000 steps over all its quads (the reference limits each quad only).
