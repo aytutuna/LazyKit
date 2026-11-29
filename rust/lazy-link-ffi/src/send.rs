@@ -8,7 +8,7 @@ use lazy_send_link::client::LinkError as InnerError;
 use lazy_send_link::guest::{
     Connector, FileOptions, GalleryAsset, Received, Receiver, Sender, Taken,
 };
-use lazy_send_link::store::{GalleryIndex, PairedDevice, ReceivedItem, system_clock};
+use lazy_send_link::store::{GalleryIndex, OutboxItem, PairedDevice, ReceivedItem, system_clock};
 use lazy_send_link::{Guest, Host, HostConfig, HostRecord, Identity, inbox};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -69,6 +69,14 @@ impl From<uniffi::UnexpectedUniFFICallbackError> for SendFailure {
     }
 }
 
+fn checked_device(id: &str) -> Result<(), SendFailure> {
+    if lazy_send_link::proto::is_valid_id(id) {
+        Ok(())
+    } else {
+        Err(invalid("not a device id"))
+    }
+}
+
 fn invalid(e: impl std::fmt::Display) -> SendFailure {
     SendFailure::Invalid {
         reason: e.to_string(),
@@ -95,6 +103,10 @@ pub struct SendDevice {
     pub name: String,
     pub platform: String,
     pub app_version: String,
+    /// Milliseconds since the epoch.
+    pub paired_ms: Option<i64>,
+    /// Milliseconds since the epoch; kept to the minute.
+    pub last_seen_ms: Option<i64>,
 }
 
 impl From<&PairedDevice> for SendDevice {
@@ -104,6 +116,61 @@ impl From<&PairedDevice> for SendDevice {
             name: d.name.clone(),
             platform: d.platform.clone(),
             app_version: d.app_version.clone(),
+            paired_ms: d.paired,
+            last_seen_ms: d.last_seen,
+        }
+    }
+}
+
+/// A text or link received, as the host's history keeps it.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SendHistoryItem {
+    pub id: String,
+    pub device_id: String,
+    pub device_name: String,
+    /// `text` or `link`.
+    pub kind: String,
+    pub text: Option<String>,
+    pub url: Option<String>,
+    pub received_ms: i64,
+    pub clip: bool,
+}
+
+/// Something that waits in the host's outbox for a guest to take.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SendOutboxItem {
+    pub id: String,
+    pub device_id: String,
+    /// `text`, `link` or `file`.
+    pub kind: String,
+    pub text: Option<String>,
+    pub url: Option<String>,
+    pub path: Option<String>,
+    pub name: Option<String>,
+    pub size: Option<i64>,
+    pub mime: Option<String>,
+    pub source_id: Option<String>,
+    pub taken_ms: Option<i64>,
+    pub clip: bool,
+    pub queued_ms: i64,
+}
+
+impl From<OutboxItem> for SendOutboxItem {
+    fn from(i: OutboxItem) -> Self {
+        Self {
+            id: i.id,
+            device_id: i.device_id,
+            kind: i.kind,
+            text: i.text,
+            url: i.url,
+            path: i.path,
+            name: i.name,
+            size: i.size,
+            mime: i.mime,
+            source_id: i.source_id,
+            taken_ms: i.taken,
+            clip: i.clip,
+            queued_ms: i.queued,
         }
     }
 }
@@ -117,6 +184,8 @@ pub struct SendReceivedText {
     pub text: Option<String>,
     pub url: Option<String>,
     pub clip: bool,
+    /// Milliseconds since the epoch, as the history keeps it.
+    pub received_ms: i64,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -188,6 +257,7 @@ impl lazy_send_link::HostEvents for Events {
             text: item.text.clone(),
             url: item.url.clone(),
             clip: item.clip == Some(true),
+            received_ms: item.received,
         });
     }
 
@@ -204,6 +274,21 @@ impl lazy_send_link::HostEvents for Events {
             source_id: file.source_id.clone(),
             clip: file.clip,
         });
+    }
+}
+
+/// Signs for a key the app keeps and cannot hand over (a Windows key marked not exportable).
+#[uniffi::export(with_foreign)]
+pub trait SendSigner: Send + Sync {
+    /// ECDSA on P-256 over the SHA-256 of `message`, DER encoded (the format of RFC 3279).
+    fn sign(&self, message: Vec<u8>) -> Result<Vec<u8>, SendFailure>;
+}
+
+struct ForeignSigner(Arc<dyn SendSigner>);
+
+impl lazy_send_link::identity::MessageSigner for ForeignSigner {
+    fn sign(&self, message: &[u8]) -> Result<Vec<u8>, String> {
+        self.0.sign(message.to_vec()).map_err(|e| e.to_string())
     }
 }
 
@@ -229,11 +314,35 @@ impl SendIdentity {
         }))
     }
 
+    /// A certificate whose key stays with the app: the fingerprint is the certificate's, so a phone
+    /// that pinned it before keeps trusting it. Cannot be renewed here.
+    #[uniffi::constructor]
+    pub fn from_signer(
+        certificate: Vec<u8>,
+        signer: Arc<dyn SendSigner>,
+    ) -> Result<Arc<Self>, SendFailure> {
+        Ok(Arc::new(Self {
+            inner: Identity::from_signer(certificate, Arc::new(ForeignSigner(signer)))
+                .map_err(invalid)?,
+        }))
+    }
+
     /// A fresh certificate on the same key, so every pin stays good.
     pub fn renewed(&self, name: String) -> Result<Arc<Self>, SendFailure> {
+        if self.inner.key_pkcs8_der().is_empty() {
+            return Err(invalid(
+                "this identity's key is kept by the app, which renews the certificate itself",
+            ));
+        }
         Ok(Arc::new(Self {
             inner: Identity::self_signed(&name, self.inner.key_pkcs8_der()).map_err(invalid)?,
         }))
+    }
+
+    /// Takes a renewed certificate of the same key into use, in a host that already runs on this
+    /// identity. Refused for another key.
+    pub fn replace_certificate(&self, certificate: Vec<u8>) -> Result<(), SendFailure> {
+        self.inner.replace_certificate(certificate).map_err(invalid)
     }
 
     pub fn certificate_der(&self) -> Vec<u8> {
@@ -271,9 +380,24 @@ pub struct SendPairingOffer {
     pub match_code: String,
 }
 
+fn pairing_offer(
+    offer: lazy_send_link::host::PairingOffer,
+) -> Result<SendPairingOffer, SendFailure> {
+    Ok(SendPairingOffer {
+        link: offer
+            .uri
+            .format()
+            .ok_or_else(|| invalid("the pairing code cannot be written"))?,
+        short_code: offer.short_code,
+        check_code: lazy_link::spaced(&offer.check_code),
+        match_code: lazy_link::spaced(&offer.match_code),
+    })
+}
+
 #[derive(uniffi::Object)]
 pub struct SendHost {
     inner: Host,
+    receive_root: Arc<std::sync::Mutex<PathBuf>>,
 }
 
 #[uniffi::export(async_runtime = "tokio")]
@@ -285,13 +409,15 @@ impl SendHost {
         platform: Arc<dyn SendPlatform>,
         events: Arc<dyn SendHostEvents>,
     ) -> Result<Arc<Self>, SendFailure> {
-        let receive_root = PathBuf::from(&settings.receive_root);
+        let receive_root = Arc::new(std::sync::Mutex::new(PathBuf::from(&settings.receive_root)));
         let mut config = HostConfig::new(
             identity.inner.clone(),
             PathBuf::from(&settings.state_dir),
-            receive_root,
+            PathBuf::from(&settings.receive_root),
             &settings.name,
         );
+        let current = receive_root.clone();
+        config.receive_root = Arc::new(move || current.lock().unwrap().clone());
         let on = platform.clone();
         config.free_space =
             Arc::new(move |path: &Path| on.free_bytes(path.to_string_lossy().into_owned()));
@@ -304,7 +430,20 @@ impl SendHost {
             Some(Arc::new(move |address| on.allow_peer(address.to_string())));
         config.events = Arc::new(Events(events));
         let inner = Host::open(config).await.map_err(invalid)?;
-        Ok(Arc::new(Self { inner }))
+        Ok(Arc::new(Self {
+            inner,
+            receive_root,
+        }))
+    }
+
+    /// Where files that start arriving from now on go; transfers under way finish where they began.
+    pub fn set_receive_root(&self, path: String) -> Result<(), SendFailure> {
+        let path = PathBuf::from(path);
+        if !path.is_absolute() {
+            return Err(invalid("the receive folder must be an absolute path"));
+        }
+        *self.receive_root.lock().unwrap() = path;
+        Ok(())
     }
 
     /// Starts listening (the system picks a port when `port` is 0 or taken) and returns the port.
@@ -329,16 +468,15 @@ impl SendHost {
     }
 
     pub fn open_pairing(&self, addresses: Vec<String>) -> Result<SendPairingOffer, SendFailure> {
-        let offer = self.inner.open_pairing(addresses).map_err(invalid)?;
-        Ok(SendPairingOffer {
-            link: offer
-                .uri
-                .format()
-                .ok_or_else(|| invalid("the pairing code cannot be written"))?,
-            short_code: offer.short_code,
-            check_code: lazy_link::spaced(&offer.check_code),
-            match_code: lazy_link::spaced(&offer.match_code),
-        })
+        pairing_offer(self.inner.open_pairing(addresses).map_err(invalid)?)
+    }
+
+    /// The code of the pairing that is open, with these addresses; `None` when it expired, was
+    /// used or was closed.
+    pub fn current_pairing(&self, addresses: Vec<String>) -> Option<SendPairingOffer> {
+        self.inner
+            .pairing_offer(addresses)
+            .and_then(|offer| pairing_offer(offer).ok())
     }
 
     pub fn close_pairing(&self) {
@@ -356,6 +494,75 @@ impl SendHost {
 
     pub async fn remove_device(&self, id: String) -> bool {
         self.inner.remove_device(&id).await
+    }
+
+    /// The texts and links received, newest first.
+    pub fn history(&self) -> Vec<SendHistoryItem> {
+        self.inner
+            .history()
+            .into_iter()
+            .map(|i| SendHistoryItem {
+                id: i.id,
+                device_id: i.device_id,
+                device_name: i.device_name,
+                kind: i.kind,
+                text: i.text,
+                url: i.url,
+                received_ms: i.received,
+                clip: i.clip == Some(true),
+            })
+            .collect()
+    }
+
+    /// What waits for the guest to take, in the order the host offers it.
+    pub fn pending(&self, device_id: String) -> Vec<SendOutboxItem> {
+        if checked_device(&device_id).is_err() {
+            return Vec::new();
+        }
+        self.inner
+            .outbox()
+            .pending(&device_id)
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    pub fn find_pending(&self, device_id: String, id: String) -> Option<SendOutboxItem> {
+        checked_device(&device_id).ok()?;
+        self.inner.outbox().find(&device_id, &id).map(Into::into)
+    }
+
+    /// Takes an item back out of the outbox (withdrawn); whether it was still there.
+    pub fn withdraw(&self, device_id: String, id: String) -> bool {
+        checked_device(&device_id).is_ok() && self.inner.outbox().acknowledge(&device_id, &id)
+    }
+
+    /// Whether a gallery file from this guest is coming in now.
+    pub fn receiving_gallery(&self, device_id: String) -> bool {
+        self.inner
+            .inbox()
+            .in_progress()
+            .iter()
+            .any(|f| f.device_id == device_id && f.source_id.is_some())
+    }
+
+    /// Whether the source id was received from this guest before.
+    pub fn gallery_contains(&self, device_id: String, source_id: String) -> bool {
+        checked_device(&device_id).is_ok()
+            && lazy_send_link::proto::is_valid_source_id(&source_id)
+            && self.inner.gallery().contains(&device_id, &source_id)
+    }
+
+    /// Notes a source id as received, for a file that came another way (a cable import).
+    pub fn gallery_add(&self, device_id: String, source_id: String) -> Result<(), SendFailure> {
+        checked_device(&device_id)?;
+        if !lazy_send_link::proto::is_valid_source_id(&source_id) {
+            return Err(invalid("not a source id"));
+        }
+        self.inner
+            .gallery()
+            .add(&device_id, &source_id)
+            .map_err(invalid)
     }
 
     pub fn queue_text(
@@ -508,6 +715,14 @@ pub async fn send_pair_with_code(
     Ok(record.map(Into::into))
 }
 
+/// Tells the host to forget this device: for a host the person removes, or a pairing that was not kept.
+#[uniffi::export(async_runtime = "tokio")]
+pub async fn send_forget(host: SendHostRecord, guest_id: String) -> Result<(), SendFailure> {
+    let mut connector = Connector::new(host.try_into()?, &guest_id);
+    connector.connect().await?.forget_self().await?;
+    Ok(())
+}
+
 #[uniffi::export(with_foreign)]
 pub trait SendProgress: Send + Sync {
     /// The bytes of the file the host has.
@@ -563,6 +778,21 @@ pub struct SendGallerySummary {
 #[derive(uniffi::Object)]
 pub struct SendSession {
     sender: Mutex<Sender>,
+    cancelled: tokio::sync::watch::Sender<bool>,
+}
+
+impl SendSession {
+    /// Runs `work` until it ends or the session is cancelled, which drops it where it stands.
+    async fn until_cancelled<T>(
+        &self,
+        work: impl std::future::Future<Output = Result<T, InnerError>>,
+    ) -> Result<T, SendFailure> {
+        let mut cancelled = self.cancelled.subscribe();
+        tokio::select! {
+            result = work => Ok(result?),
+            _ = cancelled.wait_for(|c| *c) => Err(SendFailure::Network { reason: "cancelled".into() }),
+        }
+    }
 }
 
 #[uniffi::export(async_runtime = "tokio")]
@@ -572,7 +802,15 @@ impl SendSession {
         let connector = Connector::new(host.try_into()?, &guest_id);
         Ok(Arc::new(Self {
             sender: Mutex::new(Sender::new(connector)),
+            cancelled: tokio::sync::watch::channel(false).0,
         }))
+    }
+
+    /// Ends what this session is doing, and anything it is asked to do later, with a network
+    /// failure whose reason is `cancelled`. A send is cut off where it stands; the host keeps what
+    /// it has until its own clean-up.
+    pub fn cancel(&self) {
+        self.cancelled.send_replace(true);
     }
 
     /// The host as it has been learned: addresses, the one that answered last, its name.
@@ -581,17 +819,17 @@ impl SendSession {
     }
 
     pub async fn send_text(&self, text: String, clip: bool) -> Result<SendItemState, SendFailure> {
-        Ok(self
-            .sender
-            .lock()
-            .await
-            .send_text(&text, clip)
-            .await?
-            .into())
+        let state = self
+            .until_cancelled(async { self.sender.lock().await.send_text(&text, clip).await })
+            .await?;
+        Ok(state.into())
     }
 
     pub async fn send_link(&self, url: String, clip: bool) -> Result<SendItemState, SendFailure> {
-        Ok(self.sender.lock().await.send_link(&url, clip).await?.into())
+        let state = self
+            .until_cancelled(async { self.sender.lock().await.send_link(&url, clip).await })
+            .await?;
+        Ok(state.into())
     }
 
     pub async fn send_file(
@@ -609,14 +847,17 @@ impl SendSession {
         };
         let report = progress.map(|p| move |bytes: u64| p.progress(bytes));
         let state = self
-            .sender
-            .lock()
-            .await
-            .send_file(
-                Path::new(&path),
-                options,
-                report.as_ref().map(|r| r as &(dyn Fn(u64) + Send + Sync)),
-            )
+            .until_cancelled(async {
+                self.sender
+                    .lock()
+                    .await
+                    .send_file(
+                        Path::new(&path),
+                        options,
+                        report.as_ref().map(|r| r as &(dyn Fn(u64) + Send + Sync)),
+                    )
+                    .await
+            })
             .await?;
         Ok(state.into())
     }
@@ -636,13 +877,16 @@ impl SendSession {
             .collect();
         let report = progress.map(|p| move |bytes: u64| p.progress(bytes));
         let summary = self
-            .sender
-            .lock()
-            .await
-            .send_gallery(
-                &assets,
-                report.as_ref().map(|r| r as &(dyn Fn(u64) + Send + Sync)),
-            )
+            .until_cancelled(async {
+                self.sender
+                    .lock()
+                    .await
+                    .send_gallery(
+                        &assets,
+                        report.as_ref().map(|r| r as &(dyn Fn(u64) + Send + Sync)),
+                    )
+                    .await
+            })
             .await?;
         Ok(SendGallerySummary {
             sent: summary.sent as u64,
@@ -681,6 +925,7 @@ pub trait SendCollectSink: Send + Sync {
 pub struct SendCollector {
     connector: Mutex<Connector>,
     receiver: Mutex<Receiver>,
+    cancelled: tokio::sync::watch::Sender<bool>,
 }
 
 #[uniffi::export(async_runtime = "tokio")]
@@ -705,7 +950,20 @@ impl SendCollector {
         Ok(Arc::new(Self {
             connector: Mutex::new(Connector::new(record, &guest_id)),
             receiver: Mutex::new(receiver),
+            cancelled: tokio::sync::watch::channel(false).0,
         }))
+    }
+
+    /// Ends the ask in progress, and any later one, with a network failure whose reason is
+    /// `cancelled`. An item not yet acknowledged stays queued on the host; the sink has heard every
+    /// item taken before the cut.
+    pub fn cancel(&self) {
+        self.cancelled.send_replace(true);
+    }
+
+    /// The host as it has been learned: addresses, the one that answered last, its name.
+    pub async fn host(&self) -> SendHostRecord {
+        self.connector.lock().await.host.clone().into()
     }
 
     /// Asks the host once; with nothing pending it holds the request open up to `wait_seconds`.
@@ -718,19 +976,24 @@ impl SendCollector {
         wait_seconds: u64,
         sink: Arc<dyn SendCollectSink>,
     ) -> Result<bool, SendFailure> {
-        let mut connector = self.connector.lock().await;
-        let client = connector.connect().await?;
-        let name = connector.host.name.clone();
-        let more = self
-            .receiver
-            .lock()
-            .await
-            .collect(&client, &name, wait_seconds, &mut |taken| match taken {
-                Taken::Item(item) => sink.item(collected_item(item)),
-                Taken::Failed { id, why } => sink.failed(id, why),
-            })
-            .await?;
-        Ok(more)
+        let mut cancelled = self.cancelled.subscribe();
+        let ask = async {
+            let mut connector = self.connector.lock().await;
+            let client = connector.connect().await?;
+            let name = connector.host.name.clone();
+            self.receiver
+                .lock()
+                .await
+                .collect(&client, &name, wait_seconds, &mut |taken| match taken {
+                    Taken::Item(item) => sink.item(collected_item(item)),
+                    Taken::Failed { id, why } => sink.failed(id, why),
+                })
+                .await
+        };
+        tokio::select! {
+            more = ask => Ok(more?),
+            _ = cancelled.wait_for(|c| *c) => Err(SendFailure::Network { reason: "cancelled".into() }),
+        }
     }
 }
 
@@ -899,6 +1162,27 @@ mod tests {
         }
     }
 
+    struct NoSigner;
+
+    impl SendSigner for NoSigner {
+        fn sign(&self, _message: Vec<u8>) -> Result<Vec<u8>, SendFailure> {
+            Err(invalid("the key is gone"))
+        }
+    }
+
+    #[test]
+    fn an_identity_with_its_key_elsewhere_cannot_be_renewed_here() {
+        let own = SendIdentity::generate("own".into()).unwrap();
+        let kept = SendIdentity::from_signer(own.certificate_der(), Arc::new(NoSigner)).unwrap();
+        assert_eq!(kept.fingerprint(), own.fingerprint());
+        let failure = kept.renewed("again".into()).err().unwrap();
+        assert!(
+            matches!(&failure, SendFailure::Invalid { reason } if reason.contains("kept by the app")),
+            "{failure:?}"
+        );
+        assert!(own.renewed("again".into()).is_ok());
+    }
+
     #[tokio::test]
     async fn a_host_and_a_session_through_the_binding_surface() {
         let dir =
@@ -983,6 +1267,101 @@ mod tests {
         .await
         .unwrap();
         assert!(by_code.is_some());
+        host.stop().await;
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn views_of_the_host_and_a_cancelled_session() {
+        let dir =
+            std::env::temp_dir().join(format!("lazy-send-ffi-{}", lazy_send_link::proto::new_id()));
+        let heard = Arc::new(Heard::default());
+        let host = SendHost::open(
+            SendHostSettings {
+                state_dir: dir.join("state").to_string_lossy().into_owned(),
+                receive_root: dir.join("received").to_string_lossy().into_owned(),
+                name: "FFI PC".into(),
+            },
+            SendIdentity::generate("ffi".into()).unwrap(),
+            Arc::new(Platform),
+            heard.clone(),
+        )
+        .await
+        .unwrap();
+        host.start(0).await.unwrap();
+        assert!(host.current_pairing(vec!["127.0.0.1".into()]).is_none());
+        let offer = host.open_pairing(vec!["127.0.0.1".into()]).unwrap();
+        let again = host.current_pairing(vec!["127.0.0.1".into()]).unwrap();
+        assert_eq!(again.short_code, offer.short_code);
+        let guest = SendGuestInfo {
+            id: lazy_send_link::proto::new_id(),
+            name: "FFI Phone".into(),
+            platform: "windows".into(),
+            app_version: "1.0".into(),
+        };
+        let record = send_pair_with_link(guest.clone(), offer.link)
+            .await
+            .unwrap();
+        assert!(host.current_pairing(vec![]).is_none());
+        let device = &host.devices()[0];
+        assert!(device.paired_ms.is_some());
+
+        let session = SendSession::new(record.clone(), guest.id.clone()).unwrap();
+        session.send_text("kept".into(), false).await.unwrap();
+        assert_eq!(host.history()[0].text.as_deref(), Some("kept"));
+
+        let id = host
+            .queue_text(guest.id.clone(), "waiting".into(), false)
+            .unwrap();
+        assert_eq!(host.pending(guest.id.clone())[0].id, id);
+        assert!(host.find_pending(guest.id.clone(), id.clone()).is_some());
+        assert!(host.withdraw(guest.id.clone(), id.clone()));
+        assert!(host.find_pending(guest.id.clone(), id).is_none());
+        assert!(!host.receiving_gallery(guest.id.clone()));
+        host.gallery_add(guest.id.clone(), "asset-1".into())
+            .unwrap();
+        assert!(host.gallery_contains(guest.id.clone(), "asset-1".into()));
+
+        host.set_receive_root(dir.join("elsewhere").to_string_lossy().into_owned())
+            .unwrap();
+        let note = dir.join("note.txt");
+        std::fs::write(&note, b"hello").unwrap();
+        session
+            .send_file(
+                note.to_string_lossy().into_owned(),
+                SendFileOptions::default(),
+                None,
+            )
+            .await
+            .unwrap();
+        assert!(heard.files.lock().unwrap()[0].path.contains("elsewhere"));
+
+        session.cancel();
+        let failure = session.send_text("late".into(), false).await.unwrap_err();
+        assert!(matches!(failure, SendFailure::Network { reason } if reason == "cancelled"));
+
+        let collector = SendCollector::new(
+            record.clone(),
+            guest.id.clone(),
+            dir.join("got").to_string_lossy().into_owned(),
+            dir.join("index").to_string_lossy().into_owned(),
+            Arc::new(Platform),
+        )
+        .unwrap();
+        collector.cancel();
+        let sink = Arc::new(Sink::default());
+        let cut = collector.collect(5, sink.clone()).await.unwrap_err();
+        assert!(matches!(cut, SendFailure::Network { reason } if reason == "cancelled"));
+
+        assert!(host.gallery_add("../x".into(), "a".into()).is_err());
+        assert!(host.pending("../x".into()).is_empty());
+        assert!(!host.withdraw("../x".into(), "a".into()));
+        assert!(host.set_receive_root("relative".into()).is_err());
+        host.gallery_add("usb-0123456789abcdef0123456789abcdef".into(), "a".into())
+            .unwrap();
+
+        send_forget(record, guest.id).await.unwrap();
+        assert!(host.devices().is_empty());
         host.stop().await;
         let _ = std::fs::remove_dir_all(&dir);
     }
