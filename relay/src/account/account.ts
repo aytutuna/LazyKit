@@ -88,6 +88,10 @@ export class Account extends DurableObject<Cloudflare.Env> {
     return this.core.setEmail(...a);
   }
 
+  revokeAll() {
+    return this.core.revokeAll();
+  }
+
   me() {
     return this.core.me();
   }

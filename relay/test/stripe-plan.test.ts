@@ -358,8 +358,12 @@ describe("deleting an account that pays through Stripe", () => {
     stripe.f.failDrop = true;
     expect((await account("me", "DELETE", { confirm: "delete" }, token)).status).toBe(503);
     expect(await held(token)).toEqual({ alazy: expect.any(Number) });
+    // Sessions ended first, so the person signs in again and deletes again.
+    expect((await account("me", "GET", undefined, token)).status).toBe(401);
     stripe.f.failDrop = false;
-    expect((await account("me", "DELETE", { confirm: "delete" }, token)).status).toBe(200);
+    const back = await post("signin", { email: who.email, password: PASSWORD, app: "alazy", device: "c".repeat(32) });
+    const { token: again } = (await back.json()) as { token: string };
+    expect((await account("me", "DELETE", { confirm: "delete" }, again)).status).toBe(200);
   });
 
   it("does not finish without the Stripe key while a customer is on record", async () => {

@@ -216,11 +216,14 @@ describe("other apps' data over a binding", () => {
     expect(failed.status).toBe(503);
     expect(await failed.json()).toEqual({ error: "retry" });
     expect(failed.headers.get("Retry-After")).toBe("60");
-    expect((await account("me", "GET", undefined, token)).status).toBe(200);
-    await fake.fail(false);
-    const again = await account("me", "DELETE", { confirm: "delete" }, token);
-    expect(again.status).toBe(200);
+    // Every session ended before the apps erased; the account is still there, so signing in again works.
     expect((await account("me", "GET", undefined, token)).status).toBe(401);
+    await fake.fail(false);
+    const back = (await signIn("c".repeat(32))).token;
+    expect((await account("me", "GET", undefined, back)).status).toBe(200);
+    const again = await account("me", "DELETE", { confirm: "delete" }, back);
+    expect(again.status).toBe(200);
+    expect((await account("me", "GET", undefined, back)).status).toBe(401);
   });
 
   it("says the same about the paid relay time when a deletion is retried", async () => {
@@ -234,7 +237,8 @@ describe("other apps' data over a binding", () => {
     await fake.fail(true);
     expect((await account("me", "DELETE", { confirm: "delete" }, token)).status).toBe(503);
     await fake.fail(false);
-    const done = (await (await account("me", "DELETE", { confirm: "delete" }, token)).json()) as any;
+    const back = (await signIn("c".repeat(32))).token;
+    const done = (await (await account("me", "DELETE", { confirm: "delete" }, back)).json()) as any;
     expect(done.deleted.apps.relay).toMatchObject({ groups: 1, purchaseKeptUntil: until });
   });
 
