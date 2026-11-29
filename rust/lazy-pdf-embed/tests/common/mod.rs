@@ -157,3 +157,52 @@ pub fn writers_case(case: &str) -> Vec<String> {
         .map(String::from)
         .collect()
 }
+
+pub fn noto(name: &str) -> Vec<u8> {
+    golden_bytes(&format!("fonts/noto/Noto{name}-Regular.ttf"))
+}
+
+/// A page that shows each line in the font, one under the other, as saved bytes.
+pub fn page_with(
+    mut doc: Document,
+    font: &lazy_pdf_embed::DrawFont,
+    lines: &[&str],
+    size: f64,
+) -> Vec<u8> {
+    use lazy_pdf_fonts::ContentWriter;
+    use lazy_pdf_syntax::{Dict, Object, Stream};
+
+    let reference = font.write_to(&mut doc).unwrap();
+    let mut writer = ContentWriter::new();
+    for (i, line) in lines.iter().enumerate() {
+        writer
+            .begin_text()
+            .font("F1", size)
+            .move_text(20.0, 760.0 - i as f64 * size * 2.0);
+        lazy_pdf_embed::show(&mut writer, font, line, size);
+        writer.end_text();
+    }
+    let content = doc
+        .add(Object::Stream(Stream::in_memory(
+            Dict::new(),
+            writer.into_bytes(),
+        )))
+        .unwrap();
+    let mut fonts = Dict::new();
+    fonts.insert("F1", Object::Ref(reference));
+    let mut resources = Dict::new();
+    resources.insert("Font", Object::Dict(fonts));
+    let mut page = Dict::new();
+    page.insert("Type", Object::name("Page"));
+    page.insert(
+        "Parent",
+        Object::Ref(lazy_pdf_syntax::Ref {
+            number: 2,
+            generation: 0,
+        }),
+    );
+    page.insert("Resources", Object::Dict(resources));
+    page.insert("Contents", Object::Ref(content));
+    doc.set(3, Object::Dict(page));
+    doc.save_incremental().unwrap()
+}

@@ -1,0 +1,27 @@
+# line <font> <base> <text> shapes one line with a Noto font; wrap <font> <base> <width> <text> breaks a text at 10 pt.
+line SansArabic auto لا
+line SansArabic auto مرحبا بالعالم
+line SansArabic auto بِسْمِ اللَّهِ الرَّحْمَٰنِ
+line SansArabic auto آمِنَة أَنَّ إلى لإ
+line SansArabic auto پاکستان چین ژاله گل
+line SansArabic auto ٹھیک ہے ڈاکٹر ںے
+line SansArabic auto مرحبا 123 ٤٥٦
+line SansSyriac auto ܒܪܫܝܬ ܒܪܐ ܐܠܗܐ
+line SansNKo auto ߒߞߏ ߞߊ߲ ߛߓߍ
+line SansMongolian 0 ᠮᠣᠩᠭᠣᠯ ᠪᠢᠴᠢᠭ
+line SansDevanagari auto क्षत्रिय
+line SansDevanagari auto कर्म श्री
+line SansDevanagari auto किताब हिन्दी
+line SansDevanagari auto ज्ञान ऑफिस
+line SansBengali auto বাংলা ক্ষ
+line SansBengali auto কৌতুক কর্ম
+line SansTamil auto தமிழ் கொ கௌ
+line SansTamil auto ஸ்ரீ க்ஷ
+line SansThai auto ภาษาไทย
+line SansThai auto น้ำ ปู่ ผู้ใหญ่
+line SansHebrew auto שָׁלוֹם
+line SansHebrew auto בְּרֵאשִׁית
+wrap SansArabic auto 60 مرحبا بالعالم لا يوجد شيء هنا
+wrap SansDevanagari auto 60 क्षत्रिय किताब कर्म हिन्दी श्री
+wrap SansDevanagari 0 30 क्षत्रियक्षत्रियक्षत्रिय
+wrap SansThai auto 40 ภาษาไทย น้ำ ปู่ ผู้ใหญ่
