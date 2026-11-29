@@ -26,6 +26,7 @@ pub mod numfmt;
 pub mod pdf_date;
 pub mod pdf_text;
 pub mod rich;
+pub mod signature_appearance;
 pub mod text_box;
 pub mod util;
 pub mod writer;

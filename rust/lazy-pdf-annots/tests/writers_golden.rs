@@ -8,7 +8,7 @@ mod common;
 use common::golden_bytes;
 use lazy_pdf_annots::text_box::Fonts;
 use lazy_pdf_annots::writer::{self, FreeTextStyle};
-use lazy_pdf_embed::{FontFile, FontSource, FontStyles};
+use lazy_pdf_embed::{Embedder, FontFile, FontSource, FontStyles};
 use lazy_pdf_syntax::{Document, Object, Rect};
 
 struct OneFont(Vec<u8>);
@@ -133,18 +133,51 @@ fn free_text(text: &str) -> Vec<String> {
     dump(&mut doc)
 }
 
+fn sign(text: &str) -> Vec<String> {
+    let mut doc = blank();
+    let source = OneFont(golden_bytes("shaping/script.ttf"));
+    let font = Embedder::new(Some(&source))
+        .add(
+            &mut doc,
+            "Script Sans",
+            FontStyles::REGULAR,
+            &[text.to_string()],
+            false,
+        )
+        .unwrap();
+    lazy_pdf_annots::signature_appearance::draw(&mut doc, 200.0, 60.0, 0, text, Some(&font))
+        .unwrap();
+    dump(&mut doc)
+}
+
 #[test]
-fn the_free_text_cases_are_the_golden_file() {
-    let output = common::golden("writers/writers-output.txt");
-    let mut blocks: Vec<(&str, Vec<&str>)> = Vec::new();
-    for line in output.lines() {
-        match line.strip_prefix("> ") {
-            Some(command) => blocks.push((command, Vec::new())),
-            None => blocks.last_mut().unwrap().1.push(line),
+fn the_signature_text_cases_are_the_golden_file() {
+    let mut checked = 0;
+    for (command, expected) in cases() {
+        if let Some(text) = command.strip_prefix("sign ") {
+            assert_eq!(sign(text), expected, "{command}");
+            checked += 1;
         }
     }
+    assert_eq!(checked, 3);
+}
+
+fn cases() -> Vec<(String, Vec<String>)> {
+    let output = common::golden("writers/writers-output.txt");
+    let mut blocks: Vec<(String, Vec<String>)> = Vec::new();
+    for line in output.lines() {
+        match line.strip_prefix("> ") {
+            Some(command) => blocks.push((command.to_string(), Vec::new())),
+            None => blocks.last_mut().unwrap().1.push(line.to_string()),
+        }
+    }
+    blocks
+}
+
+#[test]
+fn the_free_text_cases_are_the_golden_file() {
     let mut checked = 0;
-    for (command, expected) in blocks {
+    for (command, expected) in cases() {
         let Some(text) = command.strip_prefix("freetext ") else {
             continue;
         };
