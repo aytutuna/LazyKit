@@ -1,0 +1,145 @@
+import { readJson } from "./http";
+import { purchaseKey } from "./purchase";
+import { NotConfiguredError, ReceiptRejectedError, services, type Product, type Store } from "./services";
+import { accountService } from "./account/api";
+import { type Plan, entitlementOf } from "./account/entitlements";
+import { verifySignature } from "./stripe";
+
+const ID = /^[0-9a-f]{32}$/;
+const MAX_EVENT = 256 * 1024;
+const EVENT_KEEP_MS = 7 * 86_400_000;
+const LIVE = ["active", "trialing", "past_due"];
+const DEAD = ["canceled", "unpaid", "incomplete_expired"];
+
+const fail = (error: string, status: number) => Response.json({ error }, { status });
+
+// Which product a store's own product id is, for the verifiers to call: the Alazy plan's two ids
+// are set in the Worker's variables, and the relay add-on's where one is.
+export function productOf(env: Cloudflare.Env, id: string): Product | undefined {
+  if (id === (env.ALAZY_MONTHLY_ID ?? "com.alazy.alazy.plan.monthly")) return "alazy-monthly";
+  if (id === (env.ALAZY_YEARLY_ID ?? "com.alazy.alazy.plan.yearly")) return "alazy-yearly";
+  if (env.RELAY_PRODUCT_ID && id === env.RELAY_PRODUCT_ID) return "relay";
+  return undefined;
+}
+
+export const planOf = (product: Product): Plan => (product === "relay" ? "relay" : "alazy");
+
+const quotaOf = (env: Cloudflare.Env, account: string) => env.QUOTAS.get(env.QUOTAS.idFromName(account));
+
+// The account service's purchase routes, under /account/v1/. Receipts and checkout need a session;
+// the store notices and Stripe's webhook prove themselves by signature.
+export async function planApi(req: Request, env: Cloudflare.Env, path: string): Promise<Response> {
+  if (path === "stripe/webhook") return req.method === "POST" ? stripeWebhook(req, env) : fail("method not allowed", 405);
+  const hook = /^store\/(apple|google)$/.exec(path);
+  if (hook) return req.method === "POST" ? storeNotice(req, env, hook[1] as Store) : fail("method not allowed", 405);
+
+  const s = await accountService(env).session(req.headers.get("Authorization"));
+  if (!s) return fail("sign in", 401);
+  const entitlements = () => entitlementOf(env, s.account).get();
+
+  if (path === "plan") {
+    if (req.method !== "GET") return fail("method not allowed", 405);
+    // The token the stores must carry as the buyer's account id (Apple's appAccountToken, Google's obfuscatedAccountId).
+    return Response.json({ accountToken: (await quotaOf(env, s.account).status()).accountToken, entitlements: await entitlements() });
+  }
+  if (req.method !== "POST") return fail("method not allowed", 405);
+  const body = await readJson(req);
+  if (!body) return fail("bad body", 400);
+
+  if (path === "plan/receipt") {
+    const { store, receipt } = body;
+    if (store !== "apple" && store !== "google" && store !== "microsoft") return fail("bad store", 400);
+    if (typeof receipt !== "string" || receipt.length === 0) return fail("bad receipt", 400);
+    const r = await quotaOf(env, s.account).buy(store, receipt);
+    if (r === "not-configured") return fail("not configured", 501);
+    if (r === "rejected") return fail("receipt rejected", 422);
+    if (r === "bound") return fail("purchase belongs to another account", 409);
+    return Response.json({ entitlements: await entitlements() });
+  }
+
+  if (path === "plan/checkout") {
+    if (body.plan !== "monthly" && body.plan !== "yearly") return fail("bad plan", 400);
+    const price = body.plan === "monthly" ? env.STRIPE_PRICE_MONTHLY : env.STRIPE_PRICE_YEARLY;
+    if (!price) return fail("not configured", 501);
+    try {
+      return Response.json(await services().stripe.checkout(env, { account: s.account, price }));
+    } catch (e) {
+      if (e instanceof NotConfiguredError) return fail("not configured", 501);
+      throw e;
+    }
+  }
+  return fail("not found", 404);
+}
+
+async function storeNotice(req: Request, env: Cloudflare.Env, store: Store): Promise<Response> {
+  const raw = await rawBody(req);
+  if (raw === undefined) return fail("bad body", 400);
+  try {
+    const verifier = services().verifier;
+    if (!verifier.notification) throw new NotConfiguredError(`${store} notices are not configured`);
+    const e = await verifier.notification(store, raw);
+    const owner = env.PURCHASES.get(env.PURCHASES.idFromName(await purchaseKey(store, e.purchase)));
+    if (e.kind === "revoked") await owner.revoke();
+    else if (typeof e.until === "number") await owner.renew(e.until);
+    return new Response(null, { status: 204 });
+  } catch (err) {
+    if (err instanceof NotConfiguredError) return fail("not configured", 501);
+    if (err instanceof ReceiptRejectedError) return fail("notice rejected", 422);
+    throw err;
+  }
+}
+
+async function rawBody(req: Request): Promise<string | undefined> {
+  if (Number(req.headers.get("Content-Length") ?? 0) > MAX_EVENT) return undefined;
+  const raw = await req.text();
+  return raw.length > MAX_EVENT ? undefined : raw;
+}
+
+interface StripeSubscription {
+  id?: string;
+  status?: string;
+  current_period_end?: number;
+  metadata?: { account?: string };
+  items?: { data?: { current_period_end?: number; price?: { id?: string } }[] };
+}
+
+// Subscription events carry everything: the account (set on the subscription at checkout), the
+// price, the status and the end of the paid period. Each is applied whole, so a replay or an event
+// out of order changes nothing: a plan only runs longer, and a cancelled subscription stays so.
+async function stripeWebhook(req: Request, env: Cloudflare.Env): Promise<Response> {
+  if (!env.STRIPE_WEBHOOK_SECRET) return fail("not configured", 501);
+  const raw = await rawBody(req);
+  if (raw === undefined) return fail("bad body", 400);
+  if (!(await verifySignature(raw, req.headers.get("Stripe-Signature"), env.STRIPE_WEBHOOK_SECRET, Date.now()))) return fail("bad signature", 400);
+  let event: { id?: unknown; type?: unknown; data?: { object?: StripeSubscription } };
+  try {
+    event = JSON.parse(raw);
+  } catch {
+    return fail("bad body", 400);
+  }
+  if (typeof event.id !== "string" || typeof event.type !== "string") return fail("bad body", 400);
+  const seen = env.SPENT.get(env.SPENT.idFromName(`stripe event ${event.id}`));
+  if (await seen.has()) return Response.json({ duplicate: true });
+
+  if (event.type.startsWith("customer.subscription.")) await subscription(env, event.type, event.data?.object ?? {});
+  await seen.take(Date.now() + EVENT_KEEP_MS);
+  return Response.json({ received: true });
+}
+
+async function subscription(env: Cloudflare.Env, type: string, sub: StripeSubscription): Promise<void> {
+  if (!sub.id) return;
+  const key = await purchaseKey("stripe", sub.id);
+  const owner = env.PURCHASES.get(env.PURCHASES.idFromName(key));
+  if (type === "customer.subscription.deleted" || DEAD.includes(sub.status ?? "")) return owner.revoke();
+  if (!LIVE.includes(sub.status ?? "")) return;
+
+  const item = sub.items?.data?.[0];
+  const price = item?.price?.id;
+  const known = price && (price === env.STRIPE_PRICE_MONTHLY || price === env.STRIPE_PRICE_YEARLY);
+  const end = (item?.current_period_end ?? sub.current_period_end ?? 0) * 1000;
+  const account = sub.metadata?.account;
+  if (!known || !end || !account || !ID.test(account)) return;
+  if (!(await env.ACCOUNTS.get(env.ACCOUNTS.idFromName(account)).exists())) return;
+  if (!(await owner.bind(account, end))) return;
+  await entitlementOf(env, account).grant("alazy", end, { key, sub: sub.id });
+}

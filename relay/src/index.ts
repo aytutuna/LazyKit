@@ -1,4 +1,5 @@
 import { accountApi, accountService } from "./account/api";
+import { planApi } from "./plan";
 import { MAX_TOKEN } from "./group";
 import { parseAttestation, verifyAttestation } from "./attest";
 import { readJson, text } from "./http";
@@ -21,6 +22,8 @@ const ID = /^[0-9a-f]{32}$/;
 const ROOM_PATH = /^\/relay\/v1\/([^/]+)$/;
 const ACCOUNT_PATH = /^\/account\/v1\/(.+)$/;
 
+const PLAN_PATH = /^(plan(\/(receipt|checkout))?|store\/(apple|google)|stripe\/webhook)$/;
+
 const limiter = new RateLimiter(1200, 60_000);
 
 // 403 is also "wrong group", so the reason travels in a header the client reads.
@@ -42,6 +45,7 @@ export default {
     }
 
     const a = ACCOUNT_PATH.exec(url.pathname);
+    if (a && PLAN_PATH.test(a[1])) return planApi(req, env, a[1]);
     if (a) return accountApi(req, env, a[1], ip);
 
     const g = /^\/relay\/v1\/group\/([^/]+)(?:\/(push|paid|challenge|attest)(?:\/([^/]+))?)?$/.exec(url.pathname);

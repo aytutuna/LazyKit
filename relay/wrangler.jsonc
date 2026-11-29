@@ -16,7 +16,9 @@
     "APPLE_SIGNIN_IDS": "com.lazyscan.lazyscan,com.lazyprint.lazyprint,com.lazypdf.lazypdf,com.lazysend.lazysend,com.lazymail.lazymail",
     "GOOGLE_CLIENT_IDS": "",
     "MAIL_DAILY_CAP": "1000",
-    "MAIL_FROM": "Lazy <accounts@alazy.app>"
+    "MAIL_FROM": "Lazy <accounts@alazy.app>",
+    "ALAZY_MONTHLY_ID": "com.alazy.alazy.plan.monthly",
+    "ALAZY_YEARLY_ID": "com.alazy.alazy.plan.yearly"
   },
   // Other apps whose data an account's export and deletion must reach are bound as APPDATA_<APP>, for example
   // "services": [{ "binding": "APPDATA_ALAZY", "service": "alazy-api", "entrypoint": "AppData" }]

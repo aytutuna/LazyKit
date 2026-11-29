@@ -32,5 +32,16 @@ declare namespace Cloudflare {
     MAIL_FROM?: string;
     DEV_MAIL_URL?: string;
     DEV_TURNSTILE?: string;
+    // The store product ids of the Alazy plan, and the relay add-on's where one is set.
+    ALAZY_MONTHLY_ID?: string;
+    ALAZY_YEARLY_ID?: string;
+    RELAY_PRODUCT_ID?: string;
+    // Stripe, test mode until Aytu says otherwise: the Lazy account's keys, the two prices and the page the buyer returns to.
+    STRIPE_SECRET_KEY?: string;
+    STRIPE_WEBHOOK_SECRET?: string;
+    STRIPE_PRICE_MONTHLY?: string;
+    STRIPE_PRICE_YEARLY?: string;
+    STRIPE_RETURN_URL?: string;
+    STRIPE_API_BASE?: string;
   }
 }

@@ -2,6 +2,7 @@ import { APPLE_ROOT, fromBase64 } from "./appattest";
 import type { IntegrityPayload } from "./integrity";
 import type { KeySource, PublishedKey, Mailer } from "@sharedkit/kit/auth";
 import type { Turnstile } from "./account/turnstile";
+import { stripeApi } from "./stripe";
 
 export type Store = "apple" | "google" | "microsoft";
 export type Platform = "apns" | "fcm";
@@ -18,6 +19,24 @@ export class TokenGoneError extends Error {
   name = "TokenGoneError";
 }
 
+// What a receipt bought: the relay add-on or one of the Alazy plan's two billing periods.
+export type Product = "relay" | "alazy-monthly" | "alazy-yearly";
+
+// What a store's server notification says about a purchase already made.
+export interface StoreEvent {
+  purchase: string;
+  kind: "revoked" | "renewed";
+  // The new paid-until time of a renewal.
+  until?: number;
+}
+
+export interface StripeApi {
+  // A subscription Checkout Session for the account; resolves to the page to send the buyer to.
+  checkout(env: Cloudflare.Env, args: { account: string; price: string }): Promise<{ url: string }>;
+  // Ends a subscription at once, with no refund. A subscription that is already gone is not an error.
+  cancel(env: Cloudflare.Env, subscription: string): Promise<void>;
+}
+
 export interface PurchaseVerifier {
   // Resolves to the time the purchase pays up to, in ms since the epoch, and
   // the store's own id for the purchase (Apple's original transaction id,
@@ -26,7 +45,12 @@ export interface PurchaseVerifier {
   // across renewals. A real check also confirms that the purchase was made
   // for this account: Apple's appAccountToken or Google's obfuscatedAccountId
   // is set to the relay's account token at purchase time.
-  verify(store: Store, receipt: string, accountToken: string): Promise<{ until: number; purchase: string }>;
+  // `product` is which product the receipt is for, from productOf over the store's own product id;
+  // a receipt that does not say is the relay add-on.
+  verify(store: Store, receipt: string, accountToken: string): Promise<{ until: number; purchase: string; product?: Product }>;
+  // Checks a store's signed server notification (Apple's, Google's) and says what it reports.
+  // Throws ReceiptRejectedError when the signature or the body is wrong, and NotConfiguredError when unset.
+  notification?(store: Store, body: string): Promise<StoreEvent>;
 }
 
 export interface PushSender {
@@ -42,6 +66,7 @@ export interface Services {
   verifier: PurchaseVerifier;
   push: PushSender;
   integrity: IntegrityDecoder;
+  stripe: StripeApi;
   // The roots App Attest chains must lead to; only tests use another.
   appleRoots: Uint8Array[];
   keys: KeySource;
@@ -68,6 +93,10 @@ const notConfigured: Services = {
     async decode() {
       throw new NotConfiguredError("Play Integrity is not configured");
     },
+  },
+  stripe: {
+    checkout: (env, args) => stripeApi.checkout(env, args),
+    cancel: (env, sub) => stripeApi.cancel(env, sub),
   },
   appleRoots: [fromBase64(APPLE_ROOT)],
   keys: publishedKeys(),
