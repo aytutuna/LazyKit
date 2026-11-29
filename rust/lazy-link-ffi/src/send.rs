@@ -862,6 +862,15 @@ impl SendSession {
         Ok(state.into())
     }
 
+    /// The source ids among `ids` (1000 at most) that the host does not have yet.
+    pub async fn gallery_missing(&self, ids: Vec<String>) -> Result<Vec<String>, SendFailure> {
+        if ids.len() > lazy_send_link::proto::MAX_GALLERY_CHECK_IDS {
+            return Err(invalid("too many ids to check at once"));
+        }
+        self.until_cancelled(async { self.sender.lock().await.gallery_missing(&ids).await })
+            .await
+    }
+
     pub async fn send_gallery(
         &self,
         assets: Vec<SendGalleryAsset>,

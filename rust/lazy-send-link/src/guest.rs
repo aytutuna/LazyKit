@@ -433,6 +433,16 @@ impl Sender {
         }
     }
 
+    /// The ids among `ids` (1000 at most) that the host does not have yet, for an app that makes
+    /// each file readable only when it is about to send it.
+    pub async fn gallery_missing(&mut self, ids: &[String]) -> Result<Vec<String>, LinkError> {
+        self.retry(|c| {
+            let ids = ids.to_vec();
+            async move { c.gallery_check(&ids).await }
+        })
+        .await
+    }
+
     /// Sends every asset the host does not have yet, in batches of 1000 ids. An asset that cannot
     /// be read is counted and passed over; a network failure ends the run.
     pub async fn send_gallery(

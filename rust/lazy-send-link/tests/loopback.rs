@@ -889,3 +889,28 @@ fn a_client_that_trusts_what_it_meets_refuses_credentials() {
     assert!(LinkClient::new("127.0.0.1", 1, None, None).is_ok());
     assert!(LinkClient::new("127.0.0.1", 1, Some([1u8; 32]), Some(credentials)).is_ok());
 }
+
+#[tokio::test]
+async fn the_host_names_the_gallery_ids_it_does_not_have() {
+    let rig = Rig::start().await;
+    let phone = guest("Test iPhone");
+    let record = pair(&rig, &phone).await;
+    let src = Temp::new("src");
+    let path = src.path().join("IMG_1.jpg");
+    std::fs::write(&path, pattern(1200)).unwrap();
+    let mut send = sender(record, &phone);
+    let asset = GalleryAsset {
+        source_id: "asset-1".into(),
+        path,
+        taken: None,
+    };
+    let ids = vec!["asset-1".to_string(), "asset-2".to_string()];
+    assert_eq!(send.gallery_missing(&ids).await.unwrap(), ids);
+    send.send_gallery(std::slice::from_ref(&asset), None)
+        .await
+        .unwrap();
+    assert_eq!(
+        send.gallery_missing(&ids).await.unwrap(),
+        vec!["asset-2".to_string()]
+    );
+}
