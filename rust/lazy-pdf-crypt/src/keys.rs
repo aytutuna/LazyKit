@@ -204,6 +204,15 @@ pub fn perms_match(file_key: &[u8], perms: &[u8], p: i32, encrypt_metadata: bool
         && &block[9..12] == b"adb"
 }
 
+/// The permissions /Perms holds under the file key, the ones the key vouches for; none when it cannot be read.
+pub fn perms_value(file_key: &[u8], perms: &[u8]) -> Option<i32> {
+    if perms.len() < 16 {
+        return None;
+    }
+    let block = ecb256_decrypt(file_key, &perms[..16])?;
+    (&block[9..12] == b"adb").then(|| i32::from_le_bytes([block[0], block[1], block[2], block[3]]))
+}
+
 /// Algorithm 10: /Perms, the permissions and the metadata flag under the file key, so a changed /P is noticed.
 pub fn perms(file_key: &[u8], p: i32, filler: [u8; 4]) -> Vec<u8> {
     let mut block = [0u8; 16];
