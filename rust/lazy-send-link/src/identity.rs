@@ -166,7 +166,11 @@ impl Identity {
                 vec![CertificateDer::from(self.cert_der.clone())],
                 Arc::new(SignerKey(signer.clone())),
             );
-            *self.presented.lock().unwrap() = Some(Arc::new(key));
+            // A certificate taken in since is the one to keep presenting.
+            self.presented
+                .lock()
+                .unwrap()
+                .get_or_insert_with(|| Arc::new(key));
             return Ok(ServerConfig::builder_with_provider(
                 Arc::new(aws_lc_rs::default_provider()),
             )
@@ -182,5 +186,35 @@ impl Identity {
             .with_no_client_auth()
             .with_single_cert(vec![CertificateDer::from(self.cert_der.clone())], key)
             .map_err(failed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Never;
+
+    impl MessageSigner for Never {
+        fn sign(&self, _: &[u8]) -> Result<Vec<u8>, String> {
+            Err("no".into())
+        }
+    }
+
+    #[test]
+    fn building_the_server_again_keeps_the_renewed_certificate() {
+        let own = Identity::generate("kept").unwrap();
+        let renewed = Identity::self_signed("renewed", own.key_pkcs8_der()).unwrap();
+        let identity =
+            Identity::from_signer(own.certificate_der().to_vec(), Arc::new(Never)).unwrap();
+        identity.server_config().unwrap();
+        identity
+            .replace_certificate(renewed.certificate_der().to_vec())
+            .unwrap();
+
+        identity.server_config().unwrap();
+
+        let shown = identity.presented.lock().unwrap().clone().unwrap();
+        assert_eq!(shown.cert[0].as_ref(), renewed.certificate_der());
     }
 }
