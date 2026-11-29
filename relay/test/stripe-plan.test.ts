@@ -1,5 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { planApi } from "../src/plan";
 import { PAST_DUE_GRACE } from "../src/account/entitlements";
 import type { StripeApi } from "../src/services";
 import { useServices } from "../src/services";
@@ -149,6 +150,14 @@ describe("checkout and the billing portal", () => {
     await post("plan/checkout", { plan: "monthly" }, token);
     expect(await (await post("plan/portal", {}, token)).json()).toEqual({ url: `https://portal.test/cus_${idOf(token)}` });
     expect((await post("plan/portal", {})).status).toBe(401);
+  });
+
+  it("has no portal without the Alazy portal configuration, rather than the account's default", async () => {
+    const token = await signUp(who.email, PASSWORD);
+    await post("plan/checkout", { plan: "monthly" }, token);
+    const req = new Request("https://alazy.app/account/v1/plan/portal", { method: "POST", body: "{}", headers: { Authorization: `Bearer ${token}` } });
+    const res = await planApi(req, { ...env, STRIPE_PORTAL_CONFIG: undefined } as Cloudflare.Env, "plan/portal");
+    expect(res.status).toBe(501);
   });
 
   it("limits how many pages one account can ask for", async () => {
@@ -523,6 +532,16 @@ describe("the real Stripe client", () => {
   it("treats a customer that is already gone as done", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => answer(404, { error: { code: "resource_missing" } }));
     await stripeApi.dropCustomer(live, "cus_gone");
+  });
+
+  it("opens the portal with the Alazy configuration", async () => {
+    let body = "";
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_i, init) => {
+      body = String(init?.body);
+      return answer(200, { url: "https://portal.test/x" });
+    });
+    await stripeApi.portal({ ...live, STRIPE_PORTAL_CONFIG: "bpc_alazy" } as Cloudflare.Env, "cus_1");
+    expect(new URLSearchParams(body).get("configuration")).toBe("bpc_alazy");
   });
 
   it("does not set up the sessions without a key", async () => {

@@ -41,6 +41,8 @@ declare namespace Cloudflare {
     STRIPE_WEBHOOK_SECRET?: string;
     STRIPE_PRICE_MONTHLY?: string;
     STRIPE_PRICE_YEARLY?: string;
+    // The Alazy billing portal configuration (bpc_...). The account's default one is Lazy Collect's, so none is not a fallback.
+    STRIPE_PORTAL_CONFIG?: string;
     STRIPE_RETURN_URL?: string;
   }
 }

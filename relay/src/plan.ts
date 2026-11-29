@@ -66,6 +66,8 @@ export async function planApi(req: Request, env: Cloudflare.Env, path: string): 
     const ent = entitlementOf(env, s.account);
     try {
       if (path === "plan/portal") {
+        // The account's default portal is another product's, so without its own configuration there is no portal.
+        if (!env.STRIPE_PORTAL_CONFIG) return fail("not configured", 501);
         const customer = await ent.customer();
         return customer ? Response.json(await services().stripe.portal(env, customer)) : fail("no billing", 409);
       }

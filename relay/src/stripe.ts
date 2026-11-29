@@ -92,7 +92,7 @@ export const stripeApi: StripeApi = {
   },
 
   async portal(env, customer) {
-    const made = await call<{ url: string }>(env, "POST", "/v1/billing_portal/sessions", { customer, return_url: env.STRIPE_RETURN_URL ?? "https://alazy.app/alazy/plan" });
+    const made = await call<{ url: string }>(env, "POST", "/v1/billing_portal/sessions", { customer, configuration: env.STRIPE_PORTAL_CONFIG, return_url: env.STRIPE_RETURN_URL ?? "https://alazy.app/alazy/plan" });
     return { url: made.url };
   },
 

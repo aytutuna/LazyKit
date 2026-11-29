@@ -20,7 +20,7 @@ export default defineConfig({
       wrangler: { configPath: "./wrangler.jsonc" },
       miniflare: {
         compatibilityFlags: ["web_socket_manual_reply_to_close"],
-        bindings: { ACCOUNT_KEY: "test-account-key", ID_KEY: "test-id-key", PASSWORD_STAGES: "1", STRIPE_WEBHOOK_SECRET: "whsec_test", STRIPE_PRICE_MONTHLY: "price_test_monthly", STRIPE_PRICE_YEARLY: "price_test_yearly", GOOGLE_CLIENT_IDS: "test-google-client" },
+        bindings: { ACCOUNT_KEY: "test-account-key", ID_KEY: "test-id-key", PASSWORD_STAGES: "1", STRIPE_WEBHOOK_SECRET: "whsec_test", STRIPE_PRICE_MONTHLY: "price_test_monthly", STRIPE_PRICE_YEARLY: "price_test_yearly", STRIPE_PORTAL_CONFIG: "bpc_test", GOOGLE_CLIENT_IDS: "test-google-client" },
         workers: [{ name: "fake-appdata", modules: true, script: fakeAppData, compatibilityDate: "2026-11-01" }],
         serviceBindings: { APPDATA_ALAZY: { name: "fake-appdata", entrypoint: "AppData" } },
       },
