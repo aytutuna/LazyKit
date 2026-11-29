@@ -117,3 +117,106 @@ fn annotations_with_damaged_keys_are_drawn_and_flattened_without_a_panic() {
         }
     }
 }
+
+fn one_annotation(body: &str) -> Document {
+    let mut pdf = common::pdf::TestPdf::new();
+    pdf.obj(1, "<</Type /Catalog /Pages 2 0 R>>");
+    pdf.obj(
+        2,
+        "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>",
+    );
+    pdf.obj(3, "<</Type /Page /Parent 2 0 R /Annots [4 0 R]>>");
+    pdf.obj(4, body);
+    Document::open(pdf.finish(), Box::new(lazy_pdf_fonts::StandardFilters)).unwrap()
+}
+
+fn drawn(doc: &mut Document) -> String {
+    let dict = doc.get(4).unwrap().as_dict().unwrap().clone();
+    let stream = lazy_pdf_annots::builder::draw(doc, &dict).unwrap();
+    let data = doc.stream_data(&stream).unwrap();
+    data.iter().map(|&b| b as char).collect()
+}
+
+#[test]
+fn the_squiggly_line_stops_at_its_step_budget() {
+    // 2000 quads a hundred million points wide: the reference would draw 20000 steps for each.
+    let quad = "0 10 100000000 10 0 0 100000000 0 ";
+    let body = format!(
+        "<</Type /Annot /Subtype /Squiggly /Rect [0 0 100 100] /QuadPoints [{}]>>",
+        quad.repeat(2000)
+    );
+    let mut doc = one_annotation(&body);
+    let content = drawn(&mut doc);
+    let lines = content.matches(" l\n").count();
+    assert!((190_000..=205_000).contains(&lines), "{lines}");
+}
+
+#[test]
+fn a_cloud_stops_at_its_point_cap() {
+    let mut doc = one_annotation(
+        "<</Type /Annot /Subtype /Polygon /Rect [0 0 100 100] /Vertices [0 0 1000000000 0 1000000000 1000000000 0 1000000000] /BE <</S /C /I 1>> /BS <</W 1>>>>",
+    );
+    let content = drawn(&mut doc);
+    let curves = content.matches(" c\n").count();
+    assert!((10_000..=20_010).contains(&curves), "{curves}");
+}
+
+#[test]
+fn xml_nesting_and_node_counts_have_caps() {
+    use lazy_pdf_annots::xml::parse_fragment;
+    let nested = |n: usize| format!("{}{}", "<a>".repeat(n), "</a>".repeat(n));
+    assert!(parse_fragment(&nested(200)).is_ok());
+    assert!(parse_fragment(&nested(300)).is_err());
+    assert!(parse_fragment(&"<a/>".repeat(1_000)).is_ok());
+    assert!(parse_fragment(&"<a/>".repeat(4_000_001)).is_err());
+}
+
+#[test]
+fn a_field_tree_is_read_to_its_depth_cap() {
+    let build = |depth: u32| {
+        let mut pdf = common::pdf::TestPdf::new();
+        pdf.obj(
+            1,
+            "<</Type /Catalog /Pages 2 0 R /AcroForm <</Fields [20 0 R]>>>>",
+        );
+        pdf.obj(
+            2,
+            "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>",
+        );
+        pdf.obj(3, "<</Type /Page /Parent 2 0 R>>");
+        for i in 0..depth {
+            pdf.obj(20 + i, &format!("<</T (p) /Kids [{} 0 R]>>", 21 + i));
+        }
+        pdf.obj(20 + depth, "<</FT /Tx /T (leaf)>>");
+        Document::open(pdf.finish(), Box::new(lazy_pdf_fonts::StandardFilters)).unwrap()
+    };
+    let mut shallow = build(20);
+    assert_eq!(Form::read(&mut shallow).fields.len(), 1);
+    let mut deep = build(60);
+    assert_eq!(Form::read(&mut deep).fields.len(), 0);
+}
+
+#[test]
+fn a_form_is_read_to_its_field_cap() {
+    let n = 200_050u32;
+    let mut pdf = common::pdf::TestPdf::new();
+    let refs: Vec<String> = (0..n).map(|i| format!("{} 0 R", 10 + i)).collect();
+    pdf.obj(
+        1,
+        &format!(
+            "<</Type /Catalog /Pages 2 0 R /AcroForm <</Fields [{}]>>>>",
+            refs.join(" ")
+        ),
+    );
+    pdf.obj(
+        2,
+        "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>",
+    );
+    pdf.obj(3, "<</Type /Page /Parent 2 0 R>>");
+    for i in 0..n {
+        pdf.obj(10 + i, "<</FT /Tx /T (f)>>");
+    }
+    let mut doc = Document::open(pdf.finish(), Box::new(lazy_pdf_fonts::StandardFilters)).unwrap();
+    let form = Form::read(&mut doc);
+    assert_eq!(form.fields.len(), lazy_pdf_forms::model::MAX_FIELDS);
+}
