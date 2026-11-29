@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::OnceLock;
 
 use lazy_pdf_fonts::{
-    EmbeddedFont, Standard14, TrueTypeFont, build_glyphs, unicode_of_glyph_name, win_ansi,
+    EmbeddedFont, Standard14, TrueTypeFont, build_glyphs_parsed, unicode_of_glyph_name, win_ansi,
     write_to_unicode,
 };
 use lazy_pdf_syntax::{Dict, Document, Object, PdfString, Ref, Stream};
@@ -235,7 +235,7 @@ fn try_font(file: &FontFile, texts: &[String]) -> Option<(EmbeddedFont, LineShap
         }
     }
     let missing: Vec<i64> = missing.into_iter().collect();
-    let (built, _) = build_glyphs(&file.data, &unicode_of, &missing, file.collection_index);
+    let (built, _) = build_glyphs_parsed(lines.font(), &file.data, &unicode_of, &missing);
     Some((built?, lines))
 }
 
