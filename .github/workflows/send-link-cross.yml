@@ -20,7 +20,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  LAZYSEND_COMMIT: f69f0059379978ab64c4800b465182b3d4006101
+  LAZYSEND_COMMIT: 825ef09afa83a1fd6a0c0b2fe476aab89207d463
 
 jobs:
   kotlin:
