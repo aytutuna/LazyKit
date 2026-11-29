@@ -1,0 +1,401 @@
+//! Adds fonts to a document for drawing new text. A Standard 14 font is used when the text fits WinAnsi and no font
+//! file is wanted; anything else (Turkish ğ, ş, ı among it) is embedded from the file the font source gives, as a
+//! subset Type0 font with Identity-H, /W and /ToUnicode.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::OnceLock;
+
+use lazy_pdf_fonts::{
+    EmbeddedFont, Standard14, TrueTypeFont, build_glyphs, unicode_of_glyph_name, win_ansi,
+    write_to_unicode,
+};
+use lazy_pdf_syntax::{Dict, Document, Object, PdfString, Ref, Stream};
+
+use crate::draw::DrawFont;
+use crate::line::{BaseLevel, LineShaper, ShapedLine};
+use crate::scripts::{has_arabic, has_hebrew, is_invisible, needs_bidi};
+use crate::source::{FontFile, FontSource, FontStyles};
+use crate::text::replace_line_endings;
+
+const FALLBACK_FAMILIES: [&str; 9] = [
+    "Arial",
+    "Segoe UI",
+    "Microsoft YaHei",
+    "Yu Gothic",
+    "Malgun Gothic",
+    "Arial Unicode MS",
+    "PingFang SC",
+    "Hiragino Sans",
+    "Apple SD Gothic Neo",
+];
+const HEBREW_FAMILIES: [&str; 6] = [
+    "Segoe UI",
+    "Arial",
+    "Tahoma",
+    "Times New Roman",
+    "Arial Hebrew",
+    "Arial Unicode MS",
+];
+const ARABIC_FAMILIES: [&str; 6] = [
+    "Segoe UI",
+    "Tahoma",
+    "Arial",
+    "Times New Roman",
+    "Geeza Pro",
+    "Arial Unicode MS",
+];
+
+/// Adds fonts to documents. Each call adds a font of its own holding just the characters of its texts, so give it all
+/// the text it is to draw.
+pub struct Embedder<'a> {
+    source: Option<&'a dyn FontSource>,
+}
+
+impl<'a> Embedder<'a> {
+    pub fn new(source: Option<&'a dyn FontSource>) -> Embedder<'a> {
+        Embedder { source }
+    }
+
+    /// A font that can draw `texts`, or none when none can: no file from the source, a file that cannot be embedded,
+    /// or a font file wanted and no source given. `embed` always embeds a font file, even for text a Standard 14
+    /// font could draw.
+    pub fn add(
+        &self,
+        doc: &mut Document,
+        family: &str,
+        style: FontStyles,
+        texts: &[String],
+        embed: bool,
+    ) -> Option<DrawFont> {
+        if !embed
+            && let Some(standard) = find_standard(family, style).filter(|s| !s.is_symbolic())
+            && texts.iter().all(|t| fits(t))
+        {
+            let mut dict = Dict::new();
+            dict.insert("Type", Object::name("Font"));
+            dict.insert("Subtype", Object::name("Type1"));
+            dict.insert("BaseFont", Object::name(&standard.name));
+            dict.insert("Encoding", Object::name("WinAnsiEncoding"));
+            let reference = doc.add(Object::Dict(dict)).ok()?;
+            return Some(DrawFont::standard(reference, standard));
+        }
+        self.pick(doc, &script_candidates(family, texts), style, texts)
+    }
+
+    /// Like `add`, but for text the family has no glyphs for it tries the fallback families and takes the first font
+    /// that covers all of it, else the one that misses least. One font draws the whole text. Only the font chosen is
+    /// added to the document; check `DrawFont::missing` on it.
+    pub fn add_covering(
+        &self,
+        doc: &mut Document,
+        family: &str,
+        style: FontStyles,
+        texts: &[String],
+    ) -> Option<DrawFont> {
+        // Text that fits WinAnsi needs no fallback; none lets the caller's Helvetica retry run.
+        if texts.iter().all(|t| fits(t)) {
+            return self.add(doc, family, style, texts, false);
+        }
+        let mut names = script_candidates(family, texts);
+        names.extend(FALLBACK_FAMILIES.iter().map(|s| s.to_string()));
+        dedup_ignoring_case(&mut names);
+        self.pick(doc, &names, style, texts)
+    }
+
+    fn pick(
+        &self,
+        doc: &mut Document,
+        families: &[String],
+        style: FontStyles,
+        texts: &[String],
+    ) -> Option<DrawFont> {
+        let source = self.source?;
+        let mut best: Option<(EmbeddedFont, LineShaper)> = None;
+        for name in families {
+            let Some(file) = source.find(name, style) else {
+                continue;
+            };
+            let Some(found) = try_font(&file, texts) else {
+                continue;
+            };
+            let better = best
+                .as_ref()
+                .is_none_or(|b| found.0.missing.len() < b.0.missing.len());
+            let done = found.0.missing.is_empty();
+            if better {
+                best = Some(found);
+            }
+            if done {
+                break;
+            }
+        }
+        let (built, lines) = best?;
+        let reference = add_type0(doc, &built)?;
+        Some(DrawFont::embedded(reference, built, lines))
+    }
+}
+
+// The family asked for, then the fonts that carry the Hebrew or Arabic the texts hold.
+fn script_candidates(family: &str, texts: &[String]) -> Vec<String> {
+    let mut names = vec![family.to_string()];
+    if has_arabic(texts) {
+        names.extend(ARABIC_FAMILIES.iter().map(|s| s.to_string()));
+    }
+    if has_hebrew(texts) {
+        names.extend(HEBREW_FAMILIES.iter().map(|s| s.to_string()));
+    }
+    dedup_ignoring_case(&mut names);
+    names
+}
+
+fn dedup_ignoring_case(names: &mut Vec<String>) {
+    let mut seen = BTreeSet::new();
+    names.retain(|n| seen.insert(n.to_lowercase()));
+}
+
+// The font file's glyphs for the texts, and the pieces of the Type0 font made from them; none for a file that is no
+// font this layer can embed.
+fn try_font(file: &FontFile, texts: &[String]) -> Option<(EmbeddedFont, LineShaper)> {
+    let measure = TrueTypeFont::parse(&file.data, file.collection_index)?;
+    let lines = LineShaper::new(measure);
+    let measure = lines.font();
+    let mut unicode_of: BTreeMap<i64, String> = BTreeMap::new();
+    let mut missing: BTreeSet<i64> = BTreeSet::new();
+    for text in texts {
+        for paragraph in replace_line_endings(text, "\n").split('\n') {
+            if !needs_bidi(paragraph) {
+                collect_plain(paragraph, measure, &mut unicode_of, &mut missing);
+            } else {
+                // The base direction may be set later, which changes which glyphs are mirrored.
+                for base in [BaseLevel::Auto, BaseLevel::Ltr, BaseLevel::Rtl] {
+                    collect(&lines.shape(paragraph, base), &mut unicode_of, &mut missing);
+                }
+            }
+        }
+    }
+    // Glyphs that only ever stood for part of a cluster still need a value for the code to be mapped.
+    for text in unicode_of.values_mut() {
+        if text.is_empty() {
+            *text = "\u{200B}".to_string();
+        }
+    }
+    let missing: Vec<i64> = missing.into_iter().collect();
+    let (built, _) = build_glyphs(&file.data, &unicode_of, &missing, file.collection_index);
+    Some((built?, lines))
+}
+
+// Left-to-right text: the cmap glyph of each character.
+fn collect_plain(
+    paragraph: &str,
+    measure: &TrueTypeFont,
+    unicode_of: &mut BTreeMap<i64, String>,
+    missing: &mut BTreeSet<i64>,
+) {
+    for c in paragraph.chars() {
+        if (c as u32) < 0x20 || is_invisible(c as i32) {
+            continue;
+        }
+        let gid = measure.glyph_for_code_point(i64::from(c as u32));
+        if gid <= 0 || gid >= measure.glyph_count {
+            missing.insert(i64::from(c as u32));
+        } else {
+            keep(unicode_of, gid, c.to_string());
+        }
+    }
+}
+
+// Where two texts share a glyph the lower one wins, as in the cmap path.
+fn keep(unicode_of: &mut BTreeMap<i64, String>, gid: i64, text: String) {
+    match unicode_of.get(&gid) {
+        Some(known) if !known.is_empty() && (text.is_empty() || !units_less(&text, known)) => {}
+        _ => {
+            unicode_of.insert(gid, text);
+        }
+    }
+}
+
+fn units_less(a: &str, b: &str) -> bool {
+    a.encode_utf16().lt(b.encode_utf16())
+}
+
+// The first glyph of a cluster gets the cluster's text; the others of a one-to-many cluster stand for nothing of
+// their own, and a mirrored glyph depicts the mirror character.
+fn collect(line: &ShapedLine, unicode_of: &mut BTreeMap<i64, String>, missing: &mut BTreeSet<i64>) {
+    let units: Vec<u16> = line.text.encode_utf16().collect();
+    let mut seen = BTreeSet::new();
+    for glyph in &line.glyphs {
+        let slice = String::from_utf16_lossy(
+            &units[glyph.start.min(units.len())..glyph.end.min(units.len())],
+        );
+        let mut text: String = slice.chars().filter(|&c| !is_invisible(c as i32)).collect();
+        if glyph.shaped.glyph <= 0 {
+            missing.extend(text.chars().map(|c| i64::from(c as u32)));
+            continue;
+        }
+        if !seen.insert((glyph.start, glyph.end)) {
+            text.clear();
+        } else if glyph.mirrored {
+            text = text
+                .chars()
+                .map(|c| char::from_u32(lazy_pdf_text::bidi_mirror(c as i32) as u32).unwrap_or(c))
+                .collect();
+        }
+        keep(unicode_of, glyph.shaped.glyph, text);
+    }
+}
+
+fn find_standard(family: &str, style: FontStyles) -> Option<&'static Standard14> {
+    let bold = if style.bold() { "Bold" } else { "" };
+    let italics: &[&str] = if style.italic() {
+        &["Italic", "Oblique"]
+    } else {
+        &[""]
+    };
+    for italic in italics {
+        let suffix = format!("{bold}{italic}");
+        let name = if suffix.is_empty() {
+            family.to_string()
+        } else {
+            format!("{family}-{suffix}")
+        };
+        if let Some(found) = Standard14::find(&name) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+fn win_ansi_codes() -> &'static HashMap<char, u8> {
+    static CODES: OnceLock<HashMap<char, u8>> = OnceLock::new();
+    CODES.get_or_init(|| {
+        let mut map = HashMap::new();
+        let table = win_ansi();
+        for (code, name) in table.iter().enumerate().skip(32) {
+            // The unused codes read as bullet in the table and must not claim it.
+            if matches!(code, 127 | 129 | 141 | 143 | 144 | 157) {
+                continue;
+            }
+            if let Some(name) = name
+                && let Some(text) = unicode_of_glyph_name(name)
+                && let Some(c) = text.chars().next()
+            {
+                map.entry(c).or_insert(code as u8);
+            }
+        }
+        // Codes 160 and 173 show the space and hyphen glyphs, so the names alone never reach these.
+        map.entry('\u{A0}').or_insert(160);
+        map.entry('\u{AD}').or_insert(173);
+        map
+    })
+}
+
+pub(crate) fn win_ansi_code(c: char) -> u8 {
+    win_ansi_codes().get(&c).copied().unwrap_or(b'?')
+}
+
+fn fits(text: &str) -> bool {
+    text.chars()
+        .all(|c| (c as u32) < 0x20 || win_ansi_codes().contains_key(&c))
+}
+
+fn flate(mut dict: Dict, data: &[u8]) -> Object {
+    dict.insert("Filter", Object::name("FlateDecode"));
+    Object::Stream(Stream::in_memory(
+        dict,
+        miniz_oxide::deflate::compress_to_vec_zlib(data, 6),
+    ))
+}
+
+fn text_string(text: &str) -> Object {
+    Object::String(PdfString {
+        bytes: text.as_bytes().to_vec(),
+        hex: false,
+    })
+}
+
+// The objects of a Type0 font with Identity-H for the pieces `build_glyphs` made, in the order the reference adds them:
+// the program, the descriptor, /ToUnicode, the CID font, the Type0 font.
+fn add_type0(doc: &mut Document, font: &EmbeddedFont) -> Option<Ref> {
+    let mut file_dict = Dict::new();
+    file_dict.insert("Length1", Object::int(font.program.len() as i64));
+    if font.is_cff {
+        file_dict.insert("Subtype", Object::name("OpenType"));
+    }
+    let file = doc.add(flate(file_dict, &font.program)).ok()?;
+
+    let d = &font.descriptor;
+    let mut descriptor = Dict::new();
+    descriptor.insert("Type", Object::name("FontDescriptor"));
+    descriptor.insert("FontName", Object::name(&font.base_font));
+    descriptor.insert("Flags", Object::int(d.flags));
+    descriptor.insert(
+        "FontBBox",
+        Object::Array(d.font_bbox.iter().map(|&n| Object::int(n)).collect()),
+    );
+    descriptor.insert("ItalicAngle", Object::real(d.italic_angle));
+    descriptor.insert("Ascent", Object::int(d.ascent));
+    descriptor.insert("Descent", Object::int(d.descent));
+    descriptor.insert("CapHeight", Object::int(d.cap_height));
+    descriptor.insert("StemV", Object::int(d.stem_v));
+    descriptor.insert(
+        if font.is_cff {
+            "FontFile3"
+        } else {
+            "FontFile2"
+        },
+        Object::Ref(file),
+    );
+
+    let mut widths = Vec::new();
+    for run in &font.widths {
+        widths.push(Object::int(run.first_cid));
+        widths.push(Object::Array(
+            run.widths.iter().map(|&w| Object::int(w)).collect(),
+        ));
+    }
+    let mut info = Dict::new();
+    info.insert("Registry", text_string("Adobe"));
+    info.insert("Ordering", text_string("Identity"));
+    info.insert("Supplement", Object::int(0));
+    let mut cid = Dict::new();
+    cid.insert("Type", Object::name("Font"));
+    cid.insert(
+        "Subtype",
+        Object::name(if font.is_cff {
+            "CIDFontType0"
+        } else {
+            "CIDFontType2"
+        }),
+    );
+    cid.insert("BaseFont", Object::name(&font.base_font));
+    cid.insert("CIDSystemInfo", Object::Dict(info));
+    cid.insert(
+        "FontDescriptor",
+        Object::Ref(doc.add(Object::Dict(descriptor)).ok()?),
+    );
+    cid.insert("DW", Object::int(font.default_width));
+    cid.insert("W", Object::Array(widths));
+    if !font.is_cff {
+        cid.insert("CIDToGIDMap", Object::name("Identity"));
+    }
+
+    let map: Vec<(i64, Vec<u16>)> = font
+        .unicode_of_code
+        .iter()
+        .map(|(&code, text)| (code, text.encode_utf16().collect()))
+        .collect();
+    let cmap = write_to_unicode(&map, 2).ok()?;
+    let to_unicode = doc.add(flate(Dict::new(), &cmap)).ok()?;
+
+    let mut type0 = Dict::new();
+    type0.insert("Type", Object::name("Font"));
+    type0.insert("Subtype", Object::name("Type0"));
+    type0.insert("BaseFont", Object::name(&font.base_font));
+    type0.insert("Encoding", Object::name("Identity-H"));
+    type0.insert(
+        "DescendantFonts",
+        Object::Array(vec![Object::Ref(doc.add(Object::Dict(cid)).ok()?)]),
+    );
+    type0.insert("ToUnicode", Object::Ref(to_unicode));
+    doc.add(Object::Dict(type0)).ok()
+}

@@ -1228,6 +1228,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "lazy-pdf-embed"
+version = "0.1.0"
+dependencies = [
+ "lazy-pdf-fonts",
+ "lazy-pdf-syntax",
+ "lazy-pdf-text",
+ "miniz_oxide",
+]
+
+[[package]]
 name = "lazy-pdf-filters"
 version = "0.1.0"
 dependencies = [
