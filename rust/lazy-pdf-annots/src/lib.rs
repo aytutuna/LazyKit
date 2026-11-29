@@ -1,0 +1,30 @@
+//! PDF annotations: reading them, drawing the appearances of the shapes, markups, ink, links, notes and carets, creating them, flattening,
+//! and the text formats, default appearance strings and rich text of free text boxes.
+//!
+//! Open work and differences from the reference engines:
+//! - Annotations the writer cannot make: free text and stamps, which need fonts (the font embedder and line shaper),
+//!   and file attachments, which need the embedded file and its checksum.
+//! - Editing what exists (move, resize, recolour, contents), comment lists, layers, attachments and document facts.
+//! - FDF reading, annotation export and import, and XFDF in both directions; `fdf` writes the fields only.
+//! - The squiggly line draws at most 200000 steps over all its quads (the reference limits each quad only).
+//! - A flattened annotation with NoRotate on a turned page is placed like any other, not kept upright.
+//! - Objects that are direct dictionaries inside their holder (an annotation written in place in /Annots) are read but
+//!   not changed or flattened, since nothing names them.
+//!
+//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+
+pub mod annotation;
+pub mod border;
+pub mod builder;
+pub mod canvas;
+pub mod cloud;
+pub mod default_appearance;
+pub mod fdf;
+pub mod flatten;
+pub mod numfmt;
+pub mod pdf_date;
+pub mod pdf_text;
+pub mod rich;
+pub mod util;
+pub mod writer;
+pub mod xml;

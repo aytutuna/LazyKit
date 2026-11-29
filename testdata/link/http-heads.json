@@ -1,0 +1,145 @@
+{
+  "about": "What a host's first read of a request does with the bytes. request is the text as received; result is complete (then method, path, query, contentLength, expectsContinue, bearer and rest, the bytes after the head), incomplete (read more) or invalid (answer status and close). Heads of 16 KiB and more than 64 headers are refused with 431; the readers test those sizes themselves.",
+  "cases": [
+    {
+      "name": "a plain GET",
+      "request": "GET /v1/outbox?wait=5 HTTP/1.1\r\nHost: 192.168.1.5:52734\r\nAuthorization: Bearer abc\r\n\r\n",
+      "result": "complete",
+      "method": "GET",
+      "path": "/v1/outbox",
+      "query": "wait=5",
+      "contentLength": null,
+      "expectsContinue": false,
+      "bearer": "abc"
+    },
+    {
+      "name": "a PUT with a length and a body after the head",
+      "request": "PUT /v1/items/x/data HTTP/1.1\r\nHost: x\r\nContent-Length: 3\r\nExpect: 100-continue\r\nX-Offset: 0\r\n\r\nabc",
+      "result": "complete",
+      "method": "PUT",
+      "path": "/v1/items/x/data",
+      "query": "",
+      "contentLength": 3,
+      "expectsContinue": true,
+      "bearer": null,
+      "rest": "abc"
+    },
+    {
+      "name": "header names in any case",
+      "request": "POST /v1/pair HTTP/1.1\r\nhOsT: x\r\ncontent-length: 10\r\nAUTHORIZATION: bearer tok\r\n\r\n",
+      "result": "complete",
+      "method": "POST",
+      "path": "/v1/pair",
+      "query": "",
+      "contentLength": 10,
+      "expectsContinue": false,
+      "bearer": "tok"
+    },
+    {
+      "name": "a head that is not all here",
+      "request": "GET /v1/health HTTP/1.1\r\nHost: x\r\n",
+      "result": "incomplete"
+    },
+    {
+      "name": "only part of the request line",
+      "request": "GET /v1/hea",
+      "result": "incomplete"
+    },
+    {
+      "name": "a bare LF",
+      "request": "GET / HTTP/1.1\nHost: x\r\n\r\n",
+      "result": "invalid",
+      "status": 400
+    },
+    {
+      "name": "a CR that is not followed by LF",
+      "request": "GET / HTTP/1.1\rX",
+      "result": "invalid",
+      "status": 400
+    },
+    {
+      "name": "no Host",
+      "request": "GET / HTTP/1.1\r\nAccept: */*\r\n\r\n",
+      "result": "invalid",
+      "status": 400
+    },
+    {
+      "name": "two Host headers",
+      "request": "GET / HTTP/1.1\r\nHost: a\r\nHost: b\r\n\r\n",
+      "result": "invalid",
+      "status": 400
+    },
+    {
+      "name": "a method the link does not use",
+      "request": "PATCH / HTTP/1.1\r\nHost: x\r\n\r\n",
+      "result": "invalid",
+      "status": 501
+    },
+    {
+      "name": "HTTP/1.0",
+      "request": "GET / HTTP/1.0\r\nHost: x\r\n\r\n",
+      "result": "invalid",
+      "status": 505
+    },
+    {
+      "name": "a version that is not one",
+      "request": "GET / HTTP/x HTTP/1.1\r\nHost: x\r\n\r\n",
+      "result": "invalid",
+      "status": 400
+    },
+    {
+      "name": "a target with a fragment",
+      "request": "GET /a#b HTTP/1.1\r\nHost: x\r\n\r\n",
+      "result": "invalid",
+      "status": 400
+    },
+    {
+      "name": "a target that is not a path",
+      "request": "GET http://x/ HTTP/1.1\r\nHost: x\r\n\r\n",
+      "result": "invalid",
+      "status": 400
+    },
+    {
+      "name": "chunked bodies are refused",
+      "request": "POST /v1/items HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n",
+      "result": "invalid",
+      "status": 501
+    },
+    {
+      "name": "two lengths",
+      "request": "PUT / HTTP/1.1\r\nHost: x\r\nContent-Length: 1\r\nContent-Length: 1\r\n\r\n",
+      "result": "invalid",
+      "status": 400
+    },
+    {
+      "name": "a length with a sign",
+      "request": "PUT / HTTP/1.1\r\nHost: x\r\nContent-Length: +1\r\n\r\n",
+      "result": "invalid",
+      "status": 400
+    },
+    {
+      "name": "a length of sixteen digits",
+      "request": "PUT / HTTP/1.1\r\nHost: x\r\nContent-Length: 1234567890123456\r\n\r\n",
+      "result": "invalid",
+      "status": 400
+    },
+    {
+      "name": "a folded header",
+      "request": "GET / HTTP/1.1\r\nHost: x\r\n folded\r\n\r\n",
+      "result": "invalid",
+      "status": 400
+    },
+    {
+      "name": "an expectation that is not 100-continue",
+      "request": "GET / HTTP/1.1\r\nHost: x\r\nExpect: nothing\r\n\r\n",
+      "result": "invalid",
+      "status": 417
+    },
+    {
+      "name": "a request line over 2048 bytes",
+      "request": "GET /aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa HTTP/1.1\r\nHost: x\r\n\r\n",
+      "result": "invalid",
+      "status": 414
+    }
+  ]
+}

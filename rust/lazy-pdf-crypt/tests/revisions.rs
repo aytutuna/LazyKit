@@ -1,7 +1,7 @@
 mod common;
 
 use common::synthetic::{self, Built, ID, Legacy};
-use lazy_pdf_crypt::{Permissions, Standard};
+use lazy_pdf_crypt::{Permissions, Standard, Strength};
 use lazy_pdf_syntax::{Dict, Object, PdfString, Problem, Security};
 
 // V, R, key bits, crypt filter method (none before V 4 and for the cipher of V 5).
@@ -345,4 +345,31 @@ fn problems_are_told_apart() {
         Standard::open(&other, &ID, None).err().unwrap().problem,
         Problem::Unsupported
     );
+}
+
+#[test]
+fn permissions_raised_without_the_key_are_not_believed() {
+    use lazy_pdf_syntax::Security;
+    let made = Standard::create("u", "o", Permissions::PRINT, Strength::Aes256, &ID);
+    let mut dict = made.dictionary().clone();
+    let honest = Standard::open(&dict, &ID, Some("u")).unwrap().unwrap();
+    assert!(!honest.perms_mismatch());
+    assert_eq!(honest.permission_flags(), Some(Permissions::PRINT.0));
+
+    dict.insert("P", Object::int(-4));
+    let tampered = Standard::open(&dict, &ID, Some("u")).unwrap().unwrap();
+    assert!(tampered.perms_mismatch());
+    // What /Perms vouches for counts, not the raised /P.
+    assert_eq!(tampered.permission_flags(), Some(Permissions::PRINT.0));
+
+    // A /Perms nobody can read leaves no permissions at all.
+    dict.insert(
+        "Perms",
+        Object::String(PdfString {
+            bytes: vec![0; 16],
+            hex: true,
+        }),
+    );
+    let broken = Standard::open(&dict, &ID, Some("u")).unwrap().unwrap();
+    assert_eq!(broken.permission_flags(), Some(0));
 }

@@ -67,6 +67,9 @@ pub struct Standard {
     key: Vec<u8>,
     revision: i32,
     permission_bits: i32,
+    /// The /P a reader can rely on: the file's own, or the one /Perms vouches for when the two disagree (none at all
+    /// when /Perms cannot be read).
+    trusted_bits: i32,
     opened_as_owner: bool,
     encrypt_metadata: bool,
     perms_mismatch: bool,
@@ -175,11 +178,20 @@ impl Standard {
         // R 6 only: the /Perms of R 5 files in the wild are not reliable.
         let perms_mismatch = r == 6
             && !matches!(encrypt.get("Perms"), Some(Object::String(s)) if keys::perms_match(&key, &s.bytes, p, metadata));
+        let trusted_bits = if perms_mismatch {
+            match encrypt.get("Perms") {
+                Some(Object::String(s)) => keys::perms_value(&key, &s.bytes).unwrap_or(0),
+                _ => 0,
+            }
+        } else {
+            p
+        };
         Ok(Some(Standard {
             dictionary: encrypt.clone(),
             key,
             revision: r,
             permission_bits: p,
+            trusted_bits,
             opened_as_owner: owner,
             encrypt_metadata: metadata,
             perms_mismatch,
@@ -307,6 +319,14 @@ impl Security for Standard {
     // Only the older revisions make their key from the id.
     fn document_id(&self) -> Option<&[u8]> {
         (self.revision < 5).then_some(&self.id[..])
+    }
+
+    fn permission_flags(&self) -> Option<u32> {
+        Some(self.trusted_bits as u32 & Permissions::ALL.0)
+    }
+
+    fn is_owner(&self) -> bool {
+        self.opened_as_owner
     }
 
     fn restricts_reader(&self) -> bool {
@@ -595,6 +615,7 @@ fn new_handler(
         key,
         revision,
         permission_bits: p,
+        trusted_bits: p,
         opened_as_owner: true,
         encrypt_metadata: true,
         perms_mismatch: false,

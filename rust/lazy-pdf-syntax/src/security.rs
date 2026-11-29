@@ -32,6 +32,16 @@ pub trait Security: Send + Sync + fmt::Debug {
         false
     }
 
+    /// The /P permission bits of the file (ISO 32000-1 table 22); none for a handler without any.
+    fn permission_flags(&self) -> Option<u32> {
+        None
+    }
+
+    /// Whether the password that opened the file was the owner's, so that the permissions do not bind this reader.
+    fn is_owner(&self) -> bool {
+        false
+    }
+
     fn decrypt_string(&self, number: u32, generation: u16, data: &[u8]) -> Vec<u8>;
 
     fn decrypt_stream(&self, number: u32, generation: u16, data: &[u8], dict: &Dict) -> Vec<u8>;

@@ -16,10 +16,23 @@
 // Ported from pdf.js (src/core/jbig2.js) by way of Lazy PDF's C# decoder, and changed there and here:
 // every size and count is checked against a budget before anything is allocated.
 
+use super::arith::Arith;
 use crate::error::{FilterError, Result};
 
 /// The most pixels an image may have.
 pub(crate) const MAX_PIXELS: i64 = 1 << 27;
+
+/// How many symbols a whole stream may decode from the 0xFF fill after the data of its segments has
+/// ended. A stream that is cut off still yields symbols, and a segment can ask for tens of millions. The
+/// tail of one segment, where the last bytes of an almost all-one-colour region are read ahead, took up
+/// to about half of 2^20 symbols with the standard flush, so this leaves about eight times that.
+const MAX_STARVED: i64 = 1 << 22;
+
+// What the decodes of this thread took from fill, for the tests that bound the work of a stream.
+#[cfg(test)]
+thread_local! {
+    pub(crate) static STARVED_SYMBOLS: std::cell::Cell<i64> = const { std::cell::Cell::new(0) };
+}
 
 /// What one JBIG2 decode may allocate, so that a hostile stream cannot make the decoder run out of memory.
 pub(crate) struct Budget {
@@ -29,6 +42,10 @@ pub(crate) struct Budget {
     kept: i64,
     /// The pixels that symbols and refinements may be drawn or coded over, all together.
     work: i64,
+    /// The symbols decoded from the 0xFF fill after the data of a segment ended, all segments together.
+    starved: i64,
+    /// What `starved` may come to; a field so that the tests can use a small one.
+    pub starve_limit: i64,
 }
 
 impl Budget {
@@ -37,12 +54,29 @@ impl Budget {
             total: 3 * MAX_PIXELS,
             kept: 1 << 26,
             work: 1 << 29,
+            starved: 0,
+            starve_limit: MAX_STARVED,
         }
     }
 
     #[cfg(test)]
     pub fn left(&self) -> (i64, i64) {
         (self.total, self.work)
+    }
+
+    /// Counts `symbols` just decoded by `arith` against the allowance of fill, if its data has ended.
+    pub fn spend(&mut self, arith: &Arith, symbols: i64) {
+        if arith.ended() {
+            self.starved += symbols;
+            #[cfg(test)]
+            STARVED_SYMBOLS.with(|total| total.set(total.get() + symbols));
+        }
+    }
+
+    /// Whether more fill has been decoded than a stream that merely ends may need. The caller stops
+    /// and keeps what it has: the rest of a bitmap stays background, as with a stream that is cut off.
+    pub fn starved_out(&self) -> bool {
+        self.starved > self.starve_limit
     }
 
     /// The globals of an image may be shared by many; they make symbols and tables, not pages.
