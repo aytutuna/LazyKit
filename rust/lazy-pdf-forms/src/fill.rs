@@ -1082,3 +1082,27 @@ fn same_value(current: Option<&str>, result: &str) -> bool {
         _ => false,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::rename_in_da;
+
+    #[test]
+    fn the_font_name_before_a_size_and_tf_is_replaced() {
+        assert_eq!(rename_in_da("/Helv 12 Tf 0 g", "LzF1"), "/LzF1 12 Tf 0 g");
+        assert_eq!(rename_in_da("/Helv 0 Tf", "LzF1"), "/LzF1 0 Tf");
+        assert_eq!(
+            rename_in_da("/A 1.5  Tf /B -2 Tf", "X"),
+            "/X 1.5  Tf /X -2 Tf"
+        );
+        assert_eq!(rename_in_da("0 0 1 rg /Cour 9 Tf", "X"), "0 0 1 rg /X 9 Tf");
+    }
+
+    #[test]
+    fn a_da_without_a_font_operator_is_left_alone() {
+        assert_eq!(rename_in_da("0 g", "X"), "0 g");
+        assert_eq!(rename_in_da("/Helv Tf", "X"), "/Helv Tf");
+        assert_eq!(rename_in_da("/Helv 12Tf", "X"), "/Helv 12Tf");
+        assert_eq!(rename_in_da("/ 12 Tf", "X"), "/ 12 Tf");
+    }
+}
