@@ -413,6 +413,7 @@ impl Form {
             .collect();
         let needs = self.font_needs(doc, &items);
         let fonts = self.resolve_fonts(doc, &needs, &mut BTreeSet::new())?;
+        self.remember(&fonts);
         let mut used: HashMap<u32, FormFont> = HashMap::new();
         for i in &chosen {
             let field = &self.fields[*i];
@@ -566,6 +567,13 @@ impl Form {
                 plan.push((name.clone(), FontPlan::Keep(current.unwrap())));
                 continue;
             }
+            if current.is_none()
+                && let Some(added) = self.added.get(name)
+                && texts.iter().all(|t| added.covers(t))
+            {
+                plan.push((name.clone(), FontPlan::Keep(added.clone())));
+                continue;
+            }
             if current.is_none() && texts.iter().all(String::is_empty) {
                 plan.push((name.clone(), FontPlan::Nothing));
                 continue;
@@ -589,6 +597,14 @@ impl Form {
             ));
         }
         Ok(plan)
+    }
+
+    fn remember(&mut self, fonts: &Resolved) {
+        for (font, _) in fonts.values() {
+            if font.is_added() {
+                self.added.insert(font.name.clone(), font.clone());
+            }
+        }
     }
 
     fn resolve_fonts(
@@ -648,6 +664,7 @@ impl Form {
             plan.iter().map(|c| (c.field, c.values.clone())).collect();
         let needs = self.font_needs(doc, &items);
         let fonts = self.resolve_fonts(doc, &needs, undrawn)?;
+        self.remember(&fonts);
         let mut used: HashMap<u32, FormFont> = HashMap::new();
         for change in &plan {
             self.set_stored(doc, change);
@@ -798,21 +815,32 @@ impl Form {
         } else {
             vec![display.to_string()]
         };
-        // The widget cannot refuse here: a font that cannot be had leaves it with the form's own.
-        let needs = [(own.clone(), texts)];
-        if let Ok(mut resolved) = self.resolve_fonts(doc, &needs, &mut BTreeSet::new())
-            && let Some((resolved, replaced)) = resolved.remove(&own)
+        if let Some(added) = self.added.get(&own)
+            && texts.iter().all(|t| added.covers(t))
         {
-            if replaced && let Some(number) = widget.number {
-                let da = util::text(doc, &widget.dict, "DA");
-                set_font_name(doc, number, da.as_deref(), &resolved.name);
-            }
-            return Some(resolved);
+            return Some(added.clone());
         }
         let resources = acro_form(doc)
             .and_then(|a| util::dict(doc, &a, "DR"))
             .unwrap_or_default();
-        FormFont::from_resource(doc, &own, &resources)
+        let kept = FormFont::from_resource(doc, &own, &resources);
+        if let Some(kept) = &kept
+            && texts.iter().all(|t| kept.can_show(t) && !needs_bidi(t))
+        {
+            return Some(kept.clone());
+        }
+        // The widget's own font cannot show the text: it takes the field's font, which was chosen for it, and its /DA
+        // names that font from now on, so that no font is added again at the next redraw.
+        match font {
+            Some(field_font) => {
+                if let Some(number) = widget.number {
+                    let da = util::text(doc, &widget.dict, "DA");
+                    set_font_name(doc, number, da.as_deref(), &field_font.name);
+                }
+                None
+            }
+            None => kept,
+        }
     }
 
     /// The fields of /AcroForm /CO, the order calculations run in (ISO 32000-1 12.7.2).

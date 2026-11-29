@@ -107,6 +107,15 @@ impl FormFont {
         (family, FontStyles::new(font.is_bold, font.is_italic))
     }
 
+    pub fn is_added(&self) -> bool {
+        self.added.is_some()
+    }
+
+    /// Whether an added font has glyphs for the text, being a subset built for earlier texts.
+    pub fn covers(&self, text: &str) -> bool {
+        self.added.as_ref().is_some_and(|a| a.covers(text))
+    }
+
     pub fn can_show(&self, text: &str) -> bool {
         match &self.added {
             Some(added) => {

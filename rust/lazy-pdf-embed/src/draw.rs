@@ -288,6 +288,32 @@ impl DrawFont {
         }
     }
 
+    /// Whether the font, built for earlier texts, has a glyph for every character of this one (or knew it had none), so
+    /// that the text can be drawn with it as it is.
+    pub fn covers(&self, text: &str) -> bool {
+        let Kind::Embedded { font, lines } = &self.kind else {
+            return false;
+        };
+        let measure = lines.font();
+        let known = |c: char| {
+            let gid = measure.glyph_for_code_point(i64::from(c as u32));
+            font.glyph_codes.contains_key(&gid) || font.missing.contains(&i64::from(c as u32))
+        };
+        match self.shaped(text, BaseLevel::Auto) {
+            Some(line) => {
+                // Mirrored brackets are drawn with the glyph the character itself has when none was built for them.
+                line.glyphs.iter().all(|g| {
+                    self.code_of(&line, g) != [0, 0]
+                        || g.shaped.glyph <= 0
+                        || char_at_unit(&line.text, g.start).is_some_and(known)
+                })
+            }
+            None => text
+                .chars()
+                .all(|c| (c as u32) < 0x20 || is_invisible(c as i32) || known(c)),
+        }
+    }
+
     /// Whether the first strong character of the text is right to left, which makes it a right-to-left paragraph.
     pub fn is_right_to_left(&self, text: &str) -> bool {
         needs_bidi(text) && BidiParagraph::new(text, None).level == 1

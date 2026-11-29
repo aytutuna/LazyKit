@@ -122,6 +122,8 @@ pub struct Form {
     by_name: HashMap<String, Vec<usize>>,
     by_number: HashMap<u32, usize>,
     pub xfa_removed: bool,
+    /// The fonts this form added to the file, by the name they have in /DR, so that a redraw reuses them.
+    pub(crate) added: HashMap<String, crate::font::FormFont>,
     /// How many times the field tree was read; a batch of changes reads it once.
     pub refreshes: usize,
 }

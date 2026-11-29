@@ -144,3 +144,55 @@ fn right_to_left_text_in_a_field_with_no_alignment_starts_on_the_right() {
     let x: f64 = before_tm.rsplit(' ').nth(1).unwrap().parse().unwrap();
     assert!(x > 150.0, "{x}");
 }
+
+// A text field whose one widget has a /DA of its own, naming another Type1 font.
+fn own_da_form() -> lazy_pdf_syntax::Document {
+    let mut pdf = common::pdf::TestPdf::new();
+    pdf.obj(1, "<</Type /Catalog /Pages 2 0 R /AcroForm 10 0 R>>");
+    pdf.obj(
+        2,
+        "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>",
+    );
+    pdf.obj(3, "<</Type /Page /Parent 2 0 R /Annots [21 0 R]>>");
+    pdf.obj(
+        10,
+        "<</Fields [20 0 R] /DA (/Helv 0 Tf 0 g) /DR <</Font <</Helv 11 0 R /Other 12 0 R>>>>>>",
+    );
+    pdf.obj(
+        11,
+        "<</Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding>>",
+    );
+    pdf.obj(
+        12,
+        "<</Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding>>",
+    );
+    pdf.obj(
+        20,
+        "<</FT /Tx /T (f) /DA (/Helv 12 Tf 0 g) /Kids [21 0 R]>>",
+    );
+    pdf.obj(
+        21,
+        "<</Type /Annot /Subtype /Widget /Parent 20 0 R /Rect [50 700 250 720] /F 4 /P 3 0 R /DA (/Other 12 Tf 0 g)>>",
+    );
+    fixtures::open(pdf.finish())
+}
+
+#[test]
+fn a_widget_whose_own_font_cannot_show_the_text_takes_the_fields_and_loses_nothing() {
+    let mut doc = own_da_form();
+    let mut form = Form::read_with_fonts(&mut doc, carlito());
+    let r = form.set_value(&mut doc, "f", Some("x\u{141}y")).unwrap();
+    assert_eq!(r.undrawn, "");
+    // Drawing the widgets again adds no font.
+    form.regenerate(&mut doc, None).unwrap();
+    form.regenerate(&mut doc, None).unwrap();
+    let dump = dump_all(&mut doc);
+    // One font was added, not one for each fill, and the widget names it.
+    assert_eq!(dump.matches("/Subtype /Type0").count(), 1, "{dump}");
+    let widget = dump.lines().find(|l| l.starts_with("21: ")).unwrap();
+    assert!(widget.contains("/DA (/LzF1 12 Tf"), "{widget}");
+    // The appearance shows three or four glyphs: nothing was left out.
+    let ap = dump.lines().find(|l| l.contains("/Tx BMC")).unwrap();
+    let shown = ap.split("Tj").next().unwrap().rsplit('<').next().unwrap();
+    assert_eq!(shown.trim_end_matches("> ").len(), 3 * 4, "{ap}");
+}
