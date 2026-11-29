@@ -10,7 +10,11 @@ use lazy_pdf_text::{BidiParagraph, BidiType, bidi_mirror, bidi_type_of};
 
 use crate::scripts::{is_invisible, needs_bidi};
 
-const CACHE_LIMIT: usize = 2048;
+// The cache holds what is shaped again and again (the same few lines of a field); it is counted in bytes so that
+// shaping the growing prefixes of a long paragraph, as breaking it into lines does, cannot fill memory. A line past
+// MAX_ENTRY is not kept.
+const MAX_BYTES: usize = 1 << 20;
+const MAX_ENTRY: usize = 16 << 10;
 
 /// One glyph of a shaped run. `advance` and the offsets are in 1/1000 em (y up); `cluster` is the UTF-16 index in
 /// the run text of the first character the glyph stands for.
@@ -74,6 +78,12 @@ impl BaseLevel {
     }
 }
 
+#[derive(Default)]
+struct Cache {
+    map: HashMap<Key, Arc<ShapedLine>>,
+    bytes: usize,
+}
+
 // What a cache entry is for: a line with a base direction, or one run in a direction the layout resolved.
 #[derive(Hash, PartialEq, Eq)]
 enum Key {
@@ -85,14 +95,14 @@ enum Key {
 /// one.
 pub struct LineShaper {
     measure: TrueTypeFont,
-    cache: Mutex<HashMap<Key, Arc<ShapedLine>>>,
+    cache: Mutex<Cache>,
 }
 
 impl LineShaper {
     pub fn new(measure: TrueTypeFont) -> LineShaper {
         LineShaper {
             measure,
-            cache: Mutex::new(HashMap::new()),
+            cache: Mutex::new(Cache::default()),
         }
     }
 
@@ -118,16 +128,28 @@ impl LineShaper {
     }
 
     fn cached(&self, key: Key, make: impl FnOnce() -> ShapedLine) -> Arc<ShapedLine> {
-        if let Some(known) = self.cache.lock().unwrap().get(&key) {
+        if let Some(known) = self.cache.lock().unwrap().map.get(&key) {
             return known.clone();
         }
         let line = Arc::new(make());
-        let mut cache = self.cache.lock().unwrap();
-        if cache.len() >= CACHE_LIMIT {
-            cache.clear();
+        // The key's text, the line's text and its glyphs.
+        let size = 2 * line.text.len() + line.glyphs.len() * std::mem::size_of::<LineGlyph>();
+        if size > MAX_ENTRY {
+            return line;
         }
-        cache.insert(key, line.clone());
+        let mut cache = self.cache.lock().unwrap();
+        if cache.bytes + size > MAX_BYTES {
+            cache.map.clear();
+            cache.bytes = 0;
+        }
+        cache.bytes += size;
+        cache.map.insert(key, line.clone());
         line
+    }
+
+    /// What the cache holds, in bytes as it counts them.
+    pub fn cached_bytes(&self) -> usize {
+        self.cache.lock().unwrap().bytes
     }
 
     fn build(&self, text: &str, base: BaseLevel) -> ShapedLine {
@@ -320,5 +342,35 @@ fn reorder(runs: &mut [(usize, usize, i32)]) {
             i = j + 1;
         }
         level -= 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn shaper() -> LineShaper {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../testdata/pdf/shaping/script.ttf");
+        LineShaper::new(TrueTypeFont::parse(&std::fs::read(path).unwrap(), 0).unwrap())
+    }
+
+    #[test]
+    fn shaping_many_long_lines_keeps_the_cache_small() {
+        let shaper = shaper();
+        let word = "\u{5D0}\u{5D1}\u{5D2} abc ";
+        // The prefixes of a paragraph, as breaking it at a huge width measures them: a few thousand lines of up to
+        // 4000 bytes each.
+        let mut line = String::new();
+        for _ in 0..300 {
+            line.push_str(word);
+            shaper.shape(&line, BaseLevel::Auto);
+            assert!(shaper.cached_bytes() <= MAX_BYTES);
+        }
+        // Short lines that come again are kept.
+        let before = shaper.cached_bytes();
+        shaper.shape("\u{5D0}\u{5D1}", BaseLevel::Auto);
+        shaper.shape("\u{5D0}\u{5D1}", BaseLevel::Auto);
+        assert!(shaper.cached_bytes() > 0 && shaper.cached_bytes() <= before + 1024);
     }
 }
