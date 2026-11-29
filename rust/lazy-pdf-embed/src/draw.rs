@@ -188,6 +188,29 @@ impl DrawFont {
         }
     }
 
+    /// Whether copying the line's glyphs through /ToUnicode gives back its text. A glyph several letters share (the
+    /// dotless form of an Arabic letter whose dots are marks of their own) or a form chosen by its neighbours may not;
+    /// the writer then wraps the line in /ActualText.
+    pub(crate) fn maps_back(&self, line: &ShapedLine) -> bool {
+        let Kind::Embedded { font, .. } = &self.kind else {
+            return true;
+        };
+        let units: Vec<u16> = line.text.encode_utf16().collect();
+        line.glyphs.iter().all(|g| {
+            let [high, low] = self.code_of(line, g);
+            let got = font
+                .unicode_of_code
+                .get(&i64::from(u16::from_be_bytes([high, low])));
+            let stands_for =
+                String::from_utf16_lossy(&units[g.start.min(units.len())..g.end.min(units.len())]);
+            let stands_for: String = stands_for
+                .chars()
+                .filter(|&c| !is_invisible(c as i32))
+                .collect();
+            got.is_some_and(|got| *got == stands_for)
+        })
+    }
+
     /// The character code of a glyph of the shaped text. A mirrored bracket the font was not built with, because the
     /// text had no right-to-left character, is drawn with the glyph the character itself has.
     pub fn code_of(&self, line: &ShapedLine, glyph: &LineGlyph) -> [u8; 2] {

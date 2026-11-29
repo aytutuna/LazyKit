@@ -378,15 +378,24 @@ fn collect(
         if glyphs.iter().any(|g| g.shaped.glyph <= 0) {
             missing.extend(letters.drain(..).map(|c| i64::from(c as u32)));
         }
-        let mut rest: String = letters.into_iter().collect();
+        // The letters left over belong to the glyph that takes space, not to a mark that sits on it.
+        let carrier = (0..glyphs.len())
+            .filter(|&i| stands_for[i].is_none() && glyphs[i].shaped.glyph > 0)
+            .find(|&i| glyphs[i].shaped.advance > 0.0)
+            .or_else(|| {
+                (0..glyphs.len()).find(|&i| stands_for[i].is_none() && glyphs[i].shaped.glyph > 0)
+            });
+        if let Some(at) = carrier {
+            stands_for[at] = Some(letters.into_iter().collect());
+        }
         for (i, glyph) in glyphs.iter().enumerate() {
-            if glyph.shaped.glyph <= 0 {
-                continue;
+            if glyph.shaped.glyph > 0 {
+                keep(
+                    unicode_of,
+                    glyph.shaped.glyph,
+                    stands_for[i].take().unwrap_or_default(),
+                );
             }
-            let text = stands_for[i]
-                .take()
-                .unwrap_or_else(|| std::mem::take(&mut rest));
-            keep(unicode_of, glyph.shaped.glyph, text);
         }
     }
 }

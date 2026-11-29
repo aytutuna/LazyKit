@@ -45,8 +45,8 @@ pub struct ShapedLine {
     pub text: String,
     pub glyphs: Vec<LineGlyph>,
     pub width: f64,
-    /// The glyphs do not map one to one to the characters (ligatures, mirrored brackets), so copying them would not
-    /// give `text`; the writer wraps the line in marked content with /ActualText.
+    /// The glyphs do not map one to one to the characters (ligatures, mirrored brackets, marks moved by the shaper), so
+    /// copying them would not give `text`; the writer wraps the line in marked content with /ActualText.
     pub needs_actual_text: bool,
     pub right_to_left: bool,
 }
@@ -283,8 +283,14 @@ fn finish(
     rtl: bool,
 ) -> ShapedLine {
     let expected = clean.chars().filter(|&c| !is_invisible(c as i32)).count();
-    let needs_actual_text =
-        mirrored || glyphs.len() != expected || glyphs.iter().any(|g| !is_one_rune(units, g));
+    // A glyph that a mark moved off its place is far from its letter in the content, so a reader would take it for a
+    // character of its own.
+    let needs_actual_text = mirrored
+        || glyphs.len() != expected
+        || glyphs.iter().any(|g| !is_one_rune(units, g))
+        || glyphs
+            .iter()
+            .any(|g| g.shaped.x_offset != 0.0 || g.shaped.y_offset != 0.0);
     let width = glyphs.iter().map(|g| g.shaped.advance).sum();
     ShapedLine {
         text: clean,
