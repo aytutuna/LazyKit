@@ -1,9 +1,10 @@
-//! PDF annotations: reading them, drawing the appearances of the shapes, markups, ink, links, notes and carets, creating them, flattening,
+//! PDF annotations: reading them, drawing the appearances of the shapes, markups, ink, links, notes, carets, free text and stamps, creating them, flattening,
 //! and the text formats, default appearance strings and rich text of free text boxes.
 //!
 //! Open work and differences from the reference engines:
-//! - Annotations the writer cannot make: free text and stamps, which need fonts (the font embedder and line shaper),
-//!   and file attachments, which need the embedded file and its checksum.
+//! - Annotations the writer cannot make: file attachments, which need the embedded file and its checksum. Free text and
+//!   stamps are made with fonts from the caller's font source (`text_box::Fonts`); text no Standard 14 font shows is
+//!   set in an embedded font, without Arabic joining.
 //! - Editing what exists (move, resize, recolour, contents), comment lists, layers, attachments and document facts.
 //! - FDF reading, annotation export and import, and XFDF in both directions; `fdf` writes the fields only.
 //! - The squiggly line draws at most 200000 steps over all its quads (the reference limits each quad only).
@@ -25,6 +26,7 @@ pub mod numfmt;
 pub mod pdf_date;
 pub mod pdf_text;
 pub mod rich;
+pub mod text_box;
 pub mod util;
 pub mod writer;
 pub mod xml;

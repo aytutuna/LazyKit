@@ -1,7 +1,7 @@
 //! Creates annotations on a page. Every annotation made gets an /AP /N that carries all of its look, because the
 //! system renderer ignores /CA and /NeedAppearances. The document is edited in memory.
 //!
-//! Free text, stamps, notes, carets, file attachments and redactions are not made yet (see `builder`).
+//! File attachments are not made yet (see `builder`).
 
 use lazy_pdf_syntax::{Dict, Document, Object, Page, Rect};
 
@@ -10,6 +10,9 @@ use crate::builder::{self, RED, YELLOW};
 use crate::cloud;
 use crate::pdf_date::PdfDate;
 use crate::pdf_text;
+use crate::rich::TextFormat;
+use crate::text_box::Fonts;
+use crate::{default_appearance, rich};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum WriteError {
@@ -19,6 +22,8 @@ pub enum WriteError {
     Bad(&'static str),
     /// The file has no object numbers left.
     Full,
+    /// No font can draw the text.
+    NoFont,
 }
 
 /// Who wrote an annotation, what it says and when; the caller supplies the date.
@@ -622,4 +627,164 @@ pub fn add_redact(
         d.insert("OverlayText", Object::String(pdf_text::to_object(text)));
     }
     place(doc, page, d)
+}
+
+/// The text of a free text annotation: font, colour, alignment and optional XHTML rich text (/RC).
+#[derive(Debug, Clone)]
+pub struct FreeTextStyle {
+    pub family: String,
+    pub size: f64,
+    pub bold: bool,
+    pub italic: bool,
+    pub text_color: Option<Vec<f64>>,
+    pub alignment: i64,
+    pub rich_text: Option<String>,
+}
+
+impl Default for FreeTextStyle {
+    fn default() -> Self {
+        FreeTextStyle {
+            family: "Helvetica".into(),
+            size: 12.0,
+            bold: false,
+            italic: false,
+            text_color: None,
+            alignment: 0,
+            rich_text: None,
+        }
+    }
+}
+
+// The appearance drawn with fonts from `fonts`, then the annotation added to the page.
+fn place_with(
+    doc: &mut Document,
+    page: &Page,
+    mut d: Dict,
+    fonts: &mut Fonts,
+) -> Result<u32, WriteError> {
+    match builder::apply_with(doc, &mut d, fonts) {
+        Err(_) => Err(WriteError::NoFont),
+        Ok(false) => Err(WriteError::NoAppearance),
+        Ok(true) => attach(doc, page, d),
+    }
+}
+
+fn set_text_keys(d: &mut Dict, font: &FreeTextStyle) {
+    let format = TextFormat {
+        family: font.family.clone(),
+        size: font.size,
+        bold: font.bold,
+        italic: font.italic,
+        underline: false,
+        color: font.text_color.clone().unwrap_or_else(|| vec![0.0]),
+    };
+    let alignment = font.alignment.clamp(0, 2);
+    d.insert(
+        "DA",
+        Object::String(pdf_text::to_object(&default_appearance::build(&format))),
+    );
+    d.insert(
+        "DS",
+        Object::String(pdf_text::to_object(&default_appearance::build_style(
+            &format,
+            alignment as i32,
+        ))),
+    );
+    d.insert("Q", Object::int(alignment));
+    match font.rich_text.as_deref().filter(|r| !r.is_empty()) {
+        Some(rich) => d.insert("RC", Object::String(pdf_text::to_object(rich))),
+        None => {
+            d.remove("RC");
+        }
+    }
+}
+
+/// A text box. With `callout` (two or three points, the first at what it points to) the annotation grows to hold
+/// the callout line and /RD marks where the box sits in it.
+#[allow(clippy::too_many_arguments)]
+pub fn add_free_text(
+    doc: &mut Document,
+    page: &Page,
+    area: Rect,
+    text: &str,
+    font: Option<&FreeTextStyle>,
+    style: Option<&Style>,
+    info: Option<&Info>,
+    callout: Option<&[Point]>,
+    fonts: &mut Fonts,
+) -> Result<u32, WriteError> {
+    let font = font.cloned().unwrap_or_default();
+    let style = style.cloned().unwrap_or(Style {
+        width: 0.0,
+        ..Style::default()
+    });
+    if callout.is_some_and(|c| !(2..=3).contains(&c.len())) {
+        return Err(WriteError::Bad("A callout has two or three points."));
+    }
+    let plain = match font.rich_text.as_deref() {
+        Some(rich) if text.is_empty() => rich::to_plain(rich),
+        _ => text.to_string(),
+    };
+    let mut contents = info.cloned().unwrap_or_default();
+    contents.contents = Some(plain);
+
+    let mut rect = area;
+    if let Some(points) = callout {
+        let margin = builder::ending_size(style.width.max(1.0)) + style.width.max(1.0);
+        let bounds = bounds_of(points);
+        rect = Rect {
+            left: area.left.min(bounds.left - margin),
+            bottom: area.bottom.min(bounds.bottom - margin),
+            right: area.right.max(bounds.right + margin),
+            top: area.top.max(bounds.top + margin),
+        };
+    }
+    let mut d = new_annotation(
+        "FreeText",
+        rect,
+        Some(&contents),
+        style.color.as_deref(),
+        style.opacity,
+    );
+    if let Some(fill) = &style.fill {
+        d.insert("IC", numbers(fill));
+    }
+    set_border(&mut d, &style);
+    match callout {
+        Some(points) => {
+            d.insert("IT", Object::name("FreeTextCallout"));
+            d.insert("CL", numbers(&flat(points)));
+            d.insert("LE", Object::name("OpenArrow"));
+        }
+        None => d.insert("IT", Object::name("FreeText")),
+    }
+    if rect != area {
+        d.insert(
+            "RD",
+            numbers(&[
+                area.left - rect.left,
+                area.bottom - rect.bottom,
+                rect.right - area.right,
+                rect.top - area.top,
+            ]),
+        );
+    }
+    set_text_keys(&mut d, &font);
+    place_with(doc, page, d, fonts)
+}
+
+/// A stamp drawn as bold text in a box. `name` is a standard name (`text_box::stamp_label` knows them) or the words to
+/// show.
+pub fn add_stamp(
+    doc: &mut Document,
+    page: &Page,
+    rect: Rect,
+    name: &str,
+    info: Option<&Info>,
+    color: Option<&[f64]>,
+    fonts: &mut Fonts,
+) -> Result<u32, WriteError> {
+    let mut d = new_annotation("Stamp", rect, info, color, 1.0);
+    d.insert("Name", Object::name(name));
+    place_with(doc, page, d, fonts)
 }
