@@ -226,7 +226,7 @@ fn show_lines(
             continue;
         }
         c.w.text_matrix([1.0, 0.0, 0.0, 1.0, *x, *y]);
-        font.show(&mut c.w, text);
+        font.show(&mut c.w, text, size);
     }
     c.w.end_text().restore().end_marked();
 }
@@ -238,6 +238,15 @@ fn bullets(font: &FormFont, text: &str) -> String {
         '*'
     };
     text.chars().map(|_| mark).collect()
+}
+
+// A field with no /Q starts text on the right when the text is right to left.
+fn aligned(look: &Look, font: &FormFont, line: &str) -> i64 {
+    if look.alignment == 0 && font.is_right_to_left(line) {
+        2
+    } else {
+        look.alignment
+    }
 }
 
 fn aligned_x(alignment: i64, width: f64, pad: f64, text_width: f64) -> f64 {
@@ -377,7 +386,12 @@ fn text_field(
         let mut y = look.height() - pad - font.ascent * size;
         let mut placed: Vec<Placed> = Vec::new();
         for line in lines {
-            let x = aligned_x(look.alignment, look.width(), pad, font.width(&line, size));
+            let x = aligned_x(
+                aligned(look, font, &line),
+                look.width(),
+                pad,
+                font.width(&line, size),
+            );
             placed.push((line, x, y));
             y -= font.line_height(size);
         }
@@ -395,7 +409,7 @@ fn text_field(
         }
         width = font.width(&text, size);
         let baseline = (look.height() - font.line_height(size)) / 2.0 - font.descent * size;
-        let x = aligned_x(look.alignment, look.width(), pad, width);
+        let x = aligned_x(aligned(look, font, &text), look.width(), pad, width);
         show_lines(doc, &mut c, look, font, size, &[(text, x, baseline)]);
     }
     finish(c, look)

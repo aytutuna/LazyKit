@@ -10,6 +10,7 @@ publish.workspace = true
 lazy-pdf-syntax = { path = "../lazy-pdf-syntax" }
 lazy-pdf-fonts = { path = "../lazy-pdf-fonts" }
 lazy-pdf-annots = { path = "../lazy-pdf-annots" }
+lazy-pdf-embed = { path = "../lazy-pdf-embed" }
 
 [dev-dependencies]
 lazy-pdf-filters = { path = "../lazy-pdf-filters" }

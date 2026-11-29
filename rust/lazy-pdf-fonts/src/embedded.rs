@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use sha2::{Digest, Sha256};
 
 use crate::bytes::to_int32;
-use crate::subset::{SubsetStatus, subset};
+use crate::subset::{SubsetStatus, subset_parsed};
 use crate::truetype::TrueTypeFont;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -129,7 +129,7 @@ pub fn build(
     let code_points: Vec<i64> = glyph_of.keys().copied().collect();
 
     let glyphs: Vec<i64> = code_points.iter().map(|cp| glyph_of[cp]).collect();
-    let Some(parts) = assemble(font, &f, glyphs, collection_index) else {
+    let Some(parts) = assemble(font, &f, glyphs) else {
         return (None, EmbedStatus::Unreadable);
     };
     let mut codes = BTreeMap::new();
@@ -164,6 +164,22 @@ pub fn build_glyphs(
     let Some(f) = opened else {
         return (None, status);
     };
+    build_glyphs_parsed(&f, font, unicode_of_glyph, missing)
+}
+
+/// `build_glyphs` for a font the caller has read already (`f` is `font` read); a font is read once, not once more here.
+pub fn build_glyphs_parsed(
+    f: &TrueTypeFont,
+    font: &[u8],
+    unicode_of_glyph: &BTreeMap<i64, String>,
+    missing: &[i64],
+) -> (Option<EmbeddedFont>, EmbedStatus) {
+    if !f.has_outlines() {
+        return (None, EmbedStatus::NoOutlines);
+    }
+    if !f.embedding_allowed() {
+        return (None, EmbedStatus::EmbeddingForbidden);
+    }
 
     // The order only feeds the subset tag: the subsetter numbers glyphs by ID whatever the order.
     let mut listed: Vec<(i64, &String)> = unicode_of_glyph
@@ -174,7 +190,7 @@ pub fn build_glyphs(
     let first = |t: &String| t.chars().next().map_or(i64::MAX, |c| i64::from(c as u32));
     listed.sort_by(|a, b| first(a.1).cmp(&first(b.1)).then(a.0.cmp(&b.0)));
     let glyphs: Vec<i64> = listed.iter().map(|(g, _)| *g).collect();
-    let Some(parts) = assemble(font, &f, glyphs.clone(), collection_index) else {
+    let Some(parts) = assemble(font, f, glyphs.clone()) else {
         return (None, EmbedStatus::Unreadable);
     };
     let mut codes = BTreeMap::new();
@@ -195,7 +211,7 @@ pub fn build_glyphs(
         .into_iter()
         .collect();
     (
-        Some(finish(&f, parts, codes, missing, unicode)),
+        Some(finish(f, parts, codes, missing, unicode)),
         EmbedStatus::Ok,
     )
 }
@@ -213,12 +229,7 @@ fn open(font: &[u8], collection_index: i64) -> (Option<TrueTypeFont>, EmbedStatu
     (Some(f), EmbedStatus::Ok)
 }
 
-fn assemble(
-    font: &[u8],
-    f: &TrueTypeFont,
-    glyphs: Vec<i64>,
-    collection_index: i64,
-) -> Option<Parts> {
+fn assemble(font: &[u8], f: &TrueTypeFont, glyphs: Vec<i64>) -> Option<Parts> {
     // A collection cannot be embedded as it is: its fonts share tables by offset.
     let whole = f.is_cff() || !f.subsetting_allowed();
     if whole && font.starts_with(b"ttcf") {
@@ -236,7 +247,7 @@ fn assemble(
     } else {
         let unique: BTreeSet<i64> = glyphs.iter().copied().collect();
         let ids: Vec<i64> = unique.into_iter().collect();
-        let result = subset(font, &ids, collection_index);
+        let result = subset_parsed(f, font.len(), &ids);
         if result.status != SubsetStatus::Ok {
             return None;
         }

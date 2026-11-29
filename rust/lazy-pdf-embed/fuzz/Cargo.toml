@@ -1,0 +1,30 @@
+[package]
+name = "lazy-pdf-embed-fuzz"
+version = "0.0.0"
+edition = "2024"
+license-file = "../../../LICENSE"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+
+[dependencies.lazy-pdf-embed]
+path = ".."
+
+[dependencies.lazy-pdf-fonts]
+path = "../../lazy-pdf-fonts"
+
+[dependencies.lazy-pdf-syntax]
+path = "../../lazy-pdf-syntax"
+
+[[bin]]
+name = "embed"
+path = "fuzz_targets/embed.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

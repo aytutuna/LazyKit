@@ -116,10 +116,14 @@ impl Field {
 
 #[derive(Default)]
 pub struct Form {
+    /// Where fonts for text the form's own fonts cannot show come from; without one such text is refused.
+    pub fonts: Option<std::sync::Arc<dyn lazy_pdf_embed::FontSource>>,
     pub fields: Vec<Field>,
     by_name: HashMap<String, Vec<usize>>,
     by_number: HashMap<u32, usize>,
     pub xfa_removed: bool,
+    /// The fonts this form added to the file, by the name they have in /DR, so that a redraw reuses them.
+    pub(crate) added: HashMap<String, crate::font::FormFont>,
     /// How many times the field tree was read; a batch of changes reads it once.
     pub refreshes: usize,
 }
@@ -243,6 +247,16 @@ impl Form {
     pub fn read(doc: &mut Document) -> Form {
         let mut form = Form::default();
         form.refresh(doc);
+        form
+    }
+
+    /// Reads the form; text its fonts cannot show is set in a font added from `fonts`.
+    pub fn read_with_fonts(
+        doc: &mut Document,
+        fonts: std::sync::Arc<dyn lazy_pdf_embed::FontSource>,
+    ) -> Form {
+        let mut form = Form::read(doc);
+        form.fonts = Some(fonts);
         form
     }
 
