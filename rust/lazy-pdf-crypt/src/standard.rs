@@ -309,6 +309,14 @@ impl Security for Standard {
         (self.revision < 5).then_some(&self.id[..])
     }
 
+    fn permission_flags(&self) -> Option<u32> {
+        Some(self.permissions().0)
+    }
+
+    fn is_owner(&self) -> bool {
+        self.opened_as_owner
+    }
+
     fn restricts_reader(&self) -> bool {
         // A /P that was changed without the key shows as a /Perms that does not agree with it.
         !self.opened_as_owner && (self.permissions() != Permissions::ALL || self.perms_mismatch)

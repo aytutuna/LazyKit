@@ -262,6 +262,20 @@ impl Form {
         self.by_number.get(&number).copied()
     }
 
+    /// False for an encrypted file opened with the user password whose permissions allow neither filling forms nor
+    /// annotating; enforcing it is the app's call.
+    pub fn can_fill(&self, doc: &Document) -> bool {
+        match doc.security() {
+            None => true,
+            Some(security) => {
+                security.is_owner()
+                    || security
+                        .permission_flags()
+                        .is_none_or(|p| p & ((1 << 8) | (1 << 5)) != 0)
+            }
+        }
+    }
+
     /// /NeedAppearances is set: the file's maker says its appearances are stale.
     pub fn need_appearances(&self, doc: &mut Document) -> bool {
         acro_form(doc).is_some_and(|a| doc.bool_of(&a, "NeedAppearances") == Some(true))

@@ -7,6 +7,20 @@ use crate::util;
 
 pub const MAX_ANNOTATIONS: usize = 50_000;
 
+/// Whether the file's permissions let a user annotate: always for an unencrypted file or one opened with the owner
+/// password, else when the Annotate bit is set. Enforcing it is the app's call.
+pub fn can_annotate(doc: &Document) -> bool {
+    match doc.security() {
+        None => true,
+        Some(security) => {
+            security.is_owner()
+                || security
+                    .permission_flags()
+                    .is_none_or(|p| p & (1 << 5) != 0)
+        }
+    }
+}
+
 /// The annotation subtypes of ISO 32000-1 12.5.6 this layer tells apart; the rest read as `Other`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AnnotationType {

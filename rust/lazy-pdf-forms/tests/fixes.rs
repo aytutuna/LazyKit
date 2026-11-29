@@ -286,3 +286,60 @@ fn flattening_a_form_with_text_no_font_can_show_fails_cleanly() {
     unchanged_after_error(&mut doc, &before);
     assert!(form.find("name").is_some());
 }
+
+fn encrypted(permissions: lazy_pdf_crypt::Permissions) -> Vec<u8> {
+    let mut doc = common::fixtures::open_standard();
+    let id: Vec<u8> = (1..=16).collect();
+    let security = lazy_pdf_crypt::Standard::create(
+        "user",
+        "owner",
+        permissions,
+        lazy_pdf_crypt::Strength::Aes256,
+        &id,
+    );
+    doc.save_rewrite(&lazy_pdf_syntax::SaveOptions {
+        use_object_streams: false,
+        document_id: None,
+        security: Some(std::sync::Arc::new(security)),
+    })
+    .unwrap()
+    .bytes
+}
+
+fn open_locked(bytes: Vec<u8>, password: &str) -> Document {
+    Document::open_with(
+        bytes,
+        Box::new(lazy_pdf_fonts::StandardFilters),
+        Some(Box::new(lazy_pdf_crypt::PasswordOpener(Some(
+            password.into(),
+        )))),
+    )
+    .unwrap()
+}
+
+#[test]
+fn an_encrypted_form_is_filled_flattened_and_saved() {
+    let mut doc = open_locked(encrypted(lazy_pdf_crypt::Permissions::ALL), "user");
+    let mut form = Form::read(&mut doc);
+    assert!(form.can_fill(&doc));
+    form.set_value(&mut doc, "name", Some("Ada")).unwrap();
+    form.flatten(&mut doc, None).unwrap();
+    let saved = doc.save_incremental().unwrap();
+    let mut again = open_locked(saved, "user");
+    assert!(Form::read(&mut again).fields.is_empty());
+}
+
+#[test]
+fn a_form_that_allows_neither_filling_nor_annotating_says_so() {
+    let bytes = encrypted(lazy_pdf_crypt::Permissions::PRINT);
+    let user = open_locked(bytes.clone(), "user");
+    let form = Form::read(&mut { open_locked(bytes.clone(), "user") });
+    assert!(!form.can_fill(&user));
+    assert!(!lazy_pdf_annots::annotation::can_annotate(&user));
+    let owner = open_locked(bytes, "owner");
+    assert!(form.can_fill(&owner));
+    assert!(lazy_pdf_annots::annotation::can_annotate(&owner));
+    let fill_only = open_locked(encrypted(lazy_pdf_crypt::Permissions::FILL_FORMS), "user");
+    assert!(form.can_fill(&fill_only));
+    assert!(!lazy_pdf_annots::annotation::can_annotate(&fill_only));
+}
