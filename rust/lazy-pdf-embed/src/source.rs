@@ -38,7 +38,7 @@ impl FontFile {
     }
 }
 
-pub trait FontSource {
+pub trait FontSource: Send + Sync {
     /// The file of the closest font to `family` in `style`, or none when there is none.
     fn find(&self, family: &str, style: FontStyles) -> Option<FontFile>;
 }

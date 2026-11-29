@@ -51,6 +51,50 @@ pub struct Embedder<'a> {
     source: Option<&'a dyn FontSource>,
 }
 
+/// A font chosen and built but not yet in a document, so that a caller can find out whether text can be drawn before
+/// it changes anything.
+pub struct Prepared {
+    kind: PreparedKind,
+}
+
+enum PreparedKind {
+    Standard(&'static Standard14),
+    Embedded(Box<EmbeddedFont>, Box<LineShaper>),
+}
+
+impl Prepared {
+    pub fn is_embedded(&self) -> bool {
+        matches!(self.kind, PreparedKind::Embedded(..))
+    }
+
+    /// Code points of the text the font has no glyph for; they draw as .notdef.
+    pub fn missing(&self) -> &[i64] {
+        match &self.kind {
+            PreparedKind::Embedded(font, _) => &font.missing,
+            PreparedKind::Standard(_) => &[],
+        }
+    }
+
+    /// Writes the font's objects into the document. None when the document has no object numbers left.
+    pub fn add_to(self, doc: &mut Document) -> Option<DrawFont> {
+        match self.kind {
+            PreparedKind::Standard(standard) => {
+                let mut dict = Dict::new();
+                dict.insert("Type", Object::name("Font"));
+                dict.insert("Subtype", Object::name("Type1"));
+                dict.insert("BaseFont", Object::name(&standard.name));
+                dict.insert("Encoding", Object::name("WinAnsiEncoding"));
+                let reference = doc.add(Object::Dict(dict)).ok()?;
+                Some(DrawFont::standard(reference, standard))
+            }
+            PreparedKind::Embedded(font, lines) => {
+                let reference = add_type0(doc, &font)?;
+                Some(DrawFont::embedded(reference, *font, *lines))
+            }
+        }
+    }
+}
+
 impl<'a> Embedder<'a> {
     pub fn new(source: Option<&'a dyn FontSource>) -> Embedder<'a> {
         Embedder { source }
@@ -59,6 +103,43 @@ impl<'a> Embedder<'a> {
     /// A font that can draw `texts`, or none when none can: no file from the source, a file that cannot be embedded,
     /// or a font file wanted and no source given. `embed` always embeds a font file, even for text a Standard 14
     /// font could draw.
+    pub fn prepare(
+        &self,
+        family: &str,
+        style: FontStyles,
+        texts: &[String],
+        embed: bool,
+    ) -> Option<Prepared> {
+        if !embed
+            && let Some(standard) = find_standard(family, style).filter(|s| !s.is_symbolic())
+            && texts.iter().all(|t| fits(t))
+        {
+            return Some(Prepared {
+                kind: PreparedKind::Standard(standard),
+            });
+        }
+        self.pick(&script_candidates(family, texts), style, texts)
+    }
+
+    /// Like `prepare`, but for text the family has no glyphs for it tries the fallback families and takes the first
+    /// font that covers all of it, else the one that misses least. One font draws the whole text; check
+    /// `Prepared::missing`.
+    pub fn prepare_covering(
+        &self,
+        family: &str,
+        style: FontStyles,
+        texts: &[String],
+    ) -> Option<Prepared> {
+        // Text that fits WinAnsi needs no fallback; none lets the caller's Helvetica retry run.
+        if texts.iter().all(|t| fits(t)) {
+            return self.prepare(family, style, texts, false);
+        }
+        let mut names = script_candidates(family, texts);
+        names.extend(FALLBACK_FAMILIES.iter().map(|s| s.to_string()));
+        dedup_ignoring_case(&mut names);
+        self.pick(&names, style, texts)
+    }
+
     pub fn add(
         &self,
         doc: &mut Document,
@@ -67,24 +148,9 @@ impl<'a> Embedder<'a> {
         texts: &[String],
         embed: bool,
     ) -> Option<DrawFont> {
-        if !embed
-            && let Some(standard) = find_standard(family, style).filter(|s| !s.is_symbolic())
-            && texts.iter().all(|t| fits(t))
-        {
-            let mut dict = Dict::new();
-            dict.insert("Type", Object::name("Font"));
-            dict.insert("Subtype", Object::name("Type1"));
-            dict.insert("BaseFont", Object::name(&standard.name));
-            dict.insert("Encoding", Object::name("WinAnsiEncoding"));
-            let reference = doc.add(Object::Dict(dict)).ok()?;
-            return Some(DrawFont::standard(reference, standard));
-        }
-        self.pick(doc, &script_candidates(family, texts), style, texts)
+        self.prepare(family, style, texts, embed)?.add_to(doc)
     }
 
-    /// Like `add`, but for text the family has no glyphs for it tries the fallback families and takes the first font
-    /// that covers all of it, else the one that misses least. One font draws the whole text. Only the font chosen is
-    /// added to the document; check `DrawFont::missing` on it.
     pub fn add_covering(
         &self,
         doc: &mut Document,
@@ -92,23 +158,10 @@ impl<'a> Embedder<'a> {
         style: FontStyles,
         texts: &[String],
     ) -> Option<DrawFont> {
-        // Text that fits WinAnsi needs no fallback; none lets the caller's Helvetica retry run.
-        if texts.iter().all(|t| fits(t)) {
-            return self.add(doc, family, style, texts, false);
-        }
-        let mut names = script_candidates(family, texts);
-        names.extend(FALLBACK_FAMILIES.iter().map(|s| s.to_string()));
-        dedup_ignoring_case(&mut names);
-        self.pick(doc, &names, style, texts)
+        self.prepare_covering(family, style, texts)?.add_to(doc)
     }
 
-    fn pick(
-        &self,
-        doc: &mut Document,
-        families: &[String],
-        style: FontStyles,
-        texts: &[String],
-    ) -> Option<DrawFont> {
+    fn pick(&self, families: &[String], style: FontStyles, texts: &[String]) -> Option<Prepared> {
         let source = self.source?;
         let mut best: Option<(EmbeddedFont, LineShaper)> = None;
         for name in families {
@@ -129,9 +182,10 @@ impl<'a> Embedder<'a> {
                 break;
             }
         }
-        let (built, lines) = best?;
-        let reference = add_type0(doc, &built)?;
-        Some(DrawFont::embedded(reference, built, lines))
+        let (font, lines) = best?;
+        Some(Prepared {
+            kind: PreparedKind::Embedded(Box::new(font), Box::new(lines)),
+        })
     }
 }
 

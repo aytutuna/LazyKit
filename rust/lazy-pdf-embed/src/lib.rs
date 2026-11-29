@@ -13,7 +13,7 @@ mod source;
 mod text;
 
 pub use draw::DrawFont;
-pub use embedder::Embedder;
+pub use embedder::{Embedder, Prepared};
 pub use line::{BaseLevel, LineGlyph, LineShaper, ShapedGlyph, ShapedLine, cmap_shape};
 pub use scripts::{
     has_arabic, has_hebrew, is_arabic, is_bidi_control, is_hebrew, is_invisible, needs_bidi,
