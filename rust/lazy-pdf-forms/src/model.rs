@@ -120,6 +120,8 @@ pub struct Form {
     by_name: HashMap<String, Vec<usize>>,
     by_number: HashMap<u32, usize>,
     pub xfa_removed: bool,
+    /// How many times the field tree was read; a batch of changes reads it once.
+    pub refreshes: usize,
 }
 
 struct Scanned {
@@ -130,6 +132,8 @@ struct Scanned {
 struct WidgetScan {
     all: Vec<Scanned>,
     page_of: HashMap<u32, i64>,
+    /// The /AcroForm, read once for the whole refresh.
+    acro: Option<Dict>,
 }
 
 pub fn acro_form(doc: &mut Document) -> Option<Dict> {
@@ -264,11 +268,12 @@ impl Form {
     }
 
     pub fn refresh(&mut self, doc: &mut Document) {
+        self.refreshes += 1;
         let pages = scan_widgets(doc);
         let mut seen = HashSet::new();
         let mut fields = Vec::new();
-        let acro = acro_form(doc);
-        if let Some(acro) = &acro
+        let acro = pages.acro.as_ref();
+        if let Some(acro) = acro
             && let Some(roots) = util::array(doc, acro, "Fields")
         {
             for item in roots {
@@ -295,6 +300,7 @@ fn scan_widgets(doc: &mut Document) -> WidgetScan {
     let mut scan = WidgetScan {
         all: Vec::new(),
         page_of: HashMap::new(),
+        acro: acro_form(doc),
     };
     let pages = doc.pages();
     for page in pages.iter() {
@@ -496,16 +502,16 @@ fn build(
     let options = read_options(doc, opt.as_ref());
     let v = inherited(doc, node, chain, "V");
     let values = strings(doc, v.as_ref());
-    let acro = acro_form(doc);
+    let acro = pages.acro.as_ref();
     let da_inherited = inherited(doc, node, chain, "DA");
-    let acro_da = acro.as_ref().and_then(|a| util::text(doc, a, "DA"));
+    let acro_da = acro.and_then(|a| util::text(doc, a, "DA"));
     let default_appearance = da_inherited
         .and_then(|d| util::text_of(doc, &d))
         .or(acro_da);
     let q = inherited(doc, node, chain, "Q")
         .and_then(|v| util::resolved(doc, &v))
         .and_then(|o| o.as_number().and_then(|n| n.integer()))
-        .or_else(|| acro.as_ref().and_then(|a| util::integer(doc, a, "Q")))
+        .or_else(|| acro.and_then(|a| util::integer(doc, a, "Q")))
         .unwrap_or(0);
     let max_length = inherited(doc, node, chain, "MaxLen")
         .and_then(|v| util::resolved(doc, &v))

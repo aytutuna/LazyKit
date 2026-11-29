@@ -101,8 +101,8 @@ impl Form {
         list
     }
 
-    /// Draws the fields whose appearance is missing, or all of them under /NeedAppearances; one that cannot be drawn
-    /// keeps what it has.
+    /// Draws the fields whose appearance is missing, or all of them under /NeedAppearances. A field no font can draw
+    /// fails the call with the document as it was.
     pub fn regenerate_stale(
         &mut self,
         doc: &mut Document,
@@ -112,9 +112,10 @@ impl Form {
             return Err(FormError::DynamicXfa);
         }
         let stale = self.need_appearances(doc);
+        let mut todo = Vec::new();
         for &index in fields {
-            let field = self.fields[index].clone();
-            if field.kind == FieldKind::Signature {
+            let field = &self.fields[index];
+            if field.kind == FieldKind::Signature || field.number.is_none() {
                 continue;
             }
             let all_drawn = field.widgets.iter().all(|w| {
@@ -123,16 +124,13 @@ impl Form {
                     .and_then(|d| util::dict(doc, &d, "AP"))
                     .is_some_and(|ap| ap.contains_key("N"))
             });
-            if !stale && all_drawn {
-                continue;
+            if stale || !all_drawn {
+                todo.push(index);
             }
-            let Some(number) = field.number else {
-                continue;
-            };
-            if let Some(current) = self.index_of_number(number) {
-                // A field with no font for its text keeps the look it has.
-                let _ = self.regenerate(doc, Some(&[current]));
-            }
+        }
+        // One pass for all of them; a field no font can draw fails the whole call before anything is changed.
+        if !todo.is_empty() {
+            self.regenerate(doc, Some(&todo))?;
         }
         Ok(())
     }
