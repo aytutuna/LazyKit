@@ -15,3 +15,4 @@ lazy-pdf-embed = { path = "../lazy-pdf-embed" }
 [dev-dependencies]
 lazy-pdf-filters = { path = "../lazy-pdf-filters" }
 lazy-pdf-crypt = { path = "../lazy-pdf-crypt" }
+lazy-pdf-text = { path = "../lazy-pdf-text" }

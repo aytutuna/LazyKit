@@ -1285,6 +1285,7 @@ dependencies = [
  "lazy-pdf-filters",
  "lazy-pdf-fonts",
  "lazy-pdf-syntax",
+ "lazy-pdf-text",
 ]
 
 [[package]]
