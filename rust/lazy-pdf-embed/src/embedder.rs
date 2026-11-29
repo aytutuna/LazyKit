@@ -258,6 +258,14 @@ fn try_font(file: &FontFile, texts: &[String]) -> Option<(EmbeddedFont, LineShap
                 let line = lines.shape(piece, BaseLevel::Auto);
                 collect(&line, measure, &mut unicode_of, &mut missing);
             }
+            // A longer word cannot be shaped in every piece. Where it has to be broken the ends of the pieces are drawn
+            // with the isolated letters, which the font keeps for that, rather than with boxes.
+            for word in paragraph.split(' ') {
+                if word.chars().count() > MAX_WORD && word.chars().any(|c| needs_joining(c as i32))
+                {
+                    collect_plain(word, measure, &mut unicode_of, &mut missing);
+                }
+            }
         }
     }
     // Glyphs that only ever stood for part of a cluster still need a value for the code to be mapped.
@@ -307,7 +315,7 @@ fn units_less(a: &str, b: &str) -> bool {
 
 // The prefixes and suffixes of each word of joining letters, which is every piece a break inside the word can leave. A
 // word of more than MAX_WORD characters is left out: shaping its pieces would take quadratic time, and such a word
-// does not occur in text.
+// does not occur in text. Where one is broken anyway, its pieces end in isolated letters (see `try_font`).
 const MAX_WORD: usize = 64;
 
 fn word_pieces(paragraph: &str) -> Vec<&str> {

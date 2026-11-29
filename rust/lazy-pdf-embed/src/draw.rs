@@ -213,25 +213,36 @@ impl DrawFont {
         })
     }
 
-    /// The character code of a glyph of the shaped text. A mirrored bracket the font was not built with, because the
-    /// text had no right-to-left character, is drawn with the glyph the character itself has.
+    /// The character code of a glyph of the shaped text. A glyph the font was not built with (a mirrored bracket in text
+    /// that had no right-to-left character, or the end form of a piece of a word too long to be shaped ahead) is drawn
+    /// with the glyph the character itself has, when the font holds it, rather than as .notdef.
     pub fn code_of(&self, line: &ShapedLine, glyph: &LineGlyph) -> [u8; 2] {
-        let Kind::Embedded { font, lines } = &self.kind else {
-            return [0, 0];
-        };
-        let mut code = font
-            .glyph_codes
-            .get(&glyph.shaped.glyph)
-            .copied()
-            .unwrap_or(0);
+        let mut code = self.exact_code(glyph);
         if code == 0
-            && glyph.mirrored
             && let Some(c) = char_at_unit(&line.text, glyph.start)
         {
-            let gid = lines.font().glyph_for_code_point(i64::from(c as u32));
-            code = font.glyph_codes.get(&gid).copied().unwrap_or(0);
+            code = self.char_code(c);
         }
         [(code >> 8) as u8, code as u8]
+    }
+
+    fn exact_code(&self, glyph: &LineGlyph) -> i64 {
+        match &self.kind {
+            Kind::Embedded { font, .. } => font
+                .glyph_codes
+                .get(&glyph.shaped.glyph)
+                .copied()
+                .unwrap_or(0),
+            Kind::Standard(_) => 0,
+        }
+    }
+
+    fn char_code(&self, c: char) -> i64 {
+        let Kind::Embedded { font, lines } = &self.kind else {
+            return 0;
+        };
+        let gid = lines.font().glyph_for_code_point(i64::from(c as u32));
+        font.glyph_codes.get(&gid).copied().unwrap_or(0)
     }
 
     fn advance(&self, c: char) -> f64 {
@@ -351,7 +362,8 @@ impl DrawFont {
                     if g.shaped.glyph <= 0 {
                         return c.is_some_and(|c| font.missing.contains(&i64::from(c as u32)));
                     }
-                    self.code_of(&line, g) != [0, 0]
+                    self.exact_code(g) != 0
+                        || g.mirrored && c.is_some_and(|c| self.char_code(c) != 0)
                         || c.is_some_and(|c| font.missing.contains(&i64::from(c as u32)))
                 })
             }

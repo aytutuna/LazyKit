@@ -354,3 +354,23 @@ fn a_font_needs_the_features_that_join_or_build_not_only_the_script_record() {
     assert!(!accepts(&[b"dev2"], &[b"kern"], devanagari));
     assert!(!accepts(&[b"latn"], &[b"fina", b"init", b"medi"], arabic));
 }
+
+// A joining word longer than the 64 characters whose pieces are shaped ahead is broken where it overflows, into pieces
+// whose end forms the font was not built with: they are drawn with isolated letters, never as .notdef (code 0).
+#[test]
+fn a_piece_of_a_very_long_joining_word_is_never_drawn_as_a_box() {
+    let word = "\u{645}\u{631}\u{62D}\u{628}\u{627}".repeat(30);
+    let source = OneFont(noto("SansArabic"));
+    let mut doc = blank();
+    let draw = Embedder::new(Some(&source))
+        .add(&mut doc, "Noto", FontStyles::REGULAR, &[word.clone()], true)
+        .unwrap();
+    assert!(draw.missing().is_empty());
+    let lines = draw.wrap(&word, 12.0, 60.0, None);
+    assert!(lines.len() > 3);
+    for line in &lines {
+        let codes = draw.encode(line);
+        assert!(!codes.is_empty());
+        assert!(codes.chunks(2).all(|c| c != [0, 0]), "{line:?}");
+    }
+}
