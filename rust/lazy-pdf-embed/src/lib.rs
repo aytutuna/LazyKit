@@ -23,7 +23,8 @@ pub use draw::{DrawFont, LONG_PARAGRAPH, wrap_sums};
 pub use embedder::{Embedder, Prepared};
 pub use line::{BaseLevel, LineGlyph, LineShaper, ShapedGlyph, ShapedLine, cmap_shape};
 pub use scripts::{
-    has_arabic, has_hebrew, is_arabic, is_bidi_control, is_hebrew, is_invisible, needs_bidi,
+    has_arabic, has_hebrew, has_joining, is_arabic, is_bidi_control, is_hebrew, is_invisible,
+    needs_bidi, needs_joining,
 };
 pub use show::{show, show_run};
 pub use source::{FontFile, FontSource, FontStyles};

@@ -13,7 +13,7 @@ use lazy_pdf_syntax::{Dict, Document, Object, PdfString, Ref, Stream};
 
 use crate::draw::DrawFont;
 use crate::line::{BaseLevel, LineShaper, ShapedLine};
-use crate::scripts::{has_arabic, has_hebrew, is_invisible, needs_bidi};
+use crate::scripts::{has_arabic, has_hebrew, has_joining, is_invisible, needs_bidi};
 use crate::source::{FontFile, FontSource, FontStyles};
 use crate::text::replace_line_endings;
 
@@ -160,7 +160,7 @@ impl<'a> Embedder<'a> {
     fn pick(&self, families: &[String], style: FontStyles, texts: &[String]) -> Option<Prepared> {
         // Arabic letters join, and nothing here joins them yet: isolated forms would be broken Arabic, so the text is
         // refused until the shaper lands.
-        if has_arabic(texts) {
+        if has_joining(texts) {
             return None;
         }
         let source = self.source?;

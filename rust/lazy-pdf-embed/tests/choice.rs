@@ -87,3 +87,26 @@ fn arabic_text_gets_no_embedded_font() {
     // Hebrew, which needs no joining, is embedded.
     assert_eq!(missing("Script Sans", "\u{5D0}\u{5D1}"), Some(vec![]));
 }
+
+#[test]
+fn text_with_a_byte_order_mark_or_arabic_digits_is_embedded() {
+    assert_eq!(missing("Script Sans", "ab\u{FEFF}c"), Some(vec![]));
+    // The digits of Arabic do not join; the script font has no glyph for them, which is reported, not refused.
+    assert_eq!(missing("Script Sans", "a\u{661}"), Some(vec![0x661]));
+}
+
+#[test]
+fn text_of_the_other_joining_scripts_gets_no_embedded_font() {
+    for c in [
+        '\u{710}',
+        '\u{7CA}',
+        '\u{840}',
+        '\u{10D00}',
+        '\u{1E900}',
+        '\u{1820}',
+        '\u{870}',
+        '\u{10EC0}',
+    ] {
+        assert_eq!(missing("Script Sans", &format!("ab{c}")), None, "{c:?}");
+    }
+}
