@@ -1,0 +1,12 @@
+# One line is "<op> <name>=<value>", several fields separated by tabs. op is fill (set the
+# values) or flatten (set them, then burn the form into the page). The form is the test form set of forms-input.txt, the font
+# source gives ../fonts/carlito/Carlito-Regular.ttf for every family, and the output is every object of the file after the call.
+fill name=İzmir
+fill name=Şişli
+fill name=İzmir ğı	bio=Şişli İstanbul Ğ ş ı ok	code=Şğ	city=Izmir
+fill bio=İstanbul Şehri Çankaya Öğretmen Üç ışık ğağa şaşırdı İyi günler
+fill code=İŞĞı
+flatten name=İzmir	bio=şşş
+fill name=אבג abc	bio=אב גד abc 12
+fill name=Ωμέγα Ж
+fill name=Ada Lovelace
