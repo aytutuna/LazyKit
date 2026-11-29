@@ -104,7 +104,7 @@ fn day_of_week(date: &Date) -> usize {
         days += days_in(date.year, m) as i32;
     }
     days += date.day as i32 - 1;
-    ((days + 1) % 7) as usize
+    (days + 1).rem_euclid(7) as usize
 }
 
 /// A date or time as the person wrote it, read by the field's own format first.
@@ -297,6 +297,10 @@ fn parse_exact(text: &str, pattern: &str) -> Option<Date> {
         return None;
     }
     let year_value = year.unwrap_or(2000);
+    // .NET dates start in year 1.
+    if year_value < 1 {
+        return None;
+    }
     let month_value = month.unwrap_or(1);
     if !(1..=12).contains(&month_value) {
         return None;
@@ -383,7 +387,7 @@ pub fn print(date: &Date, format: &str) -> String {
                 if run >= 4 {
                     format!("{:04}", date.year)
                 } else {
-                    two((date.year % 100) as u32)
+                    two(date.year.rem_euclid(100) as u32)
                 }
             }
             'H' => {
