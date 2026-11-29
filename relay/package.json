@@ -7,7 +7,7 @@
     "dev": "wrangler dev"
   },
   "dependencies": {
-    "@sharedkit/kit": "github:aytutuna/SharedKit#631ece25aba91892abf15727e8f34397357b095a"
+    "@sharedkit/kit": "github:aytutuna/SharedKit#957267f6dbe44a657ef4003c047d19002970f539"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.9.2",

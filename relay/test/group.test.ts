@@ -78,7 +78,7 @@ describe("quota", () => {
     useServices({ verifier: { verify: async () => ({ until: now + 1000, purchase: "p1" }) } });
     await q.record(WEEKLY_CAP + 5, now);
     expect((await q.status(now)).capped).toBe(true);
-    await q.buy("google", "token", account);
+    await q.buy("google", "token");
     expect((await q.status(now)).capped).toBe(false);
     expect((await q.status(now)).paid).toBe(true);
     expect((await q.status(now + 2000)).capped).toBe(true);
@@ -86,24 +86,26 @@ describe("quota", () => {
 
   it("keeps the later of two paid times", async () => {
     const { quota: q, account } = await owned();
-    let until = 5000;
+    const base = Date.now() + 60_000;
+    let until = base + 5000;
     useServices({ verifier: { verify: async () => ({ until, purchase: "p2" }) } });
-    await q.buy("apple", "a", account);
-    until = 3000;
-    await q.buy("microsoft", "b", account);
-    expect((await q.status()).paidUntil).toBe(5000);
+    await q.buy("apple", "a");
+    until = base + 3000;
+    await q.buy("microsoft", "b");
+    expect((await q.status()).paidUntil).toBe(base + 5000);
   });
 
   it("stores the count and the paid time", async () => {
     const { quota: q, account } = await owned();
     useServices({ verifier: { verify: async () => ({ until: Date.now() + 60_000, purchase: "p" + Math.random() }) } });
     await q.record(123);
-    await q.buy("apple", "r", account);
+    await q.buy("apple", "r");
     const week = (await q.status()).week;
     await runInDurableObject(q, async (_o, state) => {
       expect(await state.storage.get("usage")).toEqual({ [week]: 123 });
-      expect(await state.storage.get<number>("paidUntil")).toBeGreaterThan(Date.now());
+      expect(await state.storage.get("paidUntil")).toBeUndefined();
     });
+    expect((await env.ENTITLEMENTS.get(env.ENTITLEMENTS.idFromName(account)).get()).relay).toBeGreaterThan(Date.now());
   });
 
   it("answers a purchase with the account's status", async () => {

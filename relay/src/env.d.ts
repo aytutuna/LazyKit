@@ -12,6 +12,10 @@ declare namespace Cloudflare {
     BUDGET: DurableObjectNamespace<import("./account/account").Budget>;
     SPENT: DurableObjectNamespace<import("./account/account").Spent>;
     ADDRESSES: DurableObjectNamespace<import("./account/account").Address>;
+    ENTITLEMENTS: DurableObjectNamespace<import("./account/entitlements").Entitlement>;
+    // Optional service bindings to other apps' data, one per app, named APPDATA_<APP> (APPDATA_ALAZY).
+    // Each exposes export(account) and erase(account) over RPC.
+    APPDATA_ALAZY?: import("./account/api").BoundAppData;
     APPLE_APP_IDS?: string;
     APPLE_ATTEST_ENV?: string;
     PLAY_PACKAGES?: string;
