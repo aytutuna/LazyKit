@@ -86,49 +86,54 @@ impl FormFont {
     }
 
     pub fn width(&self, text: &str, size: f64) -> f64 {
-        let units: f64 = text
-            .chars()
+        self.units(text) * size / 1000.0
+    }
+
+    // The widths in 1/1000 em; whole numbers in nearly every font, so that sums do not depend on their order.
+    fn units(&self, text: &str) -> f64 {
+        text.chars()
             .filter(|c| (*c as u32) >= 0x20)
             .filter_map(|c| self.codes.get(&c).map(|(_, w)| *w))
-            .sum();
-        units * size / 1000.0
+            .fold(0.0, |a, b| a + b)
     }
 
     /// Lines no wider than `max_width`: broken at spaces and newlines, a word wider than the box at the character.
     /// Widths add up character by character, so each word is measured once.
     pub fn wrap(&self, text: &str, size: f64, max_width: f64) -> Vec<String> {
-        let space = self.width(" ", size);
+        let space = self.units(" ");
         let mut lines = Vec::new();
         for paragraph in line_ends_to_lf(text).split('\n') {
             let mut line = String::new();
-            let mut line_width = 0.0;
+            let mut line_units = 0.0;
             for word in paragraph.split(' ') {
-                let word_width = self.width(word, size);
+                let word_units = self.units(word);
                 let joined = if line.is_empty() {
-                    word_width
+                    word_units
                 } else {
-                    line_width + space + word_width
+                    line_units + space + word_units
                 };
-                if joined <= max_width {
+                // The joined line is measured as one text, as the reference does, so a line that lands exactly on the
+                // width stays.
+                if joined * size / 1000.0 <= max_width {
                     if !line.is_empty() {
                         line.push(' ');
                     }
                     line.push_str(word);
-                    line_width = joined;
+                    line_units = joined;
                     continue;
                 }
                 if !line.is_empty() {
                     lines.push(std::mem::take(&mut line));
-                    line_width = 0.0;
+                    line_units = 0.0;
                 }
                 for c in word.chars() {
-                    let w = self.width(c.encode_utf8(&mut [0; 4]), size);
-                    if !line.is_empty() && line_width + w > max_width {
+                    let w = self.units(c.encode_utf8(&mut [0; 4]));
+                    if !line.is_empty() && (line_units + w) * size / 1000.0 > max_width {
                         lines.push(std::mem::take(&mut line));
-                        line_width = 0.0;
+                        line_units = 0.0;
                     }
                     line.push(c);
-                    line_width += w;
+                    line_units += w;
                 }
             }
             lines.push(line);

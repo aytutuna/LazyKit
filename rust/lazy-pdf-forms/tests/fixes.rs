@@ -549,3 +549,30 @@ fn flattening_eight_thousand_fields_filters_each_array_once() {
     // Taking each field out of /Fields and /Annots one at a time took 17 seconds; one pass each takes a few.
     assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
 }
+
+#[test]
+fn a_line_that_lands_exactly_on_the_width_stays_whole() {
+    let mut doc = common::fixtures::open_standard();
+    let acro = lazy_pdf_forms::model::acro_form(&mut doc).unwrap();
+    let dr = lazy_pdf_annots::util::dict(&mut doc, &acro, "DR").unwrap();
+    let font = lazy_pdf_forms::font::FormFont::from_resource(&mut doc, "Helv", &dr).unwrap();
+    for size in [7.3, 10.0, 12.0, 13.7] {
+        let exact = font.width("aa bb", size);
+        assert_eq!(
+            font.wrap("aa bb", size, exact),
+            vec!["aa bb".to_string()],
+            "{size}"
+        );
+        assert_eq!(
+            font.wrap("aa bb", size, exact * 0.999),
+            vec!["aa".to_string(), "bb".to_string()],
+            "{size}"
+        );
+        let word = font.width("aaaa", size);
+        assert_eq!(
+            font.wrap("aaaa", size, word),
+            vec!["aaaa".to_string()],
+            "{size}"
+        );
+    }
+}
