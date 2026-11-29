@@ -131,6 +131,9 @@ impl Form {
             ));
         };
         let old = default_appearance::parse(field.default_appearance.as_deref());
+        // The text has to show in the new font before the /DA is written.
+        let new_font = font.or(old.font.as_deref()).unwrap_or("Helv").to_string();
+        self.check_font_for(doc, index, &new_font)?;
         let da = da_string(
             font.or(old.font.as_deref()).unwrap_or("Helv"),
             size.or(old.size).unwrap_or(0.0),

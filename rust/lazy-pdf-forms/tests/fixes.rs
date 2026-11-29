@@ -123,3 +123,166 @@ fn flattening_thousands_of_fields_reads_the_tree_a_few_times() {
     form.flatten(&mut doc, None).unwrap();
     assert!(form.refreshes <= 4, "{}", form.refreshes);
 }
+
+#[test]
+fn a_chain_of_calculations_is_written_in_one_pass() {
+    let n = 400;
+    let co: Vec<String> = (1..n).map(|i| format!("{} 0 R", 100 + i)).collect();
+    let bytes = many(
+        n,
+        &format!("/CO [{}]", co.join(" ")),
+        &|i| {
+            if i == 0 {
+                "<</Type /Annot /Subtype /Widget /FT /Tx /T (x) /Rect [10 10 100 30] /P 3 0 R>>"
+                    .to_string()
+            } else {
+                format!(
+                    "<</Type /Annot /Subtype /Widget /FT /Tx /T (t{i}) /Rect [10 10 100 30] /P 3 0 R /AA <</C 12 0 R>>>>"
+                )
+            }
+        },
+        &[(12, js("AFSimple_Calculate(\"SUM\", new Array(\"x\"));"))],
+    );
+    let mut doc = open(bytes);
+    let mut form = Form::read(&mut doc);
+    let r = form.set_value(&mut doc, "x", Some("5")).unwrap();
+    assert_eq!(r.calculated, n - 1);
+    assert!(form.refreshes <= 4, "{}", form.refreshes);
+}
+
+// Every object as text, to see that nothing was touched.
+fn snapshot(doc: &mut Document) -> Vec<(u32, String)> {
+    let mut all = Vec::new();
+    for n in doc.object_numbers() {
+        let text = doc.get(n).map(|o| o.to_string()).unwrap_or_default();
+        all.push((n, text));
+    }
+    all.push((0, doc.trailer().to_string()));
+    all
+}
+
+fn unchanged_after_error(doc: &mut Document, before: &[(u32, String)]) {
+    assert_eq!(snapshot(doc), before);
+    let saved = doc.save_incremental().unwrap();
+    let again = Document::open(saved, Box::new(lazy_pdf_fonts::StandardFilters)).unwrap();
+    drop(again);
+}
+
+#[test]
+fn a_calculated_total_no_font_can_show_changes_nothing() {
+    let mut pdf = common::pdf::TestPdf::new();
+    pdf.obj(1, "<</Type /Catalog /Pages 2 0 R /AcroForm 10 0 R>>");
+    pdf.obj(
+        2,
+        "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>",
+    );
+    pdf.obj(3, "<</Type /Page /Parent 2 0 R /Annots [20 0 R 21 0 R]>>");
+    pdf.obj(
+        10,
+        "<</Fields [20 0 R 21 0 R] /CO [21 0 R] /DA (/Helv 0 Tf 0 g) /DR <</Font <</Helv 11 0 R>>>>>>",
+    );
+    pdf.obj(
+        11,
+        "<</Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding>>",
+    );
+    pdf.obj(
+        20,
+        "<</Type /Annot /Subtype /Widget /FT /Tx /T (price) /Rect [50 700 250 720] /P 3 0 R>>",
+    );
+    pdf.obj(
+        21,
+        "<</Type /Annot /Subtype /Widget /FT /Tx /T (total) /Rect [50 600 250 620] /P 3 0 R /AA <</C 30 0 R /F 31 0 R>>>>",
+    );
+    pdf.obj(
+        30,
+        &js("AFSimple_Calculate(\"SUM\", new Array(\"price\"));"),
+    );
+    pdf.obj(31, &js("AFNumber_Format(2, 0, 0, 0, \"\u{20BA}\", true);"));
+    let mut doc = open(pdf.finish());
+    let mut form = Form::read(&mut doc);
+    let before = snapshot(&mut doc);
+    let r = form.set_value(&mut doc, "price", Some("12"));
+    assert_eq!(r, Err(lazy_pdf_forms::FormError::NoFont));
+    unchanged_after_error(&mut doc, &before);
+}
+
+#[test]
+fn turkish_text_is_refused_before_anything_is_written() {
+    for value in ["\u{130}zmir", "\u{15E}i\u{15F}li"] {
+        let mut doc = common::fixtures::open_standard();
+        let mut form = Form::read(&mut doc);
+        let before = snapshot(&mut doc);
+        let r = form.set_value(&mut doc, "name", Some(value));
+        assert_eq!(r, Err(lazy_pdf_forms::FormError::NoFont));
+        unchanged_after_error(&mut doc, &before);
+        // The form in memory still reads as it did.
+        assert_eq!(form.find("name").unwrap().value, None);
+    }
+}
+
+#[test]
+fn a_standard_font_is_not_added_when_a_later_text_cannot_be_shown() {
+    let mut doc = common::fixtures::open_standard();
+    let mut form = Form::read(&mut doc);
+    // "name" would take a new Times font (fine); "bio" has a text no font shows.
+    let name = form.find_all("name")[0];
+    form.set_font(&mut doc, name, "TiRo").unwrap();
+    let before = snapshot(&mut doc);
+    let r = form.set_values(
+        &mut doc,
+        &[
+            ("name".to_string(), Some("Ada".to_string())),
+            ("bio".to_string(), Some("\u{130}zmir".to_string())),
+        ],
+    );
+    assert_eq!(r, Err(lazy_pdf_forms::FormError::NoFont));
+    unchanged_after_error(&mut doc, &before);
+}
+
+#[test]
+fn restyling_a_field_whose_text_the_new_font_cannot_show_changes_nothing() {
+    let mut doc = common::fixtures::open_standard();
+    let mut form = Form::read(&mut doc);
+    // A direct /V the fixture font cannot show, written by the file's maker.
+    let number = form.find("name").unwrap().number.unwrap();
+    lazy_pdf_annots::util::edit(&mut doc, number, |d| {
+        d.insert(
+            "V",
+            lazy_pdf_syntax::Object::String(lazy_pdf_annots::pdf_text::to_object(
+                "\u{15E}i\u{15F}li",
+            )),
+        )
+    });
+    form.refresh(&mut doc);
+    let before = snapshot(&mut doc);
+    let index = form.find_all("name")[0];
+    let r = form.set_font(&mut doc, index, "TiRo");
+    assert!(matches!(
+        r,
+        Err(lazy_pdf_forms::style::StyleError::Form(
+            lazy_pdf_forms::FormError::NoFont
+        ))
+    ));
+    unchanged_after_error(&mut doc, &before);
+}
+
+#[test]
+fn flattening_a_form_with_text_no_font_can_show_fails_cleanly() {
+    let mut doc = common::fixtures::open(common::fixtures::standard("/NeedAppearances true"));
+    let number = {
+        let form = Form::read(&mut doc);
+        form.find("name").unwrap().number.unwrap()
+    };
+    lazy_pdf_annots::util::edit(&mut doc, number, |d| {
+        d.insert(
+            "V",
+            lazy_pdf_syntax::Object::String(lazy_pdf_annots::pdf_text::to_object("\u{130}zmir")),
+        )
+    });
+    let mut form = Form::read(&mut doc);
+    let before = snapshot(&mut doc);
+    let r = form.flatten(&mut doc, None);
+    assert_eq!(r, Err(lazy_pdf_forms::FormError::NoFont));
+    unchanged_after_error(&mut doc, &before);
+    assert!(form.find("name").is_some());
+}

@@ -55,6 +55,34 @@ pub struct Calculation {
     pub not_run: Vec<FormScript>,
 }
 
+enum FontPlan {
+    Keep(FormFont),
+    Add,
+    Nothing,
+}
+
+// Whether a standard font in WinAnsi shows the text.
+fn fits_win_ansi(text: &str) -> bool {
+    use std::sync::OnceLock;
+    static SHOWN: OnceLock<std::collections::HashSet<char>> = OnceLock::new();
+    let shown = SHOWN.get_or_init(|| {
+        let mut set = std::collections::HashSet::new();
+        for name in lazy_pdf_fonts::win_ansi().iter().skip(32).flatten() {
+            if let Some(t) = lazy_pdf_fonts::unicode_of_glyph_name(name) {
+                let mut chars = t.chars();
+                if let (Some(c), None) = (chars.next(), chars.next()) {
+                    set.insert(c);
+                }
+            }
+        }
+        set.insert(' ');
+        set.insert('\u{A0}');
+        set
+    });
+    text.chars()
+        .all(|c| (c as u32) < 0x20 || shown.contains(&c))
+}
+
 const TRUE_WORDS: [&str; 6] = ["yes", "on", "true", "1", "x", "checked"];
 
 pub fn font_key(field: &Field) -> String {
@@ -349,8 +377,11 @@ impl Form {
             }
         }
         let filled = plan.len();
+        let (calculated, not_run) = self.plan_calculations(doc, &plan);
+        let changed = calculated.len();
+        plan.extend(calculated);
         self.commit(doc, plan, &mut undrawn)?;
-        let calculation = self.recalculate(doc)?;
+        let calculation = Calculation { changed, not_run };
         let mut distinct: Vec<String> = Vec::new();
         for r in rejected {
             if !distinct.contains(&r) {
@@ -435,8 +466,9 @@ impl Form {
             }
         }
         let count = plan.len();
+        let (calculated, _) = self.plan_calculations(doc, &plan);
+        plan.extend(calculated);
         self.commit(doc, plan, &mut BTreeSet::new())?;
-        self.recalculate(doc)?;
         Ok(count)
     }
 
@@ -491,32 +523,72 @@ impl Form {
         needs
     }
 
-    // Each font name the fields use, kept when it shows all their text. A standard font the form does not have yet is
-    // added to its resources; text that needs a font file is not drawn by this layer yet.
+    /// Fails with NoFont, changing nothing, when the field's text could not be shown in the font named `font`.
+    pub(crate) fn check_font_for(
+        &self,
+        doc: &mut Document,
+        index: usize,
+        font: &str,
+    ) -> Result<(), FormError> {
+        let items = [(index, values_of(&self.fields[index]))];
+        let needs: Vec<(String, Vec<String>)> = self
+            .font_needs(doc, &items)
+            .into_iter()
+            .map(|(_, texts)| (font.to_string(), texts))
+            .collect();
+        self.plan_fonts(doc, &needs).map(|_| ())
+    }
+
+    // Decides, without touching the document, how each font name the fields use is served: kept when it shows all the
+    // text, or a standard font the form lacks that is added afterwards. Text that needs a font file is not drawn by
+    // this layer yet, and fails here, before anything is changed.
+    fn plan_fonts(
+        &self,
+        doc: &mut Document,
+        needs: &[(String, Vec<String>)],
+    ) -> Result<Vec<(String, FontPlan)>, FormError> {
+        let resources = acro_form(doc)
+            .and_then(|a| util::dict(doc, &a, "DR"))
+            .unwrap_or_default();
+        let mut plan = Vec::new();
+        for (name, texts) in needs {
+            let current = FormFont::from_resource(doc, name, &resources);
+            let step = match current {
+                Some(font) if texts.iter().all(|t| font.can_show(t) && !needs_bidi(t)) => {
+                    FontPlan::Keep(font)
+                }
+                None if texts.iter().all(String::is_empty) => FontPlan::Nothing,
+                None if default_appearance::is_standard(name)
+                    && !util::dict(doc, &resources, "Font")
+                        .is_some_and(|f| f.contains_key(name))
+                    && texts.iter().all(|t| fits_win_ansi(t)) =>
+                {
+                    FontPlan::Add
+                }
+                _ => return Err(FormError::NoFont),
+            };
+            plan.push((name.clone(), step));
+        }
+        Ok(plan)
+    }
+
     fn resolve_fonts(
         &self,
         doc: &mut Document,
         needs: &[(String, Vec<String>)],
     ) -> Result<HashMap<String, FormFont>, FormError> {
+        let plan = self.plan_fonts(doc, needs)?;
         let mut result = HashMap::new();
-        for (name, texts) in needs {
-            let resources = acro_form(doc)
-                .and_then(|a| util::dict(doc, &a, "DR"))
-                .unwrap_or_default();
-            let current = FormFont::from_resource(doc, name, &resources);
-            match current {
-                Some(font) if texts.iter().all(|t| font.can_show(t) && !needs_bidi(t)) => {
+        for ((name, texts), (_, step)) in needs.iter().zip(plan) {
+            match step {
+                FontPlan::Keep(font) => {
                     result.insert(name.clone(), font);
                 }
-                None if texts.iter().all(String::is_empty) => {}
-                None if default_appearance::is_standard(name)
-                    && !util::dict(doc, &resources, "Font")
-                        .is_some_and(|f| f.contains_key(name)) =>
-                {
+                FontPlan::Add => {
                     let added = add_standard_font(doc, name, texts)?;
                     result.insert(name.clone(), added);
                 }
-                _ => return Err(FormError::NoFont),
+                FontPlan::Nothing => {}
             }
         }
         Ok(result)
@@ -698,7 +770,25 @@ impl Form {
     /// of named fields); any other script is returned in `not_run` and its field keeps its value.
     pub fn recalculate(&mut self, doc: &mut Document) -> Result<Calculation, FormError> {
         self.require_fillable(doc)?;
-        let mut changed = 0;
+        let (plan, not_run) = self.plan_calculations(doc, &[]);
+        let changed = plan.len();
+        self.commit(doc, plan, &mut BTreeSet::new())?;
+        Ok(Calculation { changed, not_run })
+    }
+
+    // The changes the calculation order makes after `base`, worked out on the values alone so that the whole batch is
+    // written, and its fonts checked, in one go.
+    fn plan_calculations(
+        &self,
+        doc: &mut Document,
+        base: &[Change],
+    ) -> (Vec<Change>, Vec<FormScript>) {
+        let mut working: Vec<Option<String>> =
+            self.fields.iter().map(|f| f.value.clone()).collect();
+        for change in base {
+            working[change.field] = value_after(&self.fields[change.field], &change.values);
+        }
+        let mut plan = Vec::new();
         let mut not_run = Vec::new();
         for listed in self.calculation_order(doc) {
             let field = self.fields[listed].clone();
@@ -715,37 +805,23 @@ impl Form {
                 continue;
             };
             for call in &calls {
-                let Some(number) = field.number else {
-                    continue;
-                };
-                let Some(current) = self.index_of_number(number) else {
-                    continue;
-                };
-                let result = functions::calculate(call, |name| self.values_of_fields(name));
+                let result = functions::calculate(call, |name| {
+                    values_of_fields(&self.fields, &working, name)
+                });
                 let Some(result) = result else {
                     continue;
                 };
-                if same_value(self.fields[current].value.as_deref(), &result) {
+                if same_value(working[listed].as_deref(), &result) {
                     continue;
                 }
-                let Some(change) = prepare(self, current, &[result], false) else {
+                let Some(change) = prepare(self, listed, &[result], false) else {
                     continue;
                 };
-                self.commit(doc, vec![change], &mut BTreeSet::new())?;
-                changed += 1;
+                working[listed] = value_after(&field, &change.values);
+                plan.push(change);
             }
         }
-        Ok(Calculation { changed, not_run })
-    }
-
-    // A name stands for the field of that name and for the fields below it, as in Acrobat's calculations.
-    fn values_of_fields(&self, name: &str) -> Vec<Option<String>> {
-        let below = format!("{name}.");
-        self.fields
-            .iter()
-            .filter(|f| f.name == name || f.name.starts_with(&below))
-            .map(|f| f.value.clone())
-            .collect()
+        (plan, not_run)
     }
 
     // A static XFA form keeps its own copy of the data, which a viewer shows in place of the AcroForm.
@@ -851,6 +927,38 @@ fn has_state(doc: &mut Document, widget: &crate::model::Widget, state: &str) -> 
         return false;
     };
     states.contains_key(state) && states.contains_key("Off")
+}
+
+// A name stands for the field of that name and for the fields below it, as in Acrobat's calculations.
+fn values_of_fields(
+    fields: &[Field],
+    values: &[Option<String>],
+    name: &str,
+) -> Vec<Option<String>> {
+    let below = format!("{name}.");
+    fields
+        .iter()
+        .zip(values)
+        .filter(|(f, _)| f.name == name || f.name.starts_with(&below))
+        .map(|(_, v)| v.clone())
+        .collect()
+}
+
+// The value a field reads as once the change is written.
+fn value_after(field: &Field, values: &[String]) -> Option<String> {
+    match field.kind {
+        FieldKind::CheckBox | FieldKind::Radio => {
+            let state = values.first()?;
+            if state == "Off" {
+                return Some("Off".into());
+            }
+            (0..field.widgets.len())
+                .find(|i| state_name(field, *i) == *state)
+                .and_then(|i| field.widgets[i].export.clone())
+                .or_else(|| Some(state.clone()))
+        }
+        _ => values.first().cloned(),
+    }
 }
 
 fn same_value(current: Option<&str>, result: &str) -> bool {
