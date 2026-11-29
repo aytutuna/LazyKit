@@ -135,7 +135,8 @@ describe("entitlements", () => {
     const id = idOf(await signUp(who.email, PASSWORD));
     await quotaOf(id).record(WEEKLY_CAP);
     expect((await quotaOf(id).status()).capped).toBe(true);
-    const until = Date.now() + hour;
+    // A minute, not an hour: the count is per week, and an hour later can be the next one.
+    const until = Date.now() + 60_000;
     await grants(id).grant("alazy", until);
     expect(await quotaOf(id).status()).toMatchObject({ capped: false, paid: true, paidUntil: until });
     expect((await quotaOf(id).status(until + 1)).capped).toBe(true);
