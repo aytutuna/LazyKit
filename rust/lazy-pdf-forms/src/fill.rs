@@ -560,6 +560,10 @@ impl Form {
             .unwrap_or_default();
         let mut plan = Vec::new();
         for (name, texts) in needs {
+            // Text of a script whose letters join is refused whatever font holds it: nothing joins them yet.
+            if lazy_pdf_embed::has_joining(texts) {
+                return Err(FormError::NoFont);
+            }
             let current = FormFont::from_resource(doc, name, &resources);
             if let Some(font) = &current
                 && texts.iter().all(|t| font.can_show(t) && !needs_bidi(t))
@@ -815,6 +819,9 @@ impl Form {
         } else {
             vec![display.to_string()]
         };
+        if lazy_pdf_embed::has_joining(&texts) {
+            return None;
+        }
         if let Some(added) = self.added.get(&own)
             && texts.iter().all(|t| added.covers(t))
         {

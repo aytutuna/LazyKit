@@ -217,3 +217,25 @@ fn arabic_is_refused_until_letters_are_joined_and_nothing_changes() {
         assert_eq!(dump_all(&mut doc), before);
     }
 }
+
+#[test]
+fn a_font_the_form_already_added_does_not_let_refused_text_through() {
+    let mut doc = fixtures::open_standard();
+    let mut form = Form::read_with_fonts(&mut doc, carlito());
+    form.set_value(&mut doc, "name", Some("\u{130}zmir"))
+        .unwrap();
+    // The field now names the added font. Arabic is still refused, and the file is as it was.
+    let before = dump_all(&mut doc);
+    let r = form.set_value(
+        &mut doc,
+        "name",
+        Some("\u{645}\u{631}\u{62D}\u{628}\u{627}"),
+    );
+    assert_eq!(r, Err(FormError::NoFont));
+    assert_eq!(dump_all(&mut doc), before);
+    // Hebrew is set, and the letters Carlito lacks are reported, not hidden.
+    let r = form
+        .set_value(&mut doc, "name", Some("\u{5D0}\u{5D1}\u{5D2}"))
+        .unwrap();
+    assert_eq!(r.undrawn, "\u{5D0}\u{5D1}\u{5D2}");
+}

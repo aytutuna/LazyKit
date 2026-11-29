@@ -317,11 +317,14 @@ impl DrawFont {
         };
         match self.shaped(text, BaseLevel::Auto) {
             Some(line) => {
-                // Mirrored brackets are drawn with the glyph the character itself has when none was built for them.
+                // A glyph the font was not built with is covered when its character is one the font knew it lacks, which
+                // is then reported as undrawn; a mirrored bracket is drawn with the glyph the character itself has.
                 line.glyphs.iter().all(|g| {
-                    self.code_of(&line, g) != [0, 0]
-                        || g.shaped.glyph <= 0
-                        || char_at_unit(&line.text, g.start).is_some_and(known)
+                    let c = char_at_unit(&line.text, g.start);
+                    if g.shaped.glyph <= 0 {
+                        return c.is_some_and(|c| font.missing.contains(&i64::from(c as u32)));
+                    }
+                    self.code_of(&line, g) != [0, 0] || c.is_some_and(known)
                 })
             }
             None => text
