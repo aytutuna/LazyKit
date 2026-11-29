@@ -197,10 +197,12 @@ impl DrawFont {
         };
         let units: Vec<u16> = line.text.encode_utf16().collect();
         line.glyphs.iter().all(|g| {
-            let [high, low] = self.code_of(line, g);
-            let got = font
-                .unicode_of_code
-                .get(&i64::from(u16::from_be_bytes([high, low])));
+            let code = u16::from_be_bytes(self.code_of(line, g));
+            // The glyph the font lacks is drawn as .notdef, and copied as nothing: that is not for /ActualText to mend.
+            if code == 0 {
+                return true;
+            }
+            let got = font.unicode_of_code.get(&i64::from(code));
             let stands_for =
                 String::from_utf16_lossy(&units[g.start.min(units.len())..g.end.min(units.len())]);
             let stands_for: String = stands_for
