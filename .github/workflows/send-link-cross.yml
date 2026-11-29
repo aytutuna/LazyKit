@@ -1,8 +1,10 @@
 name: send-link-cross
 
-# The C# core of Lazy Send against the Rust one, in both directions: a Rust guest against the C# host and a C#
-# guest against the Rust host, with pairing, text, a link, a 50 MB file cut mid-chunk and resumed, a repeated send id
-# and a gallery. The C# side is LazySend's ci/rust-send-link at the commit named below.
+# Lazy Send's Swift and Kotlin link code against this repo's Rust core, in both directions: the Rust guest against the Swift
+# and Kotlin hosts, and the Swift phone client, the Mac's guest and the Kotlin phone client against the Rust host (served
+# through a signer), with pairing, text, a link, a repeated send id, a 50 MB file cut mid-chunk and resumed, a gallery and
+# the outbox. The tests are LazySend's RustCrossTests (Swift) and RustCrossTest (Kotlin) at the commit named below, which has
+# its own pin of this repo; every run builds the cross example from this checkout. A run that finds no cross test fails.
 on:
   push:
     branches: [main, 'ci/**']
@@ -18,12 +20,12 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  LAZYSEND_COMMIT: 4266469011220f212a91d4e50fc9644c126dc31c
+  LAZYSEND_COMMIT: f69f0059379978ab64c4800b465182b3d4006101
 
 jobs:
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 40
+  kotlin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Build environment
@@ -41,16 +43,57 @@ jobs:
           repository: aytutuna/LazySend
           ref: ${{ env.LAZYSEND_COMMIT }}
           path: lazysend
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+      - uses: actions/setup-java@v5
         with:
-          dotnet-version: 10.0.x
-      - name: C# core tests, the cross ones required
+          distribution: temurin
+          java-version: 21
+      - name: Android platform
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0"
+      - name: Fetch the corner model
+        working-directory: lazysend
+        run: bash scripts/fetch_docaligner.sh
+      # Gradle refuses a --tests filter that matches nothing, so a run without the cross test fails.
+      - name: Kotlin host and phone client against the Rust core
+        working-directory: lazysend/android
+        env:
+          LAZY_CROSS_REQUIRED: '1'
+          LAZY_CROSS_CLI: ${{ github.workspace }}/rust/target/debug/examples/cross
+        run: ./gradlew testDebugUnitTest --tests '*RustCrossTest*' --console=plain
+
+  swift:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Build environment
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/rust/scripts/build-env.sh" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: rust
+          key: send-link-cross
+      - name: Rust cross example
+        working-directory: rust
+        run: cargo build --locked -p lazy-send-link --example cross
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: aytutuna/LazySend
+          ref: ${{ env.LAZYSEND_COMMIT }}
+          path: lazysend
+      - name: Select Xcode 26.6
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - name: Fetch the corner model
+        working-directory: lazysend
+        run: bash scripts/fetch_docaligner.sh
+      # Four tests must have run: the log is checked, so a run that finds none, or skips them, fails.
+      - name: Swift host, phone client and Mac guest against the Rust core
         working-directory: lazysend
         shell: bash
         env:
           LAZY_CROSS_REQUIRED: '1'
+          LAZY_CROSS_CLI: ${{ github.workspace }}/rust/target/debug/examples/cross
         run: |
-          export LAZY_CROSS_CLI="$(cygpath -w "$GITHUB_WORKSPACE/rust/target/debug/examples/cross.exe")"
-          # The tests build the app project first, which a restore of the test project alone does not cover.
-          dotnet restore windows/LazySend.sln
-          dotnet test windows/LazySend.Core.Tests --no-restore --filter "Category=Cross"
+          swift test --filter LazySendServerTests.RustCrossTests 2>&1 | tee "$RUNNER_TEMP/cross.log"
+          grep -Eq "Executed 4 tests, with 0 failures" "$RUNNER_TEMP/cross.log"
