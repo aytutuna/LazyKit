@@ -339,6 +339,12 @@ impl SendIdentity {
         }))
     }
 
+    /// Takes a renewed certificate of the same key into use, in a host that already runs on this
+    /// identity. Refused for another key.
+    pub fn replace_certificate(&self, certificate: Vec<u8>) -> Result<(), SendFailure> {
+        self.inner.replace_certificate(certificate).map_err(invalid)
+    }
+
     pub fn certificate_der(&self) -> Vec<u8> {
         self.inner.certificate_der().to_vec()
     }

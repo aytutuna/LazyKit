@@ -58,3 +58,50 @@ async fn a_signer_identity_has_the_fingerprint_of_its_certificate_and_pairs() {
     assert!(signer.asked.load(Ordering::SeqCst) > 0);
     host.stop().await;
 }
+
+#[tokio::test]
+async fn a_renewed_certificate_of_the_same_key_reaches_a_running_host() {
+    let original = Identity::generate("kept").unwrap();
+    let key = any_ecdsa_type(&PrivateKeyDer::try_from(original.key_pkcs8_der().to_vec()).unwrap())
+        .unwrap();
+    let identity = Identity::from_signer(
+        original.certificate_der().to_vec(),
+        Arc::new(KeptElsewhere {
+            key,
+            asked: AtomicUsize::new(0),
+        }),
+    )
+    .unwrap();
+    let dir = Temp::new("renewed");
+    let mut config = config(dir.path(), Arc::new(Events::default()));
+    config.identity = identity.clone();
+    let host = Host::open(config).await.unwrap();
+    host.start(0, Some("127.0.0.1".parse().unwrap()))
+        .await
+        .unwrap();
+
+    let renewed = Identity::self_signed("renewed", original.key_pkcs8_der()).unwrap();
+    assert_ne!(renewed.certificate_der(), original.certificate_der());
+    identity
+        .replace_certificate(renewed.certificate_der().to_vec())
+        .unwrap();
+    let other = Identity::generate("other").unwrap();
+    assert!(
+        identity
+            .replace_certificate(other.certificate_der().to_vec())
+            .is_err()
+    );
+    assert!(
+        original
+            .replace_certificate(renewed.certificate_der().to_vec())
+            .is_err()
+    );
+
+    let offer = host.open_pairing(vec!["127.0.0.1".into()]).unwrap();
+    let record = guest("After renewal")
+        .pair_with_link(&offer.uri)
+        .await
+        .unwrap();
+    assert_eq!(record.fingerprint, original.fingerprint());
+    host.stop().await;
+}

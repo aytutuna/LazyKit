@@ -9,7 +9,7 @@ use rustls::crypto::aws_lc_rs;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use rustls::sign::{CertifiedKey, Signer, SigningKey};
 use rustls::{ServerConfig, SignatureAlgorithm, SignatureScheme};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
@@ -31,6 +31,9 @@ pub struct Identity {
     cert_der: Vec<u8>,
     key_pkcs8: Vec<u8>,
     signer: Option<Arc<dyn MessageSigner>>,
+    /// What the TLS server presents when the key is kept by a signer; clones share it, so a renewed
+    /// certificate reaches a host that already runs.
+    presented: Arc<Mutex<Option<Arc<CertifiedKey>>>>,
 }
 
 struct SignerKey(Arc<dyn MessageSigner>);
@@ -64,11 +67,11 @@ impl Signer for SignerKey {
 }
 
 #[derive(Debug)]
-struct OneCertificate(Arc<CertifiedKey>);
+struct OneCertificate(Arc<Mutex<Option<Arc<CertifiedKey>>>>);
 
 impl rustls::server::ResolvesServerCert for OneCertificate {
     fn resolve(&self, _: rustls::server::ClientHello<'_>) -> Option<Arc<CertifiedKey>> {
-        Some(self.0.clone())
+        self.0.lock().unwrap().clone()
     }
 }
 
@@ -94,6 +97,7 @@ impl Identity {
             cert_der: cert.der().to_vec(),
             key_pkcs8: key_pkcs8.to_vec(),
             signer: None,
+            presented: Arc::default(),
         })
     }
 
@@ -104,6 +108,7 @@ impl Identity {
             cert_der,
             key_pkcs8,
             signer: None,
+            presented: Arc::default(),
         })
     }
 
@@ -119,7 +124,26 @@ impl Identity {
             cert_der,
             key_pkcs8: Vec::new(),
             signer: Some(signer),
+            presented: Arc::default(),
         })
+    }
+
+    /// Takes a renewed certificate of the same key into use, for this identity and every clone of it
+    /// (a host that is running). Only for an identity whose key is kept by a signer, and only for a
+    /// certificate with the same fingerprint, so every pin stays good.
+    pub fn replace_certificate(&self, cert_der: Vec<u8>) -> Result<(), IdentityError> {
+        let Some(signer) = &self.signer else {
+            return Err(failed("only an identity with a signer takes a certificate"));
+        };
+        if certificate_fingerprint(&cert_der) != Some(self.fingerprint()) {
+            return Err(failed("the certificate is not of the same key"));
+        }
+        let key = CertifiedKey::new(
+            vec![CertificateDer::from(cert_der)],
+            Arc::new(SignerKey(signer.clone())),
+        );
+        *self.presented.lock().unwrap() = Some(Arc::new(key));
+        Ok(())
     }
 
     pub fn certificate_der(&self) -> &[u8] {
@@ -142,13 +166,14 @@ impl Identity {
                 vec![CertificateDer::from(self.cert_der.clone())],
                 Arc::new(SignerKey(signer.clone())),
             );
+            *self.presented.lock().unwrap() = Some(Arc::new(key));
             return Ok(ServerConfig::builder_with_provider(
                 Arc::new(aws_lc_rs::default_provider()),
             )
             .with_safe_default_protocol_versions()
             .map_err(failed)?
             .with_no_client_auth()
-            .with_cert_resolver(Arc::new(OneCertificate(Arc::new(key)))));
+            .with_cert_resolver(Arc::new(OneCertificate(self.presented.clone()))));
         }
         let key = PrivateKeyDer::try_from(self.key_pkcs8.clone()).map_err(failed)?;
         ServerConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
