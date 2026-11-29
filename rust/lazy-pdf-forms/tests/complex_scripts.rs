@@ -80,3 +80,24 @@ fn a_multiline_field_breaks_a_long_text_between_words_and_clusters() {
     let words: Vec<&str> = copied.split_whitespace().collect();
     assert_eq!(words.join(" "), long, "{copied:?}");
 }
+
+// A form font built for earlier text holds the isolated letters; a ligature or conjunct typed next needs glyphs it does
+// not hold, so the field gets a new font and shows the text, never boxes.
+#[test]
+fn a_later_ligature_or_conjunct_gets_its_own_glyphs_not_boxes() {
+    for (font, first, second) in [
+        ("SansArabic", "\u{644} \u{627}", "\u{644}\u{627}"),
+        (
+            "SansDevanagari",
+            "\u{915} \u{937} \u{94D}",
+            "\u{915}\u{94D}\u{937}",
+        ),
+    ] {
+        let mut doc = fixtures::open_standard();
+        let mut form = Form::read_with_fonts(&mut doc, noto(font));
+        form.set_value(&mut doc, "name", Some(first)).unwrap();
+        let result = form.set_value(&mut doc, "name", Some(second)).unwrap();
+        assert!(result.undrawn.is_empty(), "{font}");
+        assert!(page_text(&mut doc, true).contains(second), "{font}");
+    }
+}
