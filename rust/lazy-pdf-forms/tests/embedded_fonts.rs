@@ -1,5 +1,6 @@
 // Text no form font can show is set in a font embedded from the font source: the reference engines' output for
-// Turkish, Greek and right-to-left text (testdata/pdf/forms/fonts-*), and the guarantees that go with it.
+// Turkish, Greek and right-to-left text (testdata/pdf/forms/fonts-*), and the guarantees that go with it. The golden is
+// written by LazyPDF's FormsFontsGoldenTests (branch ci/forms-fonts-golden, LAZYPDF_WRITE_GOLDEN=1); copy its two files here.
 
 mod common;
 
