@@ -265,15 +265,8 @@ impl Form {
     /// False for an encrypted file opened with the user password whose permissions allow neither filling forms nor
     /// annotating; enforcing it is the app's call.
     pub fn can_fill(&self, doc: &Document) -> bool {
-        match doc.security() {
-            None => true,
-            Some(security) => {
-                security.is_owner()
-                    || security
-                        .permission_flags()
-                        .is_none_or(|p| p & ((1 << 8) | (1 << 5)) != 0)
-            }
-        }
+        doc.security()
+            .is_none_or(|s| lazy_pdf_annots::annotation::security_allows(&**s, true))
     }
 
     /// /NeedAppearances is set: the file's maker says its appearances are stale.

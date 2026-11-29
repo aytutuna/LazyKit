@@ -7,18 +7,30 @@ use crate::util;
 
 pub const MAX_ANNOTATIONS: usize = 50_000;
 
+const ANNOTATE_BIT: u32 = 1 << 5;
+const FILL_BIT: u32 = 1 << 8;
+
+/// What a handler's permissions say about annotating (`fill` false) or filling forms. The owner is never bound. Before
+/// revision 3 bit 9 is reserved and filling forms goes with annotating (bit 6), so a file that sets only bit 9 grants
+/// nothing there; the reference reads the bit whatever the revision.
+pub fn security_allows(security: &dyn lazy_pdf_syntax::Security, fill: bool) -> bool {
+    if security.is_owner() {
+        return true;
+    }
+    let Some(flags) = security.permission_flags() else {
+        return true;
+    };
+    if fill && security.revision() >= 3 {
+        flags & (FILL_BIT | ANNOTATE_BIT) != 0
+    } else {
+        flags & ANNOTATE_BIT != 0
+    }
+}
+
 /// Whether the file's permissions let a user annotate: always for an unencrypted file or one opened with the owner
 /// password, else when the Annotate bit is set. Enforcing it is the app's call.
 pub fn can_annotate(doc: &Document) -> bool {
-    match doc.security() {
-        None => true,
-        Some(security) => {
-            security.is_owner()
-                || security
-                    .permission_flags()
-                    .is_none_or(|p| p & (1 << 5) != 0)
-        }
-    }
+    doc.security().is_none_or(|s| security_allows(&**s, false))
 }
 
 /// The annotation subtypes of ISO 32000-1 12.5.6 this layer tells apart; the rest read as `Other`.

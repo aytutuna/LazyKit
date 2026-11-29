@@ -448,3 +448,67 @@ fn a_field_or_widget_that_is_not_there_is_an_error() {
         Err(lazy_pdf_forms::FormError::NotAField)
     );
 }
+
+#[derive(Debug)]
+struct Stub {
+    revision: i32,
+    flags: u32,
+}
+
+impl lazy_pdf_syntax::Security for Stub {
+    fn dictionary(&self) -> &lazy_pdf_syntax::Dict {
+        unreachable!()
+    }
+    fn revision(&self) -> i32 {
+        self.revision
+    }
+    fn permission_flags(&self) -> Option<u32> {
+        Some(self.flags)
+    }
+    fn decrypt_string(&self, _: u32, _: u16, _: &[u8]) -> Vec<u8> {
+        unreachable!()
+    }
+    fn decrypt_stream(&self, _: u32, _: u16, _: &[u8], _: &lazy_pdf_syntax::Dict) -> Vec<u8> {
+        unreachable!()
+    }
+    fn encrypt_string(&self, _: u32, _: u16, _: &[u8]) -> Vec<u8> {
+        unreachable!()
+    }
+    fn encrypt_stream(&self, _: u32, _: u16, _: &[u8], _: &lazy_pdf_syntax::Dict) -> Vec<u8> {
+        unreachable!()
+    }
+}
+
+#[test]
+fn the_reserved_bit_of_revision_2_does_not_grant_filling() {
+    use lazy_pdf_annots::annotation::security_allows;
+    let fill_bit = 1 << 8;
+    assert!(!security_allows(
+        &Stub {
+            revision: 2,
+            flags: fill_bit
+        },
+        true
+    ));
+    assert!(security_allows(
+        &Stub {
+            revision: 3,
+            flags: fill_bit
+        },
+        true
+    ));
+    assert!(security_allows(
+        &Stub {
+            revision: 2,
+            flags: 1 << 5
+        },
+        true
+    ));
+    assert!(!security_allows(
+        &Stub {
+            revision: 3,
+            flags: fill_bit
+        },
+        false
+    ));
+}
