@@ -179,16 +179,13 @@ impl Form {
                 a.number.is_some_and(|n| widgets.contains(&n))
             });
         }
-        for field in &current {
-            for widget in &field.widgets {
-                take_from_pages(doc, widget);
-            }
-            remove_field(doc, field);
-        }
+        take_from_pages(doc, &widgets);
+        remove_fields(doc, &current);
+        let chosen_set: HashSet<u32> = chosen_numbers.iter().flatten().copied().collect();
         let all = self
             .fields
             .iter()
-            .all(|f| chosen_numbers.contains(&f.number) && f.number.is_some());
+            .all(|f| f.number.is_some_and(|n| chosen_set.contains(&n)));
         if all {
             let had_xfa = doc.has_xfa();
             if let Some(root) = catalog_number(doc) {
@@ -240,22 +237,16 @@ fn csv_value(field: &Field) -> String {
     }
 }
 
-fn take_from_pages(doc: &mut Document, widget: &crate::model::Widget) {
-    let Some(number) = widget.number else {
-        return;
-    };
+fn take_from_pages(doc: &mut Document, widgets: &HashSet<u32>) {
     let pages = doc.pages();
     for page in pages.iter() {
-        if widget.page_index >= 0 && page.index as i64 != widget.page_index {
-            continue;
-        }
-        remove_ref_from_array(doc, page.reference.number, "Annots", number);
+        remove_ref_from_array(doc, page.reference.number, "Annots", widgets);
     }
 }
 
 // Takes the reference out of the array under `key` of the object, whether the array is written there or is an
 // object of its own.
-fn remove_ref_from_array(doc: &mut Document, holder: u32, key: &str, target: u32) {
+fn remove_ref_from_array(doc: &mut Document, holder: u32, key: &str, targets: &HashSet<u32>) {
     let Some(dict) = doc
         .get(holder)
         .as_deref()
@@ -268,7 +259,7 @@ fn remove_ref_from_array(doc: &mut Document, holder: u32, key: &str, target: u32
         Some(Object::Array(items)) => {
             let kept: Vec<Object> = items
                 .iter()
-                .filter(|i| !matches!(i, Object::Ref(r) if r.number == target))
+                .filter(|i| !matches!(i, Object::Ref(r) if targets.contains(&r.number)))
                 .cloned()
                 .collect();
             util::edit(doc, holder, |d| d.insert(key, Object::Array(kept)));
@@ -278,7 +269,7 @@ fn remove_ref_from_array(doc: &mut Document, holder: u32, key: &str, target: u32
             if let Some(Object::Array(items)) = doc.get(number).as_deref().cloned() {
                 let kept: Vec<Object> = items
                     .into_iter()
-                    .filter(|i| !matches!(i, Object::Ref(r) if r.number == target))
+                    .filter(|i| !matches!(i, Object::Ref(r) if targets.contains(&r.number)))
                     .collect();
                 if let Some(slot) = doc.get_mut(number) {
                     *slot = Object::Array(kept);
@@ -298,55 +289,90 @@ fn array_len(doc: &mut Document, holder: u32, key: &str) -> Option<usize> {
     util::array(doc, &dict, key).map(|a| a.len())
 }
 
-// Takes the field out with its widgets, and the parents it leaves empty.
-fn remove_field(doc: &mut Document, field: &Field) {
-    for widget in &field.widgets {
-        if let Some(n) = widget.number
-            && Some(n) != field.number
-        {
-            doc.delete(n);
-        }
-    }
-    let Some(number) = field.number else {
-        return;
-    };
-    remove_from_acro(doc, "CO", number);
-    let mut parent = match field.dict.get("Parent") {
+fn parent_of(field_dict: &lazy_pdf_syntax::Dict) -> Option<u32> {
+    match field_dict.get("Parent") {
         Some(Object::Ref(r)) => Some(r.number),
         _ => None,
-    };
-    match parent {
-        Some(p) => remove_ref_from_array(doc, p, "Kids", number),
-        None => remove_from_acro(doc, "Fields", number),
     }
-    doc.delete(number);
+}
+
+// Takes the fields out with their widgets, and the parents they leave empty. Each array is filtered once, whatever the
+// number of fields.
+fn remove_fields(doc: &mut Document, fields: &[Field]) {
+    let mut numbers: HashSet<u32> = HashSet::new();
+    for field in fields {
+        for widget in &field.widgets {
+            if let Some(n) = widget.number
+                && Some(n) != field.number
+            {
+                doc.delete(n);
+            }
+        }
+        if let Some(n) = field.number {
+            numbers.insert(n);
+        }
+    }
+    remove_from_acro(doc, "CO", &numbers);
+    let mut by_parent: std::collections::BTreeMap<Option<u32>, HashSet<u32>> = Default::default();
+    for field in fields {
+        if let Some(n) = field.number {
+            by_parent
+                .entry(parent_of(&field.dict))
+                .or_default()
+                .insert(n);
+        }
+    }
+    detach(doc, by_parent.iter());
+    for n in &numbers {
+        doc.delete(*n);
+    }
     // A parent left without kids goes too, and so on up.
-    let mut depth = 0;
-    while let Some(p) = parent {
-        if depth >= 32 || array_len(doc, p, "Kids") != Some(0) {
+    let mut parents: Vec<u32> = by_parent.keys().flatten().copied().collect();
+    for _ in 0..32 {
+        let mut doomed: Vec<(u32, Option<u32>)> = Vec::new();
+        parents.sort_unstable();
+        parents.dedup();
+        for &p in &parents {
+            if array_len(doc, p, "Kids") == Some(0) {
+                let up = doc
+                    .get(p)
+                    .as_deref()
+                    .and_then(|o| o.as_dict())
+                    .and_then(parent_of);
+                doomed.push((p, up));
+            }
+        }
+        if doomed.is_empty() {
             break;
         }
-        let up = doc
-            .get(p)
-            .as_deref()
-            .and_then(|o| o.as_dict())
-            .and_then(|d| match d.get("Parent") {
-                Some(Object::Ref(r)) => Some(r.number),
-                _ => None,
-            });
-        match up {
-            Some(u) => remove_ref_from_array(doc, u, "Kids", p),
-            None => remove_from_acro(doc, "Fields", p),
+        let mut grouped: std::collections::BTreeMap<Option<u32>, HashSet<u32>> = Default::default();
+        for (p, up) in &doomed {
+            grouped.entry(*up).or_default().insert(*p);
         }
-        doc.delete(p);
-        parent = up;
-        depth += 1;
+        detach(doc, grouped.iter());
+        for (p, _) in &doomed {
+            doc.delete(*p);
+        }
+        parents = grouped.keys().flatten().copied().collect();
+    }
+}
+
+// Takes each set of numbers out of the /Kids of its parent, or out of the /Fields of the form when it has none.
+fn detach<'a>(
+    doc: &mut Document,
+    groups: impl Iterator<Item = (&'a Option<u32>, &'a HashSet<u32>)>,
+) {
+    for (parent, set) in groups {
+        match parent {
+            Some(p) => remove_ref_from_array(doc, *p, "Kids", set),
+            None => remove_from_acro(doc, "Fields", set),
+        }
     }
 }
 
 // Takes the reference out of an array of the AcroForm (/Fields, /CO), whether the form is an object of its own or
 // written inside the catalog, and the array written in it or an object of its own.
-fn remove_from_acro(doc: &mut Document, key: &str, target: u32) {
+fn remove_from_acro(doc: &mut Document, key: &str, targets: &HashSet<u32>) {
     let Some(root) = catalog_number(doc) else {
         return;
     };
@@ -356,14 +382,14 @@ fn remove_from_acro(doc: &mut Document, key: &str, target: u32) {
         .and_then(|o| o.as_dict())
         .and_then(|d| d.get("AcroForm").cloned());
     match entry {
-        Some(Object::Ref(r)) => remove_ref_from_array(doc, r.number, key, target),
+        Some(Object::Ref(r)) => remove_ref_from_array(doc, r.number, key, targets),
         Some(Object::Dict(acro)) => match acro.get(key) {
             Some(Object::Array(_)) => {
                 util::edit_path(doc, root, &["AcroForm"], |a| {
                     if let Some(Object::Array(items)) = a.get(key).cloned() {
                         let kept = items
                             .into_iter()
-                            .filter(|i| !matches!(i, Object::Ref(r) if r.number == target))
+                            .filter(|i| !matches!(i, Object::Ref(r) if targets.contains(&r.number)))
                             .collect();
                         a.insert(key, Object::Array(kept));
                     }
@@ -374,7 +400,7 @@ fn remove_from_acro(doc: &mut Document, key: &str, target: u32) {
                 if let Some(Object::Array(items)) = doc.get(number).as_deref().cloned() {
                     let kept = items
                         .into_iter()
-                        .filter(|i| !matches!(i, Object::Ref(r) if r.number == target))
+                        .filter(|i| !matches!(i, Object::Ref(r) if targets.contains(&r.number)))
                         .collect();
                     if let Some(slot) = doc.get_mut(number) {
                         *slot = Object::Array(kept);

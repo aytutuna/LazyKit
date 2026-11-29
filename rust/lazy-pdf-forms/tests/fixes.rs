@@ -527,3 +527,25 @@ fn a_total_of_nothing_is_zero_not_negative_zero() {
         assert_eq!(empty.as_deref(), Some("0"), "{function}");
     }
 }
+
+#[test]
+fn flattening_eight_thousand_fields_filters_each_array_once() {
+    let bytes = many(
+        8000,
+        "",
+        &|i| {
+            format!(
+                "<</Type /Annot /Subtype /Widget /FT /Tx /T (f{i}) /V (v{i}) /Rect [10 10 100 30] /P 3 0 R>>"
+            )
+        },
+        &[],
+    );
+    let mut doc = open(bytes);
+    let mut form = Form::read(&mut doc);
+    let started = std::time::Instant::now();
+    let burned = form.flatten(&mut doc, None).unwrap();
+    assert_eq!(burned, 8000);
+    assert!(form.fields.is_empty());
+    // Taking each field out of /Fields and /Annots one at a time took 17 seconds; one pass each takes a few.
+    assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
+}

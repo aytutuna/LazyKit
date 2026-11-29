@@ -205,15 +205,17 @@ pub fn flatten(doc: &mut Document, page: &Page, include: &dyn Fn(&Annotation) ->
     let page_dict = page.dict(doc);
     let (mut resources, holder) = page_resources(doc, page, &page_dict);
     let mut content = ContentWriter::new();
+    let mut forms = util::ResourceAdder::new(doc, &resources, "XObject");
     for d in &drawn {
         if !d.stream.dict.contains_key("Subtype") {
             util::edit(doc, d.form.number, |s| {
                 s.insert("Subtype", Object::name("Form"))
             });
         }
-        let name = util::add_resource(doc, &mut resources, "XObject", Object::Ref(d.form), "Fm");
+        let name = forms.add(Object::Ref(d.form), "Fm");
         content.paint_placed(&name, placement(doc, &d.stream, &d.annotation.rect));
     }
+    forms.finish(doc, &mut resources);
     match holder {
         Some(number) => {
             util::edit(doc, number, |d| *d = resources);

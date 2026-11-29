@@ -180,3 +180,52 @@ pub fn edit_path(
     let new = rewrite(doc, start, path, &mut change);
     edit(doc, number, |d| *d = new)
 }
+
+/// Adds many entries to one category of a resource dictionary with one read and one write, so that the names are found
+/// in linear time however many are added.
+pub struct ResourceAdder {
+    category: String,
+    entries: Dict,
+    holder: Option<u32>,
+    next: usize,
+}
+
+impl ResourceAdder {
+    pub fn new(doc: &mut Document, resources: &Dict, category: &str) -> ResourceAdder {
+        let (entries, holder) = match resources.get(category).cloned() {
+            Some(Object::Ref(r)) => match resolve_dict(doc, &Object::Ref(r)) {
+                Some(d) => (d, Some(r.number)),
+                None => (Dict::new(), None),
+            },
+            Some(Object::Dict(d)) => (d, None),
+            _ => (Dict::new(), None),
+        };
+        ResourceAdder {
+            category: category.to_string(),
+            entries,
+            holder,
+            next: 1,
+        }
+    }
+
+    /// Puts `value` under a name starting with `prefix` that is not in use, and returns the name.
+    pub fn add(&mut self, value: Object, prefix: &str) -> String {
+        loop {
+            let name = format!("{prefix}{}", self.next);
+            self.next += 1;
+            if !self.entries.contains_key(&name) {
+                self.entries.insert(&name, value);
+                return name;
+            }
+        }
+    }
+
+    pub fn finish(self, doc: &mut Document, resources: &mut Dict) {
+        match self.holder {
+            Some(number) => {
+                edit(doc, number, |d| *d = self.entries);
+            }
+            None => resources.insert(&self.category, Object::Dict(self.entries)),
+        }
+    }
+}
