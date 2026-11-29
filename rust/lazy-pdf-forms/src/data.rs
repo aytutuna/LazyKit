@@ -11,6 +11,19 @@ use crate::csv;
 use crate::fill::{FormError, catalog_number};
 use crate::model::{Field, FieldKind, Form, flag};
 
+thread_local! {
+    static ARRAY_PASSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many times flattening on this thread has filtered an array, for tests that bound the work.
+pub fn array_passes() -> usize {
+    ARRAY_PASSES.with(std::cell::Cell::get)
+}
+
+fn count_pass() {
+    ARRAY_PASSES.with(|c| c.set(c.get() + 1));
+}
+
 // The nesting stays as deep as the FDF reader reads; the rest of a longer name is kept as one part, so the name joins
 // back whole.
 const MAX_FDF_PARTS: usize = 32;
@@ -248,6 +261,7 @@ fn take_from_pages(doc: &mut Document, widgets: &HashSet<u32>) {
 // Takes the reference out of the array under `key` of the object, whether the array is written there or is an
 // object of its own.
 fn remove_ref_from_array(doc: &mut Document, holder: u32, key: &str, targets: &HashSet<u32>) {
+    count_pass();
     let Some(dict) = doc
         .get(holder)
         .as_deref()
@@ -374,6 +388,7 @@ fn detach<'a>(
 // Takes the reference out of an array of the AcroForm (/Fields, /CO), whether the form is an object of its own or
 // written inside the catalog, and the array written in it or an object of its own.
 fn remove_from_acro(doc: &mut Document, key: &str, targets: &HashSet<u32>) {
+    count_pass();
     let Some(root) = catalog_number(doc) else {
         return;
     };

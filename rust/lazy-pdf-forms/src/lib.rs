@@ -22,7 +22,7 @@
 
 pub mod appearance;
 pub mod csv;
-mod data;
+pub mod data;
 mod dates;
 pub mod detect;
 pub mod fill;
