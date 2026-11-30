@@ -57,7 +57,11 @@ pub fn form() -> Vec<u8> {
         5,
         "<</Type /Annot /Subtype /Widget /FT /Tx /T (city) /Rect [50 650 250 670] /P 3 0 R /F 4>>",
     );
-    pdf.obj(6, "<</Fields [4 0 R 5 0 R 7 0 R] /DA (/Helv 0 Tf 0 g)>>");
+    pdf.obj(
+        6,
+        "<</Fields [4 0 R 5 0 R 7 0 R] /DA (/Helv 0 Tf 0 g) /DR <</Font <</Helv 8 0 R>>>>>>",
+    );
+    pdf.obj(8, "<</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>");
     pdf.obj(7, "<</Type /Annot /Subtype /Widget /FT /Sig /T (Approval) /Rect [50 500 250 560] /P 3 0 R /F 132>>");
     pdf.finish()
 }
