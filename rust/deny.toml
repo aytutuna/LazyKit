@@ -44,13 +44,3 @@ unknown-git = "deny"
 
 [advisories]
 yanked = "deny"
-ignore = [
-    # rsa 0.9 (Marvin, timing of the private-key operation) has no fixed release; the fix is rsa 0.10, still a release
-    # candidate. Signing goes through the blinded sign_with_rng, an app can keep an RSA key in a platform key store and sign
-    # through the HashSigner callback instead, and nothing here decrypts with RSA. Looked at on 2026-11-30; look again when
-    # rsa 0.10 is out.
-    { id = "RUSTSEC-2023-0071", reason = "rsa 0.9 has no fix; blinded signing, platform keys through the signer callback; revisit with rsa 0.10" },
-    # crypto-bigint 0.5 under elliptic-curve 0.13 (p256, p384, ecdsa 0.16) has no fix on that line; 0.7.6 is a different major
-    # version that the RustCrypto 0.13 curves do not use. Looked at on 2026-11-30; look again when the 0.14 curves are out.
-    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 under the 0.13 curves has no fix; revisit with the 0.14 curves" },
-]

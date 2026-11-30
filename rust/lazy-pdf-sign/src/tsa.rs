@@ -1,8 +1,6 @@
 //! RFC 3161 time stamps: the request, the response and the token's own checks.
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
-use rand_core::{OsRng, RngCore};
-
 use crate::alg::{Hash, oids};
 use crate::asn1;
 use crate::cert::Certificate;
@@ -28,7 +26,7 @@ pub struct Token {
 /// A TimeStampReq for a digest, with a random nonce, asking for the authority's certificates.
 pub fn request(hash: Hash, digest: &[u8]) -> (Vec<u8>, Vec<u8>) {
     let mut nonce = [0u8; 8];
-    OsRng.fill_bytes(&mut nonce);
+    crate::alg::random_bytes(&mut nonce);
     nonce[0] &= 0x7F;
     let imprint = asn1::seq(&[
         &asn1::seq(&[&asn1::oid(hash.oid()), &asn1::null()]),

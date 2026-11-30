@@ -5,7 +5,6 @@
 use cipher::block_padding::Pkcs7;
 use cipher::{BlockModeDecrypt, BlockModeEncrypt, KeyIvInit};
 use hmac::{Hmac, Mac};
-use rand_core::{OsRng, RngCore};
 use sha2::Digest;
 use std::cell::Cell;
 use zeroize::Zeroizing;
@@ -247,10 +246,10 @@ impl Identity {
         ]);
 
         let mut salt = [0u8; 16];
-        OsRng.fill_bytes(&mut salt);
+        crate::alg::random_bytes(&mut salt);
         let mac_key = kdf(Hash::Sha256, password, &salt, KDF_MAC, ITERATIONS, 32);
         let digest = {
-            let mut mac = <Hmac<sha2::Sha256> as Mac>::new_from_slice(&mac_key).ok()?;
+            let mut mac = <Hmac<sha2::Sha256> as hmac::KeyInit>::new_from_slice(&mac_key).ok()?;
             mac.update(&auth_safe);
             mac.finalize().into_bytes()
         };
@@ -345,7 +344,7 @@ macro_rules! hmac_over {
             $iterations,
             <$digest as Digest>::output_size(),
         );
-        let mut mac = <Hmac<$digest> as Mac>::new_from_slice(&key).ok()?;
+        let mut mac = <Hmac<$digest> as hmac::KeyInit>::new_from_slice(&key).ok()?;
         mac.update($data);
         Some(mac.finalize().into_bytes().to_vec())
     }};
@@ -395,12 +394,12 @@ fn decrypt(
             spend(work, (iterations as u32).saturating_mul(3))?;
             let key = kdf(Hash::Sha1, password, &salt, KDF_KEY, iterations as u32, 24);
             let iv = kdf(Hash::Sha1, password, &salt, KDF_IV, iterations as u32, 8);
-            use cbc01::cipher::{BlockDecryptMut, KeyIvInit as _};
-            let cipher = cbc01::Decryptor::<des::TdesEde3>::new_from_slices(&key, &iv)
+            use cipher::{BlockModeDecrypt, KeyIvInit};
+            let cipher = cbc::Decryptor::<des::TdesEde3>::new_from_slices(&key, &iv)
                 .map_err(|_| KeyError::Format)?;
             // A wrong password mostly shows as bad padding, which the MAC has already caught when there is one.
             cipher
-                .decrypt_padded_vec_mut::<cbc01::cipher::block_padding::Pkcs7>(data)
+                .decrypt_padded_vec::<Pkcs7>(data)
                 .map(Zeroizing::new)
                 .map_err(|_| KeyError::Password)
         }
@@ -509,8 +508,8 @@ fn pbkdf2_key(
 fn encrypt_pbes2(data: &[u8], password: &str) -> Option<(Vec<u8>, Vec<u8>)> {
     let mut salt = [0u8; 16];
     let mut iv = [0u8; 16];
-    OsRng.fill_bytes(&mut salt);
-    OsRng.fill_bytes(&mut iv);
+    crate::alg::random_bytes(&mut salt);
+    crate::alg::random_bytes(&mut iv);
     let key = pbkdf2_key(OID_HMAC_SHA256, password.as_bytes(), &salt, ITERATIONS, 32).ok()?;
     let encrypted = cbc::Encryptor::<aes::Aes256>::new_from_slices(&key, &iv)
         .ok()?
@@ -556,11 +555,18 @@ pub fn make_identity(request: &CertificateRequest<'_>) -> Result<Identity, Strin
                 return Err("RSA keys are 2048 to 8192 bits".into());
             }
             PrivateKey::Rsa(
-                Box::new(rsa::RsaPrivateKey::new(&mut OsRng, bits).map_err(|e| e.to_string())?),
+                Box::new(
+                    rsa::PrivateKey::new(&mut crate::alg::rng(), bits)
+                        .map_err(|e| e.to_string())?,
+                ),
                 RsaScheme::Pkcs1v15,
             )
         }
-        NewKey::P256 => PrivateKey::P256(p256::ecdsa::SigningKey::random(&mut OsRng)),
+        NewKey::P256 => PrivateKey::P256(
+            <p256::ecdsa::SigningKey as p256::elliptic_curve::Generate>::generate_from_rng(
+                &mut crate::alg::rng(),
+            ),
+        ),
     };
     let spki = key.public_spki();
     let name = cert::name_of(request.name, request.email);
@@ -570,7 +576,7 @@ pub fn make_identity(request: &CertificateRequest<'_>) -> Result<Identity, Strin
     };
 
     let mut serial = [0u8; 16];
-    OsRng.fill_bytes(&mut serial);
+    crate::alg::random_bytes(&mut serial);
     serial[0] &= 0x7F;
     if serial[0] == 0 {
         serial[0] = 1;

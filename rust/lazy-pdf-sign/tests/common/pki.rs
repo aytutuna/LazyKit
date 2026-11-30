@@ -6,7 +6,6 @@ use lazy_pdf_sign::alg::{Hash, HashSigner, PrivateKey, RsaScheme, oids};
 use lazy_pdf_sign::asn1;
 use lazy_pdf_sign::cert::{Certificate, name_of};
 use lazy_pdf_sign::keys::Identity;
-use rand_core::OsRng;
 
 /// A key pair for the tests, made once per process.
 fn rsa_keys() -> &'static [Vec<u8>] {
@@ -15,7 +14,7 @@ fn rsa_keys() -> &'static [Vec<u8>] {
         (0..4)
             .map(|_| {
                 let k = PrivateKey::Rsa(
-                    Box::new(rsa::RsaPrivateKey::new(&mut OsRng, 2048).unwrap()),
+                    Box::new(rsa::PrivateKey::new(&mut lazy_pdf_sign::alg::rng(), 2048).unwrap()),
                     RsaScheme::Pkcs1v15,
                 );
                 k.to_pkcs8().unwrap()
@@ -30,11 +29,19 @@ pub fn rsa_key(n: usize) -> PrivateKey {
 }
 
 pub fn p256_key() -> PrivateKey {
-    PrivateKey::P256(p256::ecdsa::SigningKey::random(&mut OsRng))
+    PrivateKey::P256(
+        <p256::ecdsa::SigningKey as p256::elliptic_curve::Generate>::generate_from_rng(
+            &mut lazy_pdf_sign::alg::rng(),
+        ),
+    )
 }
 
 pub fn p384_key() -> PrivateKey {
-    PrivateKey::P384(p384::ecdsa::SigningKey::random(&mut OsRng))
+    PrivateKey::P384(
+        <p384::ecdsa::SigningKey as p384::elliptic_curve::Generate>::generate_from_rng(
+            &mut lazy_pdf_sign::alg::rng(),
+        ),
+    )
 }
 
 pub struct Spec<'a> {

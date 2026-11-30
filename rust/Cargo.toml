@@ -22,8 +22,6 @@ codegen-units = 1
 strip = "debuginfo"
 
 # Key generation and signing in the signature tests are too slow unoptimised.
-[profile.dev.package.num-bigint-dig]
-opt-level = 3
 [profile.dev.package.rsa]
 opt-level = 3
 [profile.dev.package.crypto-bigint]

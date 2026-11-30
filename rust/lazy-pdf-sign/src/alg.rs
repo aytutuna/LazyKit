@@ -1,11 +1,11 @@
 //! Digests, public keys, signature checks and signing keys, all on RustCrypto.
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
-use ecdsa::signature::hazmat::{PrehashSigner, PrehashVerifier};
+use p256::ecdsa::signature::hazmat::{PrehashSigner, PrehashVerifier};
 use rsa::pkcs1::{DecodeRsaPrivateKey, DecodeRsaPublicKey};
 use rsa::pkcs8::DecodePrivateKey;
 use rsa::traits::PublicKeyParts;
-use rsa::{Pkcs1v15Sign, Pss, RsaPrivateKey, RsaPublicKey};
+use rsa::{Pkcs1v15Sign, Pss};
 use sha2::Digest;
 
 use crate::asn1::{self, Reader};
@@ -155,7 +155,7 @@ pub trait HashSigner {
 
 /// A key held in memory.
 pub enum PrivateKey {
-    Rsa(Box<RsaPrivateKey>, RsaScheme),
+    Rsa(Box<rsa::PrivateKey>, RsaScheme),
     P256(p256::ecdsa::SigningKey),
     P384(p384::ecdsa::SigningKey),
 }
@@ -163,7 +163,7 @@ pub enum PrivateKey {
 impl PrivateKey {
     /// PKCS#8, PKCS#1 (RSA) or SEC1 (EC) in DER.
     pub fn from_der(der: &[u8]) -> Option<PrivateKey> {
-        if let Ok(k) = RsaPrivateKey::from_pkcs8_der(der) {
+        if let Ok(k) = rsa::PrivateKey::from_pkcs8_der(der) {
             return Some(PrivateKey::Rsa(Box::new(k), RsaScheme::Pkcs1v15));
         }
         if let Ok(k) = p256::ecdsa::SigningKey::from_pkcs8_der(der) {
@@ -172,7 +172,7 @@ impl PrivateKey {
         if let Ok(k) = p384::ecdsa::SigningKey::from_pkcs8_der(der) {
             return Some(PrivateKey::P384(k));
         }
-        if let Ok(k) = RsaPrivateKey::from_pkcs1_der(der) {
+        if let Ok(k) = rsa::PrivateKey::from_pkcs1_der(der) {
             return Some(PrivateKey::Rsa(Box::new(k), RsaScheme::Pkcs1v15));
         }
         if let Ok(k) = p256::SecretKey::from_sec1_der(der) {
@@ -196,7 +196,7 @@ impl PrivateKey {
         match self {
             PrivateKey::Rsa(k, _) => {
                 use rsa::pkcs1::EncodeRsaPublicKey;
-                let public = RsaPublicKey::from(&**k);
+                let public = rsa::PublicKey::from(&**k);
                 let bits = public
                     .to_pkcs1_der()
                     .map(|d| d.as_bytes().to_vec())
@@ -208,11 +208,11 @@ impl PrivateKey {
             }
             PrivateKey::P256(k) => ec_spki(
                 oids::P256,
-                k.verifying_key().to_encoded_point(false).as_bytes(),
+                k.verifying_key().to_sec1_point(false).as_bytes(),
             ),
             PrivateKey::P384(k) => ec_spki(
                 oids::P384,
-                k.verifying_key().to_encoded_point(false).as_bytes(),
+                k.verifying_key().to_sec1_point(false).as_bytes(),
             ),
         }
     }
@@ -254,7 +254,7 @@ impl HashSigner for PrivateKey {
     fn sign_hash(&self, digest: &[u8], hash: Hash) -> Result<Vec<u8>, String> {
         match self {
             PrivateKey::Rsa(k, scheme) => {
-                let mut rng = rand_core::OsRng;
+                let mut rng = getrandom::SysRng;
                 let result = match (scheme, hash) {
                     (RsaScheme::Pkcs1v15, Hash::Sha1) => {
                         k.sign_with_rng(&mut rng, Pkcs1v15Sign::new::<sha1::Sha1>(), digest)
@@ -269,16 +269,16 @@ impl HashSigner for PrivateKey {
                         k.sign_with_rng(&mut rng, Pkcs1v15Sign::new::<sha2::Sha512>(), digest)
                     }
                     (RsaScheme::Pss, Hash::Sha1) => {
-                        k.sign_with_rng(&mut rng, Pss::new_with_salt::<sha1::Sha1>(20), digest)
+                        k.sign_with_rng(&mut rng, Pss::<sha1::Sha1>::new_with_salt(20), digest)
                     }
                     (RsaScheme::Pss, Hash::Sha256) => {
-                        k.sign_with_rng(&mut rng, Pss::new_with_salt::<sha2::Sha256>(32), digest)
+                        k.sign_with_rng(&mut rng, Pss::<sha2::Sha256>::new_with_salt(32), digest)
                     }
                     (RsaScheme::Pss, Hash::Sha384) => {
-                        k.sign_with_rng(&mut rng, Pss::new_with_salt::<sha2::Sha384>(48), digest)
+                        k.sign_with_rng(&mut rng, Pss::<sha2::Sha384>::new_with_salt(48), digest)
                     }
                     (RsaScheme::Pss, Hash::Sha512) => {
-                        k.sign_with_rng(&mut rng, Pss::new_with_salt::<sha2::Sha512>(64), digest)
+                        k.sign_with_rng(&mut rng, Pss::<sha2::Sha512>::new_with_salt(64), digest)
                     }
                 };
                 result.map_err(|e| e.to_string())
@@ -313,7 +313,7 @@ pub enum Check {
 
 #[derive(Clone)]
 pub enum PublicKey {
-    Rsa(Box<RsaPublicKey>),
+    Rsa(Box<rsa::PublicKey>),
     P256(p256::ecdsa::VerifyingKey),
     P384(p384::ecdsa::VerifyingKey),
     /// A curve or key type nothing here checks; `weak` marks the small curves.
@@ -359,7 +359,7 @@ impl PublicKey {
         let mut a = alg.children();
         let key_oid = a.take()?.oid()?;
         match key_oid.as_str() {
-            oids::RSA_ENCRYPTION => RsaPublicKey::from_pkcs1_der(bits)
+            oids::RSA_ENCRYPTION => rsa::PublicKey::from_pkcs1_der(bits)
                 .ok()
                 .map(|k| PublicKey::Rsa(Box::new(k))),
             oids::EC_PUBLIC_KEY => {
@@ -383,7 +383,7 @@ impl PublicKey {
     /// A key too small to rely on: RSA under 2048 bits, or a small curve.
     pub fn is_weak(&self) -> bool {
         match self {
-            PublicKey::Rsa(k) => k.n().bits() < 2048,
+            PublicKey::Rsa(k) => k.n().bit_width() < 2048,
             PublicKey::Other { weak } => *weak,
             _ => false,
         }
@@ -452,16 +452,16 @@ impl PublicKey {
             (PublicKey::Rsa(k), Scheme::Pss) => {
                 let ok = match hash {
                     Hash::Sha1 => {
-                        k.verify(Pss::new_with_salt::<sha1::Sha1>(salt), digest, signature)
+                        k.verify(Pss::<sha1::Sha1>::new_with_salt(salt), digest, signature)
                     }
                     Hash::Sha256 => {
-                        k.verify(Pss::new_with_salt::<sha2::Sha256>(salt), digest, signature)
+                        k.verify(Pss::<sha2::Sha256>::new_with_salt(salt), digest, signature)
                     }
                     Hash::Sha384 => {
-                        k.verify(Pss::new_with_salt::<sha2::Sha384>(salt), digest, signature)
+                        k.verify(Pss::<sha2::Sha384>::new_with_salt(salt), digest, signature)
                     }
                     Hash::Sha512 => {
-                        k.verify(Pss::new_with_salt::<sha2::Sha512>(salt), digest, signature)
+                        k.verify(Pss::<sha2::Sha512>::new_with_salt(salt), digest, signature)
                     }
                 };
                 if ok.is_ok() { Check::Ok } else { Check::Bad }
@@ -562,4 +562,14 @@ pub fn algorithm_identifier(r: &mut Reader<'_>) -> Option<(String, Vec<u8>)> {
     let oid = inner.take()?.oid()?;
     let params = inner.take().map(|t| t.raw.to_vec()).unwrap_or_default();
     Some((oid, params))
+}
+
+/// The system's random numbers, as the generator the RSA and curve crates take.
+pub fn rng() -> rand_core::UnwrapErr<getrandom::SysRng> {
+    rand_core::UnwrapErr(getrandom::SysRng)
+}
+
+/// Fills `buf` from the system's random numbers.
+pub fn random_bytes(buf: &mut [u8]) {
+    getrandom::fill(buf).expect("the system has random numbers");
 }
