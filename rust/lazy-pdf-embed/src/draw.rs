@@ -9,8 +9,8 @@ use lazy_pdf_text::BidiParagraph;
 
 use crate::embedder::{add_standard, add_type0, win_ansi_code};
 use crate::line::{BaseLevel, LineGlyph, LineShaper, ShapedLine};
-use crate::scripts::{is_invisible, needs_bidi};
-use crate::text::replace_line_endings;
+use crate::scripts::{is_invisible, needs_bidi, needs_shaping};
+use crate::text::{clusters, replace_line_endings};
 
 enum Kind {
     Standard(&'static Standard14),
@@ -152,7 +152,7 @@ impl DrawFont {
         let Kind::Embedded { lines, .. } = &self.kind else {
             return None;
         };
-        if base != BaseLevel::Rtl && !needs_bidi(text) {
+        if base != BaseLevel::Rtl && !needs_shaping(text) {
             return None;
         }
         Some(lines.shape(text, base))
@@ -163,7 +163,7 @@ impl DrawFont {
         let Kind::Embedded { lines, .. } = &self.kind else {
             return None;
         };
-        if !right_to_left && !needs_bidi(text) {
+        if !right_to_left && !needs_shaping(text) {
             return None;
         }
         Some(lines.shape_run(text, right_to_left))
@@ -188,25 +188,61 @@ impl DrawFont {
         }
     }
 
-    /// The character code of a glyph of the shaped text. A mirrored bracket the font was not built with, because the
-    /// text had no right-to-left character, is drawn with the glyph the character itself has.
-    pub fn code_of(&self, line: &ShapedLine, glyph: &LineGlyph) -> [u8; 2] {
-        let Kind::Embedded { font, lines } = &self.kind else {
-            return [0, 0];
+    /// Whether copying the line's glyphs through /ToUnicode gives back its text. A glyph several letters share (the
+    /// dotless form of an Arabic letter whose dots are marks of their own) or a form chosen by its neighbours may not;
+    /// the writer then wraps the line in /ActualText.
+    pub(crate) fn maps_back(&self, line: &ShapedLine) -> bool {
+        let Kind::Embedded { font, .. } = &self.kind else {
+            return true;
         };
-        let mut code = font
-            .glyph_codes
-            .get(&glyph.shaped.glyph)
-            .copied()
-            .unwrap_or(0);
+        let units: Vec<u16> = line.text.encode_utf16().collect();
+        line.glyphs.iter().all(|g| {
+            let code = u16::from_be_bytes(self.code_of(line, g));
+            // The glyph the font lacks is drawn as .notdef, and copied as nothing: that is not for /ActualText to mend.
+            if code == 0 {
+                return true;
+            }
+            let got = font.unicode_of_code.get(&i64::from(code));
+            let stands_for =
+                String::from_utf16_lossy(&units[g.start.min(units.len())..g.end.min(units.len())]);
+            let stands_for: String = stands_for
+                .chars()
+                .filter(|&c| !is_invisible(c as i32))
+                .collect();
+            got.is_some_and(|got| *got == stands_for)
+        })
+    }
+
+    /// The character code of a glyph of the shaped text. A glyph the font was not built with (a mirrored bracket in text
+    /// that had no right-to-left character, or the end form of a piece of a word too long to be shaped ahead) is drawn
+    /// with the glyph the character itself has, when the font holds it, rather than as .notdef.
+    pub fn code_of(&self, line: &ShapedLine, glyph: &LineGlyph) -> [u8; 2] {
+        let mut code = self.exact_code(glyph);
         if code == 0
-            && glyph.mirrored
             && let Some(c) = char_at_unit(&line.text, glyph.start)
         {
-            let gid = lines.font().glyph_for_code_point(i64::from(c as u32));
-            code = font.glyph_codes.get(&gid).copied().unwrap_or(0);
+            code = self.char_code(c);
         }
         [(code >> 8) as u8, code as u8]
+    }
+
+    fn exact_code(&self, glyph: &LineGlyph) -> i64 {
+        match &self.kind {
+            Kind::Embedded { font, .. } => font
+                .glyph_codes
+                .get(&glyph.shaped.glyph)
+                .copied()
+                .unwrap_or(0),
+            Kind::Standard(_) => 0,
+        }
+    }
+
+    fn char_code(&self, c: char) -> i64 {
+        let Kind::Embedded { font, lines } = &self.kind else {
+            return 0;
+        };
+        let gid = lines.font().glyph_for_code_point(i64::from(c as u32));
+        font.glyph_codes.get(&gid).copied().unwrap_or(0)
     }
 
     fn advance(&self, c: char) -> f64 {
@@ -263,13 +299,13 @@ impl DrawFont {
                     lines.push(line.trim_end().to_string());
                     line.clear();
                 }
-                for c in word.chars() {
+                for piece in clusters(word) {
                     let mut next = line.clone();
-                    next.push(c);
+                    next.push_str(piece);
                     if !line.is_empty() && self.width(&next, size) > max_width {
                         lines.push(std::mem::take(&mut line));
                     }
-                    line.push(c);
+                    line.push_str(piece);
                 }
             }
             lines.push(line.trim_end().to_string());
@@ -317,14 +353,18 @@ impl DrawFont {
         };
         match self.shaped(text, BaseLevel::Auto) {
             Some(line) => {
-                // A glyph the font was not built with is covered when its character is one the font knew it lacks, which
-                // is then reported as undrawn; a mirrored bracket is drawn with the glyph the character itself has.
+                // A glyph the font was not built with is covered only when its character is one the font knew it lacks,
+                // which is then reported as undrawn. A contextual form, ligature or conjunct the subset does not hold
+                // would draw as .notdef, so the text needs a new subset; a mirrored bracket is drawn (by `code_of`)
+                // with the glyph the character itself has.
                 line.glyphs.iter().all(|g| {
                     let c = char_at_unit(&line.text, g.start);
                     if g.shaped.glyph <= 0 {
                         return c.is_some_and(|c| font.missing.contains(&i64::from(c as u32)));
                     }
-                    self.code_of(&line, g) != [0, 0] || c.is_some_and(known)
+                    self.exact_code(g) != 0
+                        || g.mirrored && c.is_some_and(|c| self.char_code(c) != 0)
+                        || c.is_some_and(|c| font.missing.contains(&i64::from(c as u32)))
                 })
             }
             None => text
@@ -384,13 +424,13 @@ pub fn wrap_sums(
             lines.push(ended(std::mem::take(&mut line)));
             line_units = 0.0;
         }
-        for c in word.chars() {
-            let w = width_of(c.encode_utf8(&mut [0; 4]));
+        for piece in clusters(word) {
+            let w = width_of(piece);
             if !line.is_empty() && !fits(line_units + w) {
                 lines.push(std::mem::take(&mut line));
                 line_units = 0.0;
             }
-            line.push(c);
+            line.push_str(piece);
             line_units += w;
         }
     }

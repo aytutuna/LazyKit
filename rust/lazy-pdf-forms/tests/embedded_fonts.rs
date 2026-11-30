@@ -199,8 +199,8 @@ fn a_widget_whose_own_font_cannot_show_the_text_takes_the_fields_and_loses_nothi
 }
 
 #[test]
-fn arabic_is_refused_until_letters_are_joined_and_nothing_changes() {
-    // The script font has no Arabic, Carlito neither; the refusal does not depend on the font having the letters.
+fn arabic_is_refused_by_a_font_without_arabic_tables_and_nothing_changes() {
+    // The script font has no Arabic, Carlito neither; neither has the tables that join the letters.
     for source in [
         carlito(),
         Arc::new(OneFont(golden_bytes("shaping/script.ttf"))),
@@ -224,7 +224,7 @@ fn a_font_the_form_already_added_does_not_let_refused_text_through() {
     let mut form = Form::read_with_fonts(&mut doc, carlito());
     form.set_value(&mut doc, "name", Some("\u{130}zmir"))
         .unwrap();
-    // The field now names the added font. Arabic is still refused, and the file is as it was.
+    // The field now names the added font. Arabic is still refused (it has no tables to join it), and the file is as it was.
     let before = dump_all(&mut doc);
     let r = form.set_value(
         &mut doc,

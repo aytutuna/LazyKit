@@ -88,6 +88,10 @@ export class Account extends DurableObject<Cloudflare.Env> {
     return this.core.setEmail(...a);
   }
 
+  revokeAll() {
+    return this.core.revokeAll();
+  }
+
   me() {
     return this.core.me();
   }
@@ -218,6 +222,10 @@ export class Budget extends DurableObject<Cloudflare.Env> {
 
 // A value that may be used once, until the time it would have lapsed anyway.
 export class Spent extends DurableObject<Cloudflare.Env> {
+  async has(): Promise<boolean> {
+    return (await this.ctx.storage.get("s")) !== undefined;
+  }
+
   async take(until: number): Promise<boolean> {
     if ((await this.ctx.storage.get("s")) !== undefined) return false;
     await this.ctx.storage.put("s", until);

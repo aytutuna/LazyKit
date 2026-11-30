@@ -8,7 +8,7 @@ use lazy_pdf_embed::{DrawFont, FontStyles};
 use lazy_pdf_fonts::{ContentWriter, PdfFont};
 use lazy_pdf_syntax::{Dict, Document, Object, Ref};
 
-pub use lazy_pdf_embed::needs_bidi;
+pub use lazy_pdf_embed::needs_shaping;
 
 #[derive(Clone)]
 pub struct FormFont {
@@ -176,7 +176,7 @@ impl FormFont {
     /// Widths add up character by character, so each word is measured once.
     pub fn wrap(&self, text: &str, size: f64, max_width: f64) -> Vec<String> {
         if let Some(added) = &self.added {
-            if added.is_embedded() && needs_bidi(text) {
+            if added.is_embedded() && needs_shaping(text) {
                 return added.wrap(text, size, max_width, None);
             }
             return self.wrap_measured(text, size, max_width);
@@ -228,7 +228,7 @@ impl FormFont {
     fn wrap_measured(&self, text: &str, size: f64, max_width: f64) -> Vec<String> {
         let mut lines = Vec::new();
         for paragraph in line_ends_to_lf(text).split('\n') {
-            if paragraph.len() > lazy_pdf_embed::LONG_PARAGRAPH && !needs_bidi(paragraph) {
+            if paragraph.len() > lazy_pdf_embed::LONG_PARAGRAPH && !needs_shaping(paragraph) {
                 lines.extend(lazy_pdf_embed::wrap_sums(
                     paragraph,
                     size,

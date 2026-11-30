@@ -11,8 +11,8 @@ pub fn is_arabic(cp: i32) -> bool {
 }
 
 /// Whether the character belongs to a script whose letters join (Arabic and its supplements, Syriac, N'Ko, Mandaic,
-/// Hanifi Rohingya, Adlam, Mongolian). Nothing here joins them yet, so text with such letters is not given a font. The
-/// digits, Thaana (which does not join) and the byte order mark are not counted.
+/// Hanifi Rohingya, Adlam, Mongolian), so that its form depends on its neighbours. The digits, Thaana (which does not
+/// join) and the byte order mark are not counted.
 pub fn needs_joining(cp: i32) -> bool {
     match cp {
         0x0660..=0x0669 | 0x06F0..=0x06F9 | 0x0780..=0x07BF | 0xFEFF => false,
@@ -27,12 +27,6 @@ pub fn needs_joining(cp: i32) -> bool {
         | 0x1E900..=0x1E95F => true,
         _ => false,
     }
-}
-
-pub fn has_joining(texts: &[impl AsRef<str>]) -> bool {
-    texts
-        .iter()
-        .any(|t| t.as_ref().chars().any(|c| needs_joining(c as i32)))
 }
 
 pub fn has_hebrew<S: AsRef<str>>(texts: &[S]) -> bool {
@@ -50,6 +44,30 @@ pub fn has_arabic<S: AsRef<str>>(texts: &[S]) -> bool {
 /// Whether the text needs the bidi algorithm: a right-to-left letter, or a mark or embedding that sets a direction.
 pub fn needs_bidi(text: &str) -> bool {
     text.chars().any(|c| needs_bidi_cp(c as i32))
+}
+
+/// Whether the text needs the shaper: the bidi algorithm, or letters that are built from several characters or placed
+/// by their neighbours (Indic scripts, Thai, Lao, Tibetan, Myanmar, Khmer and the other Brahmic scripts). Latin,
+/// Greek, Cyrillic and the CJK scripts are drawn from the cmap alone.
+pub fn needs_shaping(text: &str) -> bool {
+    text.chars()
+        .any(|c| needs_bidi_cp(c as i32) || is_complex(c as i32))
+}
+
+/// A character of a script whose letters the font must build or position.
+pub fn is_complex(cp: i32) -> bool {
+    matches!(
+        cp,
+        0x0900..=0x0DFF
+            | 0x0E00..=0x0FFF
+            | 0x1000..=0x109F
+            | 0x1780..=0x17FF
+            | 0x1800..=0x18AF
+            | 0x1A20..=0x1AAF
+            | 0x1B00..=0x1CFF
+            | 0xA800..=0xABFF
+            | 0x11000..=0x11FFF
+    )
 }
 
 pub fn needs_bidi_cp(cp: i32) -> bool {
@@ -91,10 +109,6 @@ mod tests {
             ("Mongolian", 0x1820),
         ] {
             assert!(needs_joining(cp), "{name}");
-            assert!(has_joining(&[format!(
-                "ab{}",
-                char::from_u32(cp as u32).unwrap()
-            )]));
         }
     }
 
@@ -105,6 +119,5 @@ mod tests {
         ] {
             assert!(!needs_joining(cp), "{cp:X}");
         }
-        assert!(!has_joining(&["ab\u{FEFF}c"]));
     }
 }

@@ -22,11 +22,13 @@ impl FontStyles {
     }
 }
 
-/// Font file bytes and, for a .ttc collection, which font in it.
+/// Font file bytes and, for a .ttc collection, which font in it. `trusted`: the app ships this font and knows it to be
+/// sound, which lets it be shaped on wasm32, where a damaged font could abort the program.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FontFile {
     pub data: Vec<u8>,
     pub collection_index: i64,
+    pub trusted: bool,
 }
 
 impl FontFile {
@@ -34,6 +36,14 @@ impl FontFile {
         FontFile {
             data,
             collection_index: 0,
+            trusted: false,
+        }
+    }
+
+    pub fn trusted(data: Vec<u8>) -> FontFile {
+        FontFile {
+            trusted: true,
+            ..FontFile::new(data)
         }
     }
 }

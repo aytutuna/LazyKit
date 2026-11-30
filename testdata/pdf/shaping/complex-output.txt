@@ -1,0 +1,112 @@
+line SansArabic auto 0644 0627
+  rtl True actual False width 582
+  glyphs uni0627.fina.rlig:363:0:0:1-2 uni0644.init.rlig:219:0:0:0-1
+  text 0644 0627
+line SansArabic auto 0645 0631 062D 0628 0627 0020 0628 0627 0644 0639 0627 0644 0645
+  rtl True actual True width 4818
+  glyphs uni0645.fina:562:0:0:12-13 uni0644.init:260:0:0:11-12 uni0627.fina:291:0:0:10-11 uni0639.medi:521:0:0:9-10 uni0644.init:260:0:0:8-9 uni0627.fina:291:0:0:7-8 dotbelowar:0:31:-3:6-7 uni066E.init:269:0:0:6-7 space:260:0:0:5-6 uni0627.fina:291:0:0:4-5 dotbelowar:0:94:-3:3-4 uni066E.medi:343:0:0:3-4 uni062D.init:589:0:0:2-3 uni0631.fina:356:-40:0:1-2 uni0645.init:525:0:0:0-1
+  text 0645 0631 062D 0628 0627 0020 0628 0627 0644 0639 0627 0644 0645
+line SansArabic auto 0628 0650 0633 0652 0645 0650 0020 0627 0644 0644 064E 0651 0647 0650 0020 0627 0644 0631 064E 0651 062D 0652 0645 064E 0670 0646 0650
+  rtl True actual True width 6236
+  glyphs uni0650:0:171:-232:26-27 dotabovear:0:256:-168:25-26 uni06BA.fina:730:0:0:25-26 uni0670:0:213:82:24-25 uni064E:0:137:-96:23-24 uni0645.medi:578:0:0:22-23 uni0652:0:39:-106:21-22 uni062D.init:589:0:0:20-21 uni064E:0:-57:93:18-20 uni0651:0:-49:-107:18-20 uni0631.fina:356:-40:0:17-18 uni0644.init:260:0:0:16-17 uni0627:238:0:0:15-16 space:260:0:0:14-15 uni0650:0:111:0:13-14 uni0647.fina:486:0:0:12-13 uni064E:0:-35:456:10-12 uni0651:0:-27:256:10-12 uni0644.medi:300:0:0:9-10 uni0644.init:260:0:0:8-9 uni0627:238:0:0:7-8 space:260:0:0:6-7 uni0650:0:139:0:5-6 uni0645.fina:562:0:0:4-5 uni0652:0:301:-126:3-4 uni0633.medi:850:0:0:2-3 uni0650:0:-35:-191:1-2 dotbelowar:0:31:-3:0-1 uni066E.init:269:0:0:0-1
+  text 0628 0650 0633 0652 0645 0650 0020 0627 0644 0644 064E 0651 0647 0650 0020 0627 0644 0631 064E 0651 062D 0652 0645 064E 0670 0646 0650
+line SansArabic auto 0622 0645 0650 0646 064E 0629 0020 0623 064E 0646 064E 0651 0020 0625 0644 0649 0020 0644 0625
+  rtl True actual True width 5105
+  glyphs uni0655:0:53:0:18-19 uni0627.fina.rlig:363:0:0:18-19 uni0644.init.rlig:219:0:0:17-18 space:260:0:0:16-17 uni0649.fina:736:0:0:15-16 uni0644.init:260:0:0:14-15 uni0655:0:26:0:13-14 uni0627:238:0:0:13-14 space:260:0:0:12-13 uni064E:0:143:239:10-12 uni0651:0:151:39:10-12 dotabovear:0:256:-168:9-10 uni06BA:685:0:0:9-10 uni064E:0:-60:402:7-9 uni0654:0:-16:126:7-9 uni0627.short:235:0:0:7-9 space:260:0:0:6-7 twodotshorizontalabovear:0:101:65:5-6 uni0647.fina:486:0:0:5-6 uni064E:0:-16:27:4-5 dotabovear:0:80:-180:3-4 uni066E.medi:343:0:0:3-4 uni0650:0:121:0:2-3 uni0645.init:525:0:0:1-2 uni0653:0:-57:126:0-1 uni0627.short:235:0:0:0-1
+  text 0622 0645 0650 0646 064E 0629 0020 0623 064E 0646 064E 0651 0020 0625 0644 0649 0020 0644 0625
+line SansArabic auto 067E 0627 06A9 0633 062A 0627 0646 0020 0686 06CC 0646 0020 0698 0627 0644 0647 0020 06AF 0644
+  rtl True actual True width 8141
+  glyphs uni0644.fina:730:0:0:18-19 gafsarkashabovear:0:2:0:17-18 uni0643.init:412:0:0:17-18 space:260:0:0:16-17 uni0647.fina:486:0:0:15-16 uni0644.init:260:0:0:14-15 uni0627:238:0:0:13-14 threedotsupabovear:0:9:-112:12-13 uni0631:342:-25:0:12-13 space:260:0:0:11-12 dotabovear:0:256:-168:10-11 uni06BA.fina:730:0:0:10-11 twodotshorizontalbelowar:0:39:-5:9-10 uni066E.medi.wide:373:0:0:9-10 threedotsdownbelowar:0:134:-3:8-9 uni062D.init:589:0:0:8-9 space:260:0:0:7-8 dotabovear:0:256:-168:6-7 uni06BA:685:0:0:6-7 uni0627.fina:291:0:0:5-6 twodotshorizontalabovear:0:54:-180:4-5 uni066E.medi.wide:373:0:0:4-5 uni0633.medi:850:0:0:3-4 uni0643.init:412:0:0:2-3 uni0627.fina:291:0:0:1-2 threedotsdownbelowar:0:-32:-8:0-1 uni066E.init.wide:299:0:0:0-1
+  text 067E 0627 06A9 0633 062A 0627 0646 0020 0686 06CC 0646 0020 0698 0627 0644 0647 0020 06AF 0644
+line SansArabic auto 0679 06BE 06CC 06A9 0020 06C1 06D2 0020 0688 0627 06A9 0679 0631 0020 06BA 06D2
+  rtl True actual True width 6466
+  glyphs uni06D2.fina:549:0:0:15-16 uni066E.init:269:0:0:14-15 space:260:0:0:13-14 uni0631.fina:396:0:0:12-13 tahabovear:0:61:-147:11-12 uni066E.medi.wide:373:0:0:11-12 uni0643.init:412:0:0:10-11 uni0627:238:0:0:9-10 tahabovear:0:80:27:8-9 uni062F:477:0:0:8-9 space:260:0:0:7-8 uni06D2.fina:549:0:0:6-7 uni06C1.init:269:0:0:5-6 space:260:0:0:4-5 uni06A9.fina:975:0:0:3-4 twodotshorizontalbelowar:0:39:-5:2-3 uni066E.medi.wide:373:0:0:2-3 uni06BE.medi:507:0:0:1-2 tahabovear:0:12:-26:0-1 uni066E.init.wide:299:0:0:0-1
+  text 0679 06BE 06CC 06A9 0020 06C1 06D2 0020 0688 0627 06A9 0679 0631 0020 06BA 06D2
+line SansArabic auto 0645 0631 062D 0628 0627 0020 0031 0032 0033 0020 0664 0665 0666
+  rtl True actual True width 6056
+  glyphs uni0664:572:0:0:10-11 uni0665:572:0:0:11-12 uni0666:572:0:0:12-13 space:260:0:0:9-10 one:572:0:0:6-7 two:572:0:0:7-8 three:572:0:0:8-9 space:260:0:0:5-6 uni0627.fina:291:0:0:4-5 dotbelowar:0:94:-3:3-4 uni066E.medi:343:0:0:3-4 uni062D.init:589:0:0:2-3 uni0631.fina:356:-40:0:1-2 uni0645.init:525:0:0:0-1
+  text 0645 0631 062D 0628 0627 0020 0031 0032 0033 0020 0664 0665 0666
+line SansSyriac auto 0712 072A 072B 071D 072C 0020 0712 072A 0710 0020 0710 0720 0717 0710
+  rtl True actual False width 8882
+  glyphs uni0710.fin2:930:0:0:13-14 uni0717.fina:942:0:0:12-13 uni0720.init:341:0:0:11-12 uni0710:930:0:0:10-11 space:260:0:0:9-10 uni0710.fin3:930:0:0:8-9 uni072A.fina:525:0:0:7-8 uni0712.init:730:0:0:6-7 space:260:0:0:5-6 uni072C.fina:730:0:0:4-5 uni071D.medi:310:0:0:3-4 uni072B.init:739:0:0:2-3 uni072A.fina:525:0:0:1-2 uni0712.init:730:0:0:0-1
+  text 0712 072A 072B 071D 072C 0020 0712 072A 0710 0020 0710 0720 0717 0710
+line SansNKo auto 07D2 07DE 07CF 0020 07DE 07CA 07F2 0020 07DB 07D3 07CD
+  rtl True actual True width 4855
+  glyphs uni07CD.fina:619:0:0:10-11 uni07D3.medi:419:0:0:9-10 uni07DB.init:708:0:0:8-9 space:260:0:0:7-8 uni07F2:0:195:0:6-7 uni07CA.fina:265:0:0:5-6 uni07DE.init:544:0:0:4-5 space:260:0:0:3-4 uni07CF.fina:551:0:0:2-3 uni07DE.medi:544:0:0:1-2 uni07D2.init:685:0:0:0-1
+  text 07D2 07DE 07CF 0020 07DE 07CA 07F2 0020 07DB 07D3 07CD
+line SansMongolian 0 182E 1823 1829 182D 1823 182F 0020 182A 1822 1834 1822 182D
+  rtl False actual True width 5899
+  glyphs u182E.M.init:492:0:0:0-1 u1823.O.medi:573:0:0:1-2 u1829_u182D.AGHx.medi:1142:0:0:2-4 u1823.O.medi:573:0:0:4-5 u182F.L.fina:383:0:0:5-6 space:260:0:0:6-7 u182A_u1822.BI.init:917:0:0:7-9 u1834.Ch.medi:530:0:0:9-10 u1822.I.medi:361:0:0:10-11 u182D.G.fina:668:0:0:11-12
+  text 182E 1823 1829 182D 1823 182F 0020 182A 1822 1834 1822 182D
+line SansDevanagari auto 0915 094D 0937 0924 094D 0930 093F 092F
+  rtl False actual True width 2108
+  glyphs k_ssa-deva:717:0:0:0-3 iMatra-deva.04:259:0:0:3-7 t_ra-deva:552:0:0:3-7 ya-deva:580:0:0:7-8
+  text 0915 094D 0937 0924 094D 0930 093F 092F
+line SansDevanagari auto 0915 0930 094D 092E 0020 0936 094D 0930 0940
+  rtl False actual True width 2593
+  glyphs ka-deva:768:0:0:0-1 ma-deva:598:0:0:1-4 reph-deva:0:0:0:1-4 space:260:0:0:4-5 sh_ra-deva:708:0:0:5-8 iiMatra-deva:259:0:0:8-9
+  text 0915 0930 094D 092E 0020 0936 094D 0930 0940
+line SansDevanagari auto 0915 093F 0924 093E 092C 0020 0939 093F 0928 094D 0926 0940
+  rtl False actual True width 4576
+  glyphs iMatra-deva.04:259:0:0:0-2 ka-deva:768:0:0:0-2 ta-deva:570:0:0:2-3 aaMatra-deva:259:0:0:3-4 ba-deva:571:0:0:4-5 space:260:0:0:5-6 iMatra-deva.03:259:0:0:6-8 ha-deva:531:0:0:6-8 n-deva:309:0:0:8-10 da-deva:531:0:0:10-11 iiMatra-deva:259:0:0:11-12
+  text 0915 093F 0924 093E 092C 0020 0939 093F 0928 094D 0926 0940
+line SansDevanagari auto 091C 094D 091E 093E 0928 0020 0911 092B 093F 0938
+  rtl False actual True width 4444
+  glyphs j_nya-deva:641:0:0:0-3 aaMatra-deva:259:0:0:3-4 na-deva:555:0:0:4-5 space:260:0:0:5-6 oCandra-deva:1023:0:0:6-7 iMatra-deva.04:259:0:0:7-9 pha-deva:771:0:0:7-9 sa-deva:676:0:0:9-10
+  text 091C 094D 091E 093E 0928 0020 0911 092B 093F 0938
+line SansBengali auto 09AC 09BE 0982 09B2 09BE 0020 0995 09CD 09B7
+  rtl False actual True width 3416
+  glyphs ba-beng:596:0:0:0-1 aaMatra-beng:266:0:0:1-2 anusvara-beng:438:0:0:2-3 la-beng:731:0:0:3-4 aaMatra-beng:266:0:0:4-5 space:260:0:0:5-6 k_ssa-beng:859:0:0:6-9
+  text 09AC 09BE 0982 09B2 09BE 0020 0995 09CD 09B7
+line SansBengali auto 0995 09CC 09A4 09C1 0995 0020 0995 09B0 09CD 09AE
+  rtl False actual True width 4627
+  glyphs eMatra-beng.init:361:0:0:0-1 ka-beng:807:0:0:0-1 auLength-beng:266:0:0:1-2 ta-beng:707:0:0:2-3 uMatra-beng.round:0:-284:56:3-4 ka-beng:807:0:0:4-5 space:260:0:0:5-6 ka-beng:807:0:0:6-7 ma-beng:612:0:0:7-10 reph-beng:0:-128:0:7-10
+  text 0995 09CC 09A4 09C1 0995 0020 0995 09B0 09CD 09AE
+line SansTamil auto 0BA4 0BAE 0BBF 0BB4 0BCD 0020 0B95 0BCA 0020 0B95 0BCC
+  rtl False actual True width 8485
+  glyphs tatamil:825:0:0:0-1 matamil:858:0:0:1-2 ivowelsigntamil:262:0:0:2-3 lllaprehalftamil:858:0:0:3-5 space:260:0:0:5-6 evowelsigntamil:901:0:0:6-7 katamil:825:0:0:6-7 aavowelsigntamil:640:0:0:7-8 space:260:0:0:8-9 evowelsigntamil:901:0:0:9-10 katamil:825:0:0:9-10 aulengthmarktamil:1070:0:0:10-11
+  text 0BA4 0BAE 0BBF 0BB4 0BCD 0020 0B95 0BCA 0020 0B95 0BCC
+line SansTamil auto 0BB8 0BCD 0BB0 0BC0 0020 0B95 0BCD 0BB7
+  rtl False actual True width 3625
+  glyphs shritamil:1514:0:0:0-4 space:260:0:0:4-5 tchatamil:1851:0:0:5-8
+  text 0BB8 0BCD 0BB0 0BC0 0020 0B95 0BCD 0BB7
+line SansThai auto 0E20 0E32 0E29 0E32 0E44 0E17 0E22
+  rtl False actual False width 3562
+  glyphs uni0E20:603:0:0:0-1 uni0E32:406:0:0:1-2 uni0E29:640:0:0:2-3 uni0E32:406:0:0:3-4 uni0E44:304:0:0:4-5 uni0E17:609:0:0:5-6 uni0E22:594:0:0:6-7
+  text 0E20 0E32 0E29 0E32 0E44 0E17 0E22
+line SansThai auto 0E19 0E49 0E33 0020 0E1B 0E39 0E48 0020 0E1C 0E39 0E49 0E43 0E2B 0E0D 0E48
+  rtl False actual True width 4577
+  glyphs uni0E19:613:0:0:0-1 uni0E4D:0:0:0:1-3 uni0E49.small:0:-29:0:1-3 uni0E32:406:0:0:1-3 space:260:0:0:3-4 uni0E1B:605:0:0:4-5 uni0E39:0:-14:0:5-6 uni0E48.narrow:0:1:0:6-7 space:260:0:0:7-8 uni0E1C:648:0:0:8-9 uni0E39:0:1:0:9-10 uni0E49:0:1:0:10-11 uni0E43:289:0:0:11-12 uni0E2B:587:0:0:12-13 uni0E0D:909:0:0:13-14 uni0E48:0:0:0:14-15
+  text 0E19 0E49 0E33 0020 0E1B 0E39 0E48 0020 0E1C 0E39 0E49 0E43 0E2B 0E0D 0E48
+line SansHebrew auto 05E9 05B8 05C1 05DC 05D5 05B9 05DD
+  rtl True actual True width 2227
+  glyphs uni05DD:684:0:0:6-7 uni05B9:0:82:0:5-6 uni05D5:291:-10:0:4-5 uni05DC:522:0:0:3-4 uni05B8:0:227:0:1-3 uni05C1:0:539:0:1-3 uni05E9:730:0:0:0-1
+  text 05E9 05B8 05C1 05DC 05D5 05B9 05DD
+line SansHebrew auto 05D1 05B0 05BC 05E8 05B5 05D0 05E9 05B4 05C1 05D9 05EA
+  rtl True actual True width 3372
+  glyphs uni05EA:685:0:0:10-11 uni05D9:275:-20:0:9-10 uni05B4:0:284:0:7-9 uni05C1:0:539:0:7-9 uni05E9:730:0:0:6-7 uni05D0:612:-20:0:5-6 uni05B5:0:268:0:4-5 uni05E8:523:0:0:3-4 uni05B0:0:167:0:1-3 uni05BC:0:101:0:1-3 uni05D1:547:-25:0:0-1
+  text 05D1 05B0 05BC 05E8 05B5 05D0 05E9 05B4 05C1 05D9 05EA
+wrap SansArabic auto 60 0645 0631 062D 0628 0627 0020 0628 0627 0644 0639 0627 0644 0645 0020 0644 0627 0020 064A 0648 062C 062F 0020 0634 064A 0621 0020 0647 0646 0627
+  0645 0631 062D 0628 0627 0020 0628 0627 0644 0639 0627 0644 0645 0020 0644 0627
+    width 56.6 rtl True
+  064A 0648 062C 062F 0020 0634 064A 0621 0020 0647 0646 0627
+    width 55.51 rtl True
+wrap SansDevanagari auto 60 0915 094D 0937 0924 094D 0930 093F 092F 0020 0915 093F 0924 093E 092C 0020 0915 0930 094D 092E 0020 0939 093F 0928 094D 0926 0940 0020 0936 094D 0930 0940
+  0915 094D 0937 0924 094D 0930 093F 092F 0020 0915 093F 0924 093E 092C
+    width 47.95 rtl False
+  0915 0930 094D 092E 0020 0939 093F 0928 094D 0926 0940 0020 0936 094D 0930 0940
+    width 47.42 rtl False
+wrap SansDevanagari 0 30 0915 094D 0937 0924 094D 0930 093F 092F 0915 094D 0937 0924 094D 0930 093F 092F 0915 094D 0937 0924 094D 0930 093F 092F
+  0915 094D 0937 0924 094D 0930 093F 092F 0915 094D 0937
+    width 28.25 rtl False
+  0924 094D 0930 093F 092F 0915 094D 0937 0924 094D 0930 093F
+    width 29.19 rtl False
+  092F
+    width 5.8 rtl False
+wrap SansThai auto 40 0E20 0E32 0E29 0E32 0E44 0E17 0E22 0020 0E19 0E49 0E33 0020 0E1B 0E39 0E48 0020 0E1C 0E39 0E49 0E43 0E2B 0E0D 0E48
+  0E20 0E32 0E29 0E32 0E44 0E17 0E22
+    width 35.62 rtl False
+  0E19 0E49 0E33 0020 0E1B 0E39 0E48
+    width 18.84 rtl False
+  0E1C 0E39 0E49 0E43 0E2B 0E0D 0E48
+    width 24.33 rtl False

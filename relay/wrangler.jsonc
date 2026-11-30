@@ -8,15 +8,17 @@
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   // Team id and bundle id of every app that may use the relay; the Play packages are the same apps on Android.
   "vars": {
-    "APPLE_APP_IDS": "8XT2U634Z4.com.lazyscan.lazyscan,8XT2U634Z4.com.lazyprint.lazyprint,8XT2U634Z4.com.lazypdf.lazypdf,8XT2U634Z4.com.lazysend.lazysend,8XT2U634Z4.com.lazymail.lazymail",
+    "APPLE_APP_IDS": "8XT2U634Z4.com.lazyscan.lazyscan,8XT2U634Z4.com.lazyprint.lazyprint,8XT2U634Z4.com.lazypdf.lazypdf,8XT2U634Z4.com.lazysend.lazysend,8XT2U634Z4.com.lazymail.lazymail,8XT2U634Z4.com.alazy.alazy",
     "APPLE_ATTEST_ENV": "production",
-    "PLAY_PACKAGES": "com.lazyscan.lazyscan,com.lazyprint.lazyprint,com.lazypdf.lazypdf,com.lazysend.lazysend,com.lazymail.lazymail",
+    "PLAY_PACKAGES": "com.lazyscan.lazyscan,com.lazyprint.lazyprint,com.lazypdf.lazypdf,com.lazysend.lazysend,com.lazymail.lazymail,com.alazy.alazy",
     // Apps that may start a session. Sign in with Apple takes bundle ids (and a Services id for the web); Google client ids are not set up yet.
     "ACCOUNT_APPS": "lazyscan,lazyprint,lazypdf,lazysend,lazymail,alazy",
     "APPLE_SIGNIN_IDS": "com.lazyscan.lazyscan,com.lazyprint.lazyprint,com.lazypdf.lazypdf,com.lazysend.lazysend,com.lazymail.lazymail",
     "GOOGLE_CLIENT_IDS": "",
     "MAIL_DAILY_CAP": "1000",
-    "MAIL_FROM": "Lazy <accounts@alazy.app>"
+    "MAIL_FROM": "Lazy <accounts@alazy.app>",
+    "ALAZY_MONTHLY_ID": "com.alazy.alazy.plan.monthly",
+    "ALAZY_YEARLY_ID": "com.alazy.alazy.plan.yearly"
   },
   // Other apps whose data an account's export and deletion must reach are bound as APPDATA_<APP>, for example
   // "services": [{ "binding": "APPDATA_ALAZY", "service": "alazy-api", "entrypoint": "AppData" }]
