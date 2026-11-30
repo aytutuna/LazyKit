@@ -28,6 +28,9 @@ pub enum SendFailure {
         reason: String,
         offset: Option<i64>,
     },
+    /// A file of this device could not be read; sending it again will not help.
+    #[error("{reason}")]
+    LocalFile { reason: String },
     /// This device has no room for what the host sent; the item stays queued on the host.
     #[error("{reason}")]
     DiskFull { reason: String },
@@ -44,6 +47,7 @@ impl From<InnerError> for SendFailure {
     fn from(e: InnerError) -> Self {
         match e {
             InnerError::Io(reason) => Self::Network { reason },
+            InnerError::Local(reason) => Self::LocalFile { reason },
             InnerError::DiskFull(reason) => Self::DiskFull { reason },
             InnerError::FolderUnusable(reason) => Self::FolderUnusable { reason },
             InnerError::Refused {
@@ -426,10 +430,9 @@ impl SendHost {
         let on = platform.clone();
         config.addresses = Arc::new(move || on.addresses());
         let on = platform;
-        config.options.allow_peer =
-            Some(Arc::new(move |address, local| {
-                on.allow_peer(address.to_string(), local.to_string())
-            }));
+        config.options.allow_peer = Some(Arc::new(move |address, local| {
+            on.allow_peer(address.to_string(), local.to_string())
+        }));
         config.events = Arc::new(Events(events));
         let inner = Host::open(config).await.map_err(invalid)?;
         Ok(Arc::new(Self {

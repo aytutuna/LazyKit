@@ -357,7 +357,7 @@ impl Sender {
     ) -> Result<ItemState, LinkError> {
         let request = file_request(path, &options)
             .await
-            .map_err(|e| LinkError::Io(e.to_string()))?;
+            .map_err(|e| LinkError::Local(e.to_string()))?;
         let size = request.size.unwrap_or(0) as u64;
         let mut state = self
             .retry(|c| {
@@ -374,7 +374,7 @@ impl Sender {
         let mut restarted = false;
         let mut file = tokio::fs::File::open(path)
             .await
-            .map_err(|e| LinkError::Io(e.to_string()))?;
+            .map_err(|e| LinkError::Local(e.to_string()))?;
         let mut buffer = vec![0u8; self.chunk];
         while !state.done {
             let length = usize::try_from(size.saturating_sub(state.offset))
@@ -382,10 +382,10 @@ impl Sender {
                 .min(self.chunk);
             file.seek(std::io::SeekFrom::Start(state.offset))
                 .await
-                .map_err(|e| LinkError::Io(e.to_string()))?;
+                .map_err(|e| LinkError::Local(e.to_string()))?;
             file.read_exact(&mut buffer[..length])
                 .await
-                .map_err(|e| LinkError::Io(e.to_string()))?;
+                .map_err(|e| LinkError::Local(e.to_string()))?;
             match self.put(&state, &buffer[..length]).await {
                 Ok(next) => state = next,
                 Err(LinkError::Refused {
@@ -481,7 +481,7 @@ impl Sender {
                 match self.send_file(&asset.path, options, progress).await {
                     Ok(state) if state.duplicate == Some(true) => summary.already_there += 1,
                     Ok(_) => summary.sent += 1,
-                    Err(LinkError::Io(_)) if !asset.path.exists() => summary.unreadable += 1,
+                    Err(LinkError::Local(_)) => summary.unreadable += 1,
                     Err(e) => return Err(e),
                 }
             }

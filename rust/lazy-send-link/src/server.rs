@@ -199,7 +199,8 @@ async fn accept_loop(
         // The app's check runs outside the lock, and a callback that panics refuses that peer,
         // nothing more. A refused peer gives its slot back as it is dropped.
         let allowed = options.allow_peer.as_ref().is_none_or(|allow| {
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| allow(peer, local))).unwrap_or(false)
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| allow(peer, local)))
+                .unwrap_or(false)
         }) && !limiter.is_blocked(peer, clock());
         if !allowed {
             continue;
