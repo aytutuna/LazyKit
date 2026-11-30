@@ -72,6 +72,9 @@ pub struct SignRequest<'a> {
     /// Certificates the app trusts, used to complete a chain for the validation data of levels LT and LTA: the root a
     /// signature does not carry is needed to ask for the revocation data of the intermediate under it.
     pub anchors: &'a [Certificate],
+    /// Lets a field's seed /MDP turn an approval into a certification. Without it the signature is refused with
+    /// `SignError::SeedCertifies`, so a form cannot make the signer certify a file by a hidden entry.
+    pub accept_seed_certification: bool,
     /// Bytes kept for the signature; 0 works it out from the certificates. A signature that does not fit is retried with more room.
     pub reserve_bytes: usize,
 }
@@ -104,6 +107,7 @@ impl<'a> SignRequest<'a> {
             level: PadesLevel::B,
             fonts: None,
             anchors: &[],
+            accept_seed_certification: false,
             reserve_bytes: 0,
         }
     }

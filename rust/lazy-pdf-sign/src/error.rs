@@ -21,6 +21,9 @@ pub enum SignError {
     SeedCertificate,
     SeedCertification,
     SeedUnsupported,
+    /// The field asks that the signature certify the file at this level (1 to 3); say so to the person and sign again with
+    /// `accept_seed_certification` set if they agree.
+    SeedCertifies(i64),
     NotSigned,
     /// The key behind the signer callback refused or failed.
     Signer(String),

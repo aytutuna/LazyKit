@@ -114,6 +114,9 @@ pub(crate) fn apply(
             if job.certify != CertificationLevel::None && job.certify as i64 != p {
                 return Err(SignError::SeedCertification);
             }
+            if job.certify == CertificationLevel::None && !request.accept_seed_certification {
+                return Err(SignError::SeedCertifies(p));
+            }
             job.certify = CertificationLevel::from_level(p);
         }
     }
