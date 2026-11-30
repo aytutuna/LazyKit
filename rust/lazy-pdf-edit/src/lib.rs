@@ -3,6 +3,7 @@
 //!
 //! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
 
+pub mod editor;
 pub mod redact;
 pub mod resources;
 pub mod stamp;
