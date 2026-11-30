@@ -20,3 +20,15 @@ lto = true
 codegen-units = 1
 # UniFFI reads its metadata from the symbols of the built library, so they stay.
 strip = "debuginfo"
+
+# Key generation and signing in the signature tests are too slow unoptimised.
+[profile.dev.package.num-bigint-dig]
+opt-level = 3
+[profile.dev.package.rsa]
+opt-level = 3
+[profile.dev.package.crypto-bigint]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.pbkdf2]
+opt-level = 3

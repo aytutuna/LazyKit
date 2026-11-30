@@ -1,0 +1,443 @@
+//! Validation data (ETSI EN 319 142-1 5.4, PAdES B-LT): the /DSS dictionary with the certificates of every signature's
+//! chain and an OCSP response or CRL for each, and a /VRI entry per signature. The servers are reached only through the
+//! transport the app passes in a call of its own; "servers" lists them without contacting any.
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
+
+use std::collections::HashMap;
+
+use lazy_pdf_annots::util;
+use lazy_pdf_syntax::{Dict, Document, Object, PdfString, Ref, Stream};
+
+use crate::alg::{Check, Hash};
+use crate::cert::Certificate;
+use crate::cms::CmsSignature;
+use crate::error::SignError;
+use crate::revocation::{Crl, OcspResponse, RevocationState, ValidationData};
+use crate::scan;
+use crate::time;
+use crate::types::Transport;
+
+const MAX_CHAIN: usize = 8;
+const MAX_STREAMS: usize = 4096;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ServerKind {
+    Ocsp,
+    Crl,
+    CaIssuers,
+}
+
+/// A server that adding validation data would contact; `host` is lower case.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct ValidationServer {
+    pub kind: ServerKind,
+    pub url: String,
+    pub host: String,
+}
+
+struct Offline;
+
+impl Transport for Offline {
+    fn post(&self, _: &str, _: &str, _: &[u8]) -> Option<Vec<u8>> {
+        None
+    }
+    fn get(&self, _: &str) -> Option<Vec<u8>> {
+        None
+    }
+}
+
+/// The /DSS of the document: certificates, OCSP responses and CRLs.
+pub fn read(doc: &mut Document) -> ValidationData {
+    let mut data = ValidationData::default();
+    let Some(catalog) = doc.catalog().and_then(|c| c.as_dict().cloned()) else {
+        return data;
+    };
+    let Some(dss) = util::dict(doc, &catalog, "DSS") else {
+        return data;
+    };
+    for bytes in streams(doc, &dss, "Certs") {
+        data.certificates.extend(Certificate::from_der(&bytes));
+    }
+    for bytes in streams(doc, &dss, "OCSPs") {
+        data.ocsps.extend(OcspResponse::parse(&bytes));
+    }
+    for bytes in streams(doc, &dss, "CRLs") {
+        data.crls.extend(Crl::parse(&bytes));
+    }
+    data
+}
+
+fn streams(doc: &mut Document, dss: &Dict, key: &str) -> Vec<Vec<u8>> {
+    let mut out = Vec::new();
+    for item in util::array(doc, dss, key)
+        .unwrap_or_default()
+        .into_iter()
+        .take(MAX_STREAMS)
+    {
+        if let Some(shared) = doc.resolve(&item).map(|v| v.into_shared())
+            && let Object::Stream(stream) = &*shared
+            && let Ok(bytes) = doc.stream_data(stream)
+        {
+            out.push(bytes.to_vec());
+        }
+    }
+    out
+}
+
+fn host_of(url: &str) -> Option<String> {
+    let rest = url
+        .strip_prefix("http://")
+        .or_else(|| url.strip_prefix("https://"))?;
+    let authority = rest.split(['/', '?', '#']).next()?;
+    let host = authority.rsplit('@').next()?;
+    let host = host.split(':').next()?;
+    (!host.is_empty()).then(|| host.to_ascii_lowercase())
+}
+
+/// The certificates that vouch for a signature: its signer, and the authority of an embedded time stamp or a document
+/// time stamp. Also the pool of certificates the signature carries, and the length of the signature value.
+fn subjects(contents: &[u8]) -> (Vec<Certificate>, Vec<Certificate>, usize) {
+    let mut subjects = Vec::new();
+    let mut pool = Vec::new();
+    let length;
+    if let Some(cms) = CmsSignature::parse(contents) {
+        length = cms.length;
+        pool.extend(cms.certificates.iter().cloned());
+        if let Some(signer) = cms.find_signer() {
+            subjects.push(signer.clone());
+        }
+        if let Some(tokens) = cms.unsigned_attribute(crate::alg::oids::TIMESTAMP_TOKEN)
+            && let Some(first) = tokens.first()
+        {
+            add_token(first, &mut subjects, &mut pool);
+        }
+    } else {
+        add_token(contents, &mut subjects, &mut pool);
+        length = crate::asn1::parse_one(contents).map_or(contents.len(), |t| t.raw.len());
+    }
+    (subjects, pool, length)
+}
+
+fn add_token(encoded: &[u8], subjects: &mut Vec<Certificate>, pool: &mut Vec<Certificate>) {
+    let Some(cms) = CmsSignature::parse(encoded) else {
+        return;
+    };
+    pool.extend(cms.certificates.iter().cloned());
+    if let Some(tsa) = cms.find_signer() {
+        subjects.push(tsa.clone());
+    }
+}
+
+/// The chain from the certificate up, with issuers fetched from the certificate's own links when the pool lacks them.
+fn build_chain(
+    leaf: &Certificate,
+    pool: &mut Vec<Certificate>,
+    transport: &dyn Transport,
+) -> Vec<Certificate> {
+    let mut chain = vec![leaf.clone()];
+    for _ in 0..MAX_CHAIN {
+        let last = chain[chain.len() - 1].clone();
+        if last.is_self_issued() {
+            break;
+        }
+        if let Some(next) = pool
+            .iter()
+            .find(|c| !chain.contains(c) && last.verify_issued_by(c) == Check::Ok)
+            .cloned()
+        {
+            chain.push(next);
+            continue;
+        }
+        let fetched = last
+            .issuer_urls()
+            .into_iter()
+            .find_map(|url| transport.get(&url).and_then(|b| Certificate::from_der(&b)));
+        match fetched {
+            Some(issuer) if !pool.contains(&issuer) => {
+                pool.push(issuer.clone());
+                chain.push(issuer);
+            }
+            _ => break,
+        }
+    }
+    chain
+}
+
+/// The servers `add` would contact for the file's signatures, without contacting any: OCSP responders and CRL points of
+/// each certificate the file's own certificates chain through, and the issuer links of a chain that stops short of a root.
+/// Issuers fetched from those links may name more servers; data already in /DSS is not subtracted. Each URL once, in order
+/// of discovery.
+pub fn servers(doc: &mut Document) -> Result<Vec<ValidationServer>, SignError> {
+    let signatures = scan::find_signatures(doc.source());
+    if signatures.is_empty() {
+        return Err(SignError::NotSigned);
+    }
+    let mut servers: Vec<ValidationServer> = Vec::new();
+    let mut note = |kind: ServerKind, url: String| {
+        if let Some(host) = host_of(&url)
+            && !servers.iter().any(|s| s.url == url)
+        {
+            servers.push(ValidationServer { kind, url, host });
+        }
+    };
+    for found in &signatures {
+        let Some(Object::String(contents)) = found.dict.get("Contents") else {
+            continue;
+        };
+        let (subjects, mut pool, _) = subjects(&contents.bytes);
+        for subject in subjects {
+            let chain = build_chain(&subject, &mut pool, &Offline);
+            for c in &chain[..chain.len() - 1] {
+                c.ocsp_urls()
+                    .into_iter()
+                    .for_each(|u| note(ServerKind::Ocsp, u));
+                c.crl_urls()
+                    .into_iter()
+                    .for_each(|u| note(ServerKind::Crl, u));
+            }
+            let last = &chain[chain.len() - 1];
+            if !last.is_self_issued() {
+                // `add` fetches the issuer from these links, then asks for this certificate's revocation data too.
+                last.issuer_urls()
+                    .into_iter()
+                    .for_each(|u| note(ServerKind::CaIssuers, u));
+                last.ocsp_urls()
+                    .into_iter()
+                    .for_each(|u| note(ServerKind::Ocsp, u));
+                last.crl_urls()
+                    .into_iter()
+                    .for_each(|u| note(ServerKind::Crl, u));
+            }
+        }
+    }
+    Ok(servers)
+}
+
+fn revocation(
+    doc: &mut Document,
+    certificate: &Certificate,
+    issuer: &Certificate,
+    transport: &dyn Transport,
+    writer: &mut DssWriter,
+    entry: &mut Entry,
+) {
+    for url in certificate.ocsp_urls() {
+        let Some(request) = OcspResponse::build_request(certificate, issuer) else {
+            continue;
+        };
+        if let Some(answer) = transport.post(&url, "application/ocsp-request", &request)
+            && let Some(ocsp) = OcspResponse::parse(&answer)
+            && ocsp.about(certificate, issuer, None).0 != RevocationState::NoData
+        {
+            entry.ocsps.push(writer.stream(doc, "OCSPs", &answer));
+            return;
+        }
+    }
+    for url in certificate.crl_urls() {
+        if let Some(bytes) = transport.get(&url)
+            && let Some(crl) = Crl::parse(&bytes)
+            && crl.about(certificate, issuer, None).0 != RevocationState::NoData
+        {
+            entry.crls.push(writer.stream(doc, "CRLs", &bytes));
+            return;
+        }
+    }
+}
+
+/// Adds /DSS to the document: the certificates of every signature's chain and, for each certificate, an OCSP response or
+/// CRL, with a /VRI entry per signature. The responders are reached through `transport`; a certificate none of them
+/// answers for is left without. The document changes in memory; save it as an incremental update.
+pub fn add(doc: &mut Document, transport: &dyn Transport, at: i64) -> Result<(), SignError> {
+    let signatures = scan::find_signatures(doc.source());
+    if signatures.is_empty() {
+        return Err(SignError::NotSigned);
+    }
+    let mut writer = DssWriter::new(doc)?;
+    for found in &signatures {
+        let Some(Object::String(contents)) = found.dict.get("Contents") else {
+            continue;
+        };
+        let (subjects, mut pool, length) = subjects(&contents.bytes);
+        if subjects.is_empty() {
+            continue;
+        }
+        let mut entry = Entry::default();
+        for subject in subjects {
+            let chain = build_chain(&subject, &mut pool, transport);
+            for c in &chain {
+                entry.certificates.push(writer.stream(doc, "Certs", &c.der));
+            }
+            for pair in chain.windows(2) {
+                revocation(doc, &pair[0], &pair[1], transport, &mut writer, &mut entry);
+            }
+        }
+        writer.signature(
+            &contents.bytes[..length.min(contents.bytes.len())],
+            entry,
+            at,
+        );
+    }
+    writer.save(doc)
+}
+
+#[derive(Default)]
+struct Entry {
+    certificates: Vec<Ref>,
+    ocsps: Vec<Ref>,
+    crls: Vec<Ref>,
+}
+
+// The /DSS dictionary: shared streams of certificates, OCSP responses and CRLs, and a /VRI entry per signature, keyed by
+// the SHA-1 of its /Contents. What the file already holds is reused, not written twice.
+struct DssWriter {
+    dss: Dict,
+    dss_ref: Option<Ref>,
+    vri: Dict,
+    known: HashMap<Vec<u8>, Ref>,
+    touched: bool,
+}
+
+impl DssWriter {
+    fn new(doc: &mut Document) -> Result<DssWriter, SignError> {
+        let catalog = doc
+            .catalog()
+            .and_then(|c| c.as_dict().cloned())
+            .ok_or_else(|| SignError::Document("The file has no catalog.".into()))?;
+        let (dss, dss_ref) = match catalog.get("DSS") {
+            Some(Object::Ref(r)) => match doc.get(r.number).and_then(|o| o.as_dict().cloned()) {
+                Some(d) => (d, Some(*r)),
+                None => (new_dss(), None),
+            },
+            Some(Object::Dict(d)) => (d.clone(), None),
+            _ => (new_dss(), None),
+        };
+        let vri = util::dict(doc, &dss, "VRI").unwrap_or_default();
+        let mut known = HashMap::new();
+        for key in ["Certs", "OCSPs", "CRLs"] {
+            for item in util::array(doc, &dss, key).unwrap_or_default() {
+                if let Object::Ref(r) = item
+                    && let Some(shared) = doc.get(r.number)
+                    && let Object::Stream(stream) = &*shared
+                    && let Ok(bytes) = doc.stream_data(stream)
+                {
+                    known.entry(Hash::Sha256.digest(&bytes)).or_insert(r);
+                }
+            }
+        }
+        Ok(DssWriter {
+            dss,
+            dss_ref,
+            vri,
+            known,
+            touched: false,
+        })
+    }
+}
+
+fn new_dss() -> Dict {
+    let mut d = Dict::new();
+    d.insert("Type", Object::name("DSS"));
+    d
+}
+
+impl DssWriter {
+    fn stream(&mut self, doc: &mut Document, list: &str, bytes: &[u8]) -> Ref {
+        let hash = Hash::Sha256.digest(bytes);
+        if let Some(known) = self.known.get(&hash) {
+            return *known;
+        }
+        let mut dict = Dict::new();
+        dict.insert("Filter", Object::name("FlateDecode"));
+        let data = miniz_oxide::deflate::compress_to_vec_zlib(bytes, 6);
+        let reference = doc
+            .add(Object::Stream(Stream::in_memory(dict, data)))
+            .expect("object numbers");
+        self.known.insert(hash, reference);
+        self.touched = true;
+        match self.dss.get(list).cloned() {
+            Some(Object::Array(mut items)) => {
+                items.push(Object::Ref(reference));
+                self.dss.insert(list, Object::Array(items));
+            }
+            Some(Object::Ref(r))
+                if matches!(doc.get(r.number).as_deref(), Some(Object::Array(_))) =>
+            {
+                if let Some(Object::Array(items)) = doc.get_mut(r.number) {
+                    items.push(Object::Ref(reference));
+                }
+            }
+            _ => self
+                .dss
+                .insert(list, Object::Array(vec![Object::Ref(reference)])),
+        }
+        reference
+    }
+
+    fn signature(&mut self, contents: &[u8], entry: Entry, at: i64) {
+        let key: String = Hash::Sha1
+            .digest(contents)
+            .iter()
+            .map(|b| format!("{b:02X}"))
+            .collect();
+        if self.vri.contains_key(&key) {
+            return;
+        }
+        let mut d = Dict::new();
+        d.insert("Type", Object::name("VRI"));
+        for (name, list) in [
+            ("Cert", entry.certificates),
+            ("OCSP", entry.ocsps),
+            ("CRL", entry.crls),
+        ] {
+            let mut unique: Vec<Ref> = Vec::new();
+            for r in list {
+                if !unique.contains(&r) {
+                    unique.push(r);
+                }
+            }
+            if !unique.is_empty() {
+                d.insert(
+                    name,
+                    Object::Array(unique.into_iter().map(Object::Ref).collect()),
+                );
+            }
+        }
+        d.insert(
+            "TU",
+            Object::String(PdfString {
+                bytes: time::format_pdf_date(at, 0).into_bytes(),
+                hex: false,
+            }),
+        );
+        self.vri.insert(&key, Object::Dict(d));
+        self.touched = true;
+    }
+
+    /// Puts the dictionary in the catalog; nothing changes in the document when nothing was added.
+    fn save(mut self, doc: &mut Document) -> Result<(), SignError> {
+        if !self.touched {
+            return Ok(());
+        }
+        self.dss
+            .insert("VRI", Object::Dict(std::mem::take(&mut self.vri)));
+        let root = match doc.trailer().get("Root") {
+            Some(Object::Ref(r)) => r.number,
+            _ => return Err(SignError::Document("The file has no catalog.".into())),
+        };
+        match self.dss_ref {
+            Some(r) => {
+                let dss = self.dss;
+                if let Some(slot) = doc.get_mut(r.number) {
+                    *slot = Object::Dict(dss);
+                }
+            }
+            None => {
+                let reference = doc
+                    .add(Object::Dict(self.dss))
+                    .map_err(|e| SignError::Document(e.to_string()))?;
+                util::edit(doc, root, |d| d.insert("DSS", Object::Ref(reference)));
+            }
+        }
+        Ok(())
+    }
+}

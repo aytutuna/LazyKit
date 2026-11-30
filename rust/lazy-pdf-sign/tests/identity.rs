@@ -47,7 +47,7 @@ fn a_made_certificate_is_self_signed_for_signing_and_survives_a_pfx() {
     assert_eq!(c.email().as_deref(), Some("ada@example.org"));
     assert!(c.is_self_issued());
     assert_eq!(c.not_before(), START);
-    assert_eq!(c.not_after(), START + 1826 * 86_400 - 0);
+    assert_eq!(c.not_after(), START + 1826 * 86_400);
     assert_eq!(c.key_usage(), Some(Some(0xC0)));
     assert_eq!(c.basic_constraints(), Some((false, None)));
     assert_eq!(c.verify_issued_by(c), lazy_pdf_sign::alg::Check::Ok);
