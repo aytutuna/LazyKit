@@ -15,7 +15,6 @@ lazy-pdf-fonts = { path = "../lazy-pdf-fonts" }
 lazy-pdf-crypt = { path = "../lazy-pdf-crypt" }
 miniz_oxide = "0.9"
 getrandom = "0.4"
-pkcs12 = { version = "0.1", features = ["kdf"] }
 rsa = { version = "0.9", features = ["sha2", "std"] }
 p256 = { version = "0.13", features = ["ecdsa", "pkcs8", "std"] }
 p384 = { version = "0.13", features = ["ecdsa", "pkcs8", "std"] }

@@ -88,3 +88,15 @@ fn an_ec_certificate_is_made_and_checked_too() {
         lazy_pdf_sign::alg::Check::Ok
     );
 }
+
+#[test]
+fn a_pfx_with_the_older_triple_des_encryption_opens() {
+    let bytes = common::golden_bytes("signatures/openssl-3des.pfx");
+    let id = Identity::from_pkcs12(&bytes, "pass word").unwrap();
+    let want = Certificate::from_der(&common::golden_bytes("signatures/id-cert.der")).unwrap();
+    assert_eq!(id.certificate, want);
+    assert_eq!(
+        Identity::from_pkcs12(&bytes, "wrong").err(),
+        Some(KeyError::Password)
+    );
+}

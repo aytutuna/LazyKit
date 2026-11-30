@@ -5,7 +5,6 @@
 use cipher::block_padding::Pkcs7;
 use cipher::{BlockModeDecrypt, BlockModeEncrypt, KeyIvInit};
 use hmac::{Hmac, Mac};
-use pkcs12::kdf::{Pkcs12KeyType, derive_key_utf8};
 use rand_core::{OsRng, RngCore};
 use sha2::Digest;
 
@@ -33,6 +32,9 @@ const OID_HMAC_SHA1: &str = "1.2.840.113549.2.7";
 const OID_HMAC_SHA256: &str = "1.2.840.113549.2.9";
 const OID_HMAC_SHA384: &str = "1.2.840.113549.2.10";
 const OID_HMAC_SHA512: &str = "1.2.840.113549.2.11";
+const KDF_KEY: u8 = 1;
+const KDF_IV: u8 = 2;
+const KDF_MAC: u8 = 3;
 const OID_PBE_SHA1_3DES: &str = "1.2.840.113549.1.12.1.3";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -240,14 +242,7 @@ impl Identity {
 
         let mut salt = [0u8; 16];
         OsRng.fill_bytes(&mut salt);
-        let mac_key = derive_key_utf8::<sha2::Sha256>(
-            password,
-            &salt,
-            Pkcs12KeyType::Mac,
-            ITERATIONS as i32,
-            32,
-        )
-        .ok()?;
+        let mac_key = kdf(Hash::Sha256, password, &salt, KDF_MAC, ITERATIONS, 32);
         let digest = {
             let mut mac = <Hmac<sha2::Sha256> as Mac>::new_from_slice(&mac_key).ok()?;
             mac.update(&auth_safe);
@@ -309,7 +304,7 @@ fn check_mac(mac: Tlv<'_>, safe_bytes: &[u8], password: &str) -> Result<(), KeyE
             .ok_or(KeyError::Format)?,
     )
     .ok_or_else(|| KeyError::Unsupported("MAC".into()))?;
-    let iterations = iterations as i32;
+    let iterations = iterations as u32;
     let computed = mac_of(hash, password, &salt, iterations, safe_bytes).ok_or(KeyError::Format)?;
     if crate::cms::ct_eq(&computed, &expected) {
         Ok(())
@@ -319,15 +314,15 @@ fn check_mac(mac: Tlv<'_>, safe_bytes: &[u8], password: &str) -> Result<(), KeyE
 }
 
 macro_rules! hmac_over {
-    ($digest:ty, $password:expr, $salt:expr, $iterations:expr, $data:expr) => {{
-        let key = derive_key_utf8::<$digest>(
+    ($hash:expr, $digest:ty, $password:expr, $salt:expr, $iterations:expr, $data:expr) => {{
+        let key = kdf(
+            $hash,
             $password,
             $salt,
-            Pkcs12KeyType::Mac,
+            KDF_MAC,
             $iterations,
             <$digest as Digest>::output_size(),
-        )
-        .ok()?;
+        );
         let mut mac = <Hmac<$digest> as Mac>::new_from_slice(&key).ok()?;
         mac.update($data);
         Some(mac.finalize().into_bytes().to_vec())
@@ -338,14 +333,14 @@ fn mac_of(
     hash: Hash,
     password: &str,
     salt: &[u8],
-    iterations: i32,
+    iterations: u32,
     data: &[u8],
 ) -> Option<Vec<u8>> {
     match hash {
-        Hash::Sha1 => hmac_over!(sha1::Sha1, password, salt, iterations, data),
-        Hash::Sha256 => hmac_over!(sha2::Sha256, password, salt, iterations, data),
-        Hash::Sha384 => hmac_over!(sha2::Sha384, password, salt, iterations, data),
-        Hash::Sha512 => hmac_over!(sha2::Sha512, password, salt, iterations, data),
+        Hash::Sha1 => hmac_over!(Hash::Sha1, sha1::Sha1, password, salt, iterations, data),
+        Hash::Sha256 => hmac_over!(Hash::Sha256, sha2::Sha256, password, salt, iterations, data),
+        Hash::Sha384 => hmac_over!(Hash::Sha384, sha2::Sha384, password, salt, iterations, data),
+        Hash::Sha512 => hmac_over!(Hash::Sha512, sha2::Sha512, password, salt, iterations, data),
     }
 }
 
@@ -369,22 +364,8 @@ fn decrypt(alg: Tlv<'_>, data: &[u8], password: &str) -> Result<Vec<u8>, KeyErro
             if !(1..=i64::from(MAX_ITERATIONS)).contains(&iterations) {
                 return Err(KeyError::Format);
             }
-            let key = derive_key_utf8::<sha1::Sha1>(
-                password,
-                &salt,
-                Pkcs12KeyType::EncryptionKey,
-                iterations as i32,
-                24,
-            )
-            .map_err(|_| KeyError::Format)?;
-            let iv = derive_key_utf8::<sha1::Sha1>(
-                password,
-                &salt,
-                Pkcs12KeyType::Iv,
-                iterations as i32,
-                8,
-            )
-            .map_err(|_| KeyError::Format)?;
+            let key = kdf(Hash::Sha1, password, &salt, KDF_KEY, iterations as u32, 24);
+            let iv = kdf(Hash::Sha1, password, &salt, KDF_IV, iterations as u32, 8);
             use cbc01::cipher::{BlockDecryptMut, KeyIvInit as _};
             let cipher = cbc01::Decryptor::<des::TdesEde3>::new_from_slices(&key, &iv)
                 .map_err(|_| KeyError::Format)?;
@@ -626,4 +607,49 @@ impl PublicKeyBits {
         r.take()?;
         Some(PublicKeyBits(r.take()?.bit_string()?.to_vec()))
     }
+}
+
+/// The key derivation of PKCS#12 (RFC 7292 appendix B.2) with the password as a BMPString and its terminator.
+fn kdf(hash: Hash, password: &str, salt: &[u8], id: u8, iterations: u32, length: usize) -> Vec<u8> {
+    let (u, v) = match hash {
+        Hash::Sha1 => (20, 64),
+        Hash::Sha256 => (32, 64),
+        Hash::Sha384 => (48, 128),
+        Hash::Sha512 => (64, 128),
+    };
+    let mut bmp: Vec<u8> = password.encode_utf16().flat_map(u16::to_be_bytes).collect();
+    bmp.extend_from_slice(&[0, 0]);
+    let repeat = |data: &[u8]| -> Vec<u8> {
+        if data.is_empty() {
+            return Vec::new();
+        }
+        let size = v * data.len().div_ceil(v);
+        data.iter().cycle().take(size).copied().collect()
+    };
+    let diversifier = vec![id; v];
+    let mut input = repeat(salt);
+    input.extend(repeat(&bmp));
+    let mut out = Vec::with_capacity(length + u);
+    while out.len() < length {
+        let mut a = hash.digest(&[diversifier.as_slice(), &input].concat());
+        for _ in 1..iterations {
+            a = hash.digest(&a);
+        }
+        out.extend_from_slice(&a);
+        if out.len() >= length {
+            break;
+        }
+        let b: Vec<u8> = a.iter().cycle().take(v).copied().collect();
+        for block in input.chunks_mut(v) {
+            // block = block + b + 1, as big-endian numbers of v bytes.
+            let mut carry = 1u16;
+            for i in (0..v).rev() {
+                let sum = u16::from(block[i]) + u16::from(b[i]) + carry;
+                block[i] = sum as u8;
+                carry = sum >> 8;
+            }
+        }
+    }
+    out.truncate(length);
+    out
 }
