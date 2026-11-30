@@ -207,3 +207,37 @@ fn a_page_that_ends_inside_a_string_is_refused_for_a_front_stamp_and_not_changed
     let mut fine = page_with("0 0 1 1 re f\n% done\n  ");
     assert!(stamper.add_watermark(&mut fine, &mark("X")).is_ok());
 }
+
+#[test]
+fn odd_dates_and_bates_numbers_at_the_limits_do_not_panic() {
+    let stamper = Stamper::new(None);
+    for (year, month, day) in [
+        (2026, 0, 0),
+        (i32::MAX, 13, u32::MAX),
+        (i32::MIN, u32::MAX, 1),
+    ] {
+        let mut doc = blank();
+        let spec = HeaderFooterSpec {
+            footer: HeaderFooterBand::new("{date:dddd ddd MMM yyyy}", "", ""),
+            date: Some(PdfDate {
+                year,
+                month,
+                day,
+                hour: 0,
+                minute: 0,
+                second: 0,
+                offset_minutes: 0,
+            }),
+            ..HeaderFooterSpec::default()
+        };
+        assert!(stamper.add_header_footer(&mut doc, &spec).is_ok());
+    }
+    let mut doc = blank();
+    let spec = HeaderFooterSpec {
+        footer: HeaderFooterBand::new("{bates}", "", ""),
+        bates: Some(lazy_pdf_edit::stamp::BatesSpec::new("", "", 3, i64::MAX)),
+        ..HeaderFooterSpec::default()
+    };
+    let run = stamper.add_header_footer(&mut doc, &spec).unwrap();
+    assert_eq!(run.next_bates, i64::MAX);
+}

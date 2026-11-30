@@ -605,7 +605,7 @@ impl<'a> Stamper<'a> {
                 bates: spec
                     .bates
                     .as_ref()
-                    .map(|b| b.format(b.start + slots.len() as i64))
+                    .map(|b| b.format(b.start.saturating_add(slots.len() as i64)))
                     .unwrap_or_default(),
                 spec,
             };
@@ -695,7 +695,7 @@ impl<'a> Stamper<'a> {
             next_bates: spec
                 .bates
                 .as_ref()
-                .map_or(0, |b| b.start + slots.len() as i64),
+                .map_or(0, |b| b.start.saturating_add(slots.len() as i64)),
             missing: font.missing().to_vec(),
         })
     }

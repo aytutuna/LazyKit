@@ -30,10 +30,10 @@ const DAYS: [&str; 7] = [
 
 // 0 is Sunday.
 fn weekday(year: i32, month: u32, day: u32) -> usize {
-    let t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
-    let y = if month < 3 { year - 1 } else { year };
-    ((y + y / 4 - y / 100 + y / 400 + t[(month as usize - 1) % 12] + day as i32).rem_euclid(7))
-        as usize
+    let t = [0i64, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
+    let month = month.clamp(1, 12);
+    let y = i64::from(year) - i64::from(month < 3);
+    (y + y / 4 - y / 100 + y / 400 + t[month as usize - 1] + i64::from(day)).rem_euclid(7) as usize
 }
 
 pub fn format(date: &PdfDate, pattern: &str) -> Option<String> {
