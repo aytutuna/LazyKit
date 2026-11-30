@@ -20,6 +20,7 @@
 
 pub mod cover;
 pub mod editor;
+pub mod redact;
 pub mod resources;
 pub mod stamp;
 pub mod text_pdf;

@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 
 pub mod pdf;
+pub mod redact;
 pub mod writers;
 
 use std::path::PathBuf;

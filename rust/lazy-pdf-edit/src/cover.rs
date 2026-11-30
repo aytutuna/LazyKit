@@ -275,7 +275,7 @@ fn draw_text(
 }
 
 // The overlay goes after the page in a clean state, whatever the page leaves open (ISO 32000-1 8.4.2).
-fn enclose(content: &[u8], overlay: &[u8]) -> Vec<u8> {
+pub(crate) fn enclose(content: &[u8], overlay: &[u8]) -> Vec<u8> {
     let operations = parse_content(content);
     // Operands with no operator after them, or a string never closed, would swallow what follows.
     let content = &content[..operations.last().map_or(0, |o| o.end)];

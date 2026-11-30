@@ -9,7 +9,7 @@ mod batch;
 mod builder;
 mod codec;
 mod model;
-mod patch;
+pub(crate) mod patch;
 mod states;
 mod text;
 
