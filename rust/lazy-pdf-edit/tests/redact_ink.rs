@@ -1,0 +1,179 @@
+// A glyph is under a mark where its ink is, not only where its advance box is: the outline of the embedded program
+// decides, composites included, whatever its header says.
+
+mod common;
+
+use common::pdf::TestPdf;
+use common::redact::mark;
+use common::writers::open;
+use lazy_pdf_edit::redact::{RedactOptions, apply};
+
+fn u16b(v: &mut Vec<u8>, n: u16) {
+    v.extend_from_slice(&n.to_be_bytes());
+}
+
+fn i16b(v: &mut Vec<u8>, n: i16) {
+    v.extend_from_slice(&n.to_be_bytes());
+}
+
+fn rect_glyph(x0: i16, y0: i16, x1: i16, y1: i16) -> Vec<u8> {
+    let mut g = Vec::new();
+    i16b(&mut g, 1);
+    for n in [x0, y0, x1, y1] {
+        i16b(&mut g, n);
+    }
+    u16b(&mut g, 3);
+    u16b(&mut g, 0);
+    g.extend_from_slice(&[1, 1, 1, 1]);
+    for dx in [x0, x1 - x0, 0, x0 - x1] {
+        i16b(&mut g, dx);
+    }
+    for dy in [y0, 0, y1 - y0, 0] {
+        i16b(&mut g, dy);
+    }
+    g
+}
+
+// Glyph 1 is a small square, 2 a composite of it moved three em to the right whose header still claims the square's
+// box, 3 a tall bar reaching far above and below the line.
+fn font() -> Vec<u8> {
+    let mut composite = Vec::new();
+    i16b(&mut composite, -1);
+    for n in [0, 0, 500, 700] {
+        i16b(&mut composite, n);
+    }
+    u16b(&mut composite, 0x0003);
+    u16b(&mut composite, 1);
+    i16b(&mut composite, 3000);
+    i16b(&mut composite, 0);
+    let glyphs = [
+        Vec::new(),
+        rect_glyph(0, 0, 500, 700),
+        composite,
+        rect_glyph(0, -1500, 500, 2000),
+    ];
+    let (mut glyf, mut loca) = (Vec::new(), Vec::new());
+    for g in &glyphs {
+        loca.extend_from_slice(&(glyf.len() as u32).to_be_bytes());
+        glyf.extend_from_slice(g);
+        while glyf.len() % 4 != 0 {
+            glyf.push(0);
+        }
+    }
+    loca.extend_from_slice(&(glyf.len() as u32).to_be_bytes());
+    let mut head = vec![0u8; 54];
+    head[18..20].copy_from_slice(&1000u16.to_be_bytes());
+    head[50..52].copy_from_slice(&1i16.to_be_bytes());
+    let mut maxp = vec![0u8; 32];
+    maxp[0..4].copy_from_slice(&0x0001_0000u32.to_be_bytes());
+    maxp[4..6].copy_from_slice(&4u16.to_be_bytes());
+    let mut hhea = vec![0u8; 36];
+    hhea[4..6].copy_from_slice(&800i16.to_be_bytes());
+    hhea[6..8].copy_from_slice(&(-200i16).to_be_bytes());
+    hhea[34..36].copy_from_slice(&4u16.to_be_bytes());
+    let mut hmtx = Vec::new();
+    for _ in 0..4 {
+        u16b(&mut hmtx, 600);
+        i16b(&mut hmtx, 0);
+    }
+    let tables: [(&[u8; 4], Vec<u8>); 6] = [
+        (b"glyf", glyf),
+        (b"head", head),
+        (b"hhea", hhea),
+        (b"hmtx", hmtx),
+        (b"loca", loca),
+        (b"maxp", maxp),
+    ];
+    let mut out = Vec::new();
+    out.extend_from_slice(&0x0001_0000u32.to_be_bytes());
+    u16b(&mut out, tables.len() as u16);
+    out.extend_from_slice(&[0; 6]);
+    let mut offset = 12 + 16 * tables.len();
+    for (tag, data) in &tables {
+        out.extend_from_slice(*tag);
+        out.extend_from_slice(&[0; 4]);
+        out.extend_from_slice(&(offset as u32).to_be_bytes());
+        out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        offset += data.len().div_ceil(4) * 4;
+    }
+    for (_, data) in &tables {
+        out.extend_from_slice(data);
+        while out.len() % 4 != 0 {
+            out.push(0);
+        }
+    }
+    out
+}
+
+fn file(content: &str) -> Vec<u8> {
+    let mut pdf = TestPdf::new();
+    pdf.obj(1, "<</Type /Catalog /Pages 2 0 R>>");
+    pdf.obj(
+        2,
+        "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>",
+    );
+    pdf.obj(
+        3,
+        "<</Type /Page /Parent 2 0 R /Contents 4 0 R /Resources <</Font <</F1 5 0 R>>>>>>",
+    );
+    pdf.stream(4, "", content.as_bytes());
+    pdf.obj(
+        5,
+        "<</Type /Font /Subtype /Type0 /BaseFont /Probe /Encoding /Identity-H /DescendantFonts [6 0 R]>>",
+    );
+    pdf.obj(
+        6,
+        "<</Type /Font /Subtype /CIDFontType2 /BaseFont /Probe /CIDSystemInfo <</Registry (Adobe) /Ordering (Identity) /Supplement 0>> /FontDescriptor 7 0 R /DW 600 /CIDToGIDMap /Identity>>",
+    );
+    pdf.obj(
+        7,
+        "<</Type /FontDescriptor /FontName /Probe /Flags 4 /FontBBox [0 -1500 3500 2000] /Ascent 800 /Descent -200 /ItalicAngle 0 /StemV 80 /FontFile2 8 0 R>>",
+    );
+    let data = font();
+    pdf.stream(8, &format!("/Length1 {}", data.len()), &data);
+    pdf.finish()
+}
+
+fn content_of(bytes: &[u8]) -> String {
+    let mut doc = open(bytes.to_vec());
+    let page = doc.pages()[0].clone();
+    String::from_utf8_lossy(&page.contents(&mut doc)).to_string()
+}
+
+// Text at (100, 700), 12 points: an advance box of 7.2 by 12 points. The mark is placed on the ink only.
+fn remove(code: &str, left: f64, bottom: f64, right: f64, top: f64) -> String {
+    let bytes = file(&format!("BT /F1 12 Tf 100 700 Td <{code}> Tj ET"));
+    assert!(content_of(&bytes).contains(code));
+    let mut doc = open(bytes);
+    let done = apply(
+        &mut doc,
+        &[mark(0, left, bottom, right, top)],
+        &RedactOptions::default(),
+        None,
+    )
+    .unwrap();
+    content_of(&done.bytes)
+}
+
+#[test]
+fn outline_outside_the_box() {
+    // The composite's ink is at 136 to 142 across, 700 to 708.4 up; its box is 100 to 107.2.
+    assert!(!remove("0002", 130.0, 695.0, 150.0, 715.0).contains("0002"));
+}
+
+#[test]
+fn ink_above_the_ascent_clamp() {
+    // The bar reaches 24 points above the baseline; the box stops at 709.6.
+    assert!(!remove("0003", 100.0, 716.0, 106.0, 722.0).contains("0003"));
+}
+
+#[test]
+fn ink_below_the_descent_clamp() {
+    // And 18 points below it; the box starts at 697.6.
+    assert!(!remove("0003", 100.0, 683.0, 106.0, 690.0).contains("0003"));
+}
+
+#[test]
+fn a_mark_clear_of_the_ink_and_the_box_leaves_the_glyph() {
+    assert!(remove("0001", 130.0, 695.0, 150.0, 715.0).contains("0001"));
+}

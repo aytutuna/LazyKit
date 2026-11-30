@@ -474,6 +474,90 @@ impl PdfFont {
         true
     }
 
+    /// Where the ink of the character's glyph lies, in em (glyph space scaled to text space with size 1), measured
+    /// from the embedded program's outline with composites resolved. `None` when it cannot be known (no embedded
+    /// program, a glyph that is missing); `Some(None)` for a glyph with no ink.
+    pub fn ink_bounds(&self, ch: &FontChar) -> Option<Option<Rect>> {
+        let program = self.program.as_ref().filter(|_| self.is_embedded)?;
+        let tt_scale = |tt: &TrueTypeFont, b: crate::outline::Bounds| Rect {
+            left: b.x_min / tt.units_per_em as f64,
+            bottom: b.y_min / tt.units_per_em as f64,
+            right: b.x_max / tt.units_per_em as f64,
+            top: b.y_max / tt.units_per_em as f64,
+        };
+        let cff_scale = |m: &[f64; 6], b: crate::outline::Bounds| {
+            Rect::new(
+                b.x_min * m[0],
+                b.y_min * m[3],
+                b.x_max * m[0],
+                b.y_max * m[3],
+            )
+        };
+        if self.is_composite() {
+            if let Some(tt) = &program.true_type
+                && tt.cff.is_none()
+            {
+                let gid = self.glyph_of(ch.cid);
+                if gid <= 0 {
+                    return None;
+                }
+                return Some(tt.outline(gid)?.bounds().map(|b| tt_scale(tt, b)));
+            }
+            let cff = program.cff()?;
+            let gid = if cff.is_cid {
+                cff.glyph_for_cid(ch.cid)
+            } else {
+                ch.cid
+            };
+            if gid <= 0 {
+                return None;
+            }
+            return Some(
+                cff.outline(gid)?
+                    .bounds()
+                    .map(|b| cff_scale(&cff.font_matrix, b)),
+            );
+        }
+        let code = ch.code;
+        if !(0..=255).contains(&code) {
+            return None;
+        }
+        if let Some(simple) = &program.true_type
+            && simple.cff.is_none()
+        {
+            let gid = self.true_type_glyph(simple, code);
+            if gid <= 0 {
+                return None;
+            }
+            return Some(simple.outline(gid)?.bounds().map(|b| tt_scale(simple, b)));
+        }
+        let name = self.names[code as usize].as_deref();
+        if let Some(t1) = &program.type1 {
+            let outline = t1.outline(name?)?;
+            return Some(outline.bounds().map(|b| {
+                Rect::new(
+                    b.x_min / 1000.0,
+                    b.y_min / 1000.0,
+                    b.x_max / 1000.0,
+                    b.y_max / 1000.0,
+                )
+            }));
+        }
+        let bare = program.cff()?;
+        let mut gid = name.map_or(0, |n| bare.glyph_for_name(n));
+        if gid == 0 {
+            gid = bare.glyph_for_code(code);
+        }
+        if gid <= 0 {
+            return None;
+        }
+        Some(
+            bare.outline(gid)?
+                .bounds()
+                .map(|b| cff_scale(&bare.font_matrix, b)),
+        )
+    }
+
     // Simple fonts, one byte a character: the encoding gives each code a glyph name (9.6.6).
 
     fn initialize_simple(

@@ -182,28 +182,18 @@ impl ContentVisitor for Scan {
             self.count(false);
             return;
         }
-        // The same limits the text collector puts on a descriptor, so that the box is where the text is read from.
-        let ascent = (if font.ascent > 0.0 {
-            (font.ascent / 1000.0).min(1.1)
-        } else {
-            0.8
-        })
-        .max(0.5);
-        let descent = if font.descent < 0.0 {
-            (font.descent / 1000.0).max(-0.4)
-        } else {
-            -0.2
-        };
-        let box_ = geometry::corners(
-            &glyph.matrix,
-            0.0,
-            descent,
-            glyph.character.width / 1000.0,
-            ascent,
-        );
-        if !self.areas.iter().any(|a| geometry::glyph_meets(&box_, a)) {
-            self.count(false);
-            return;
+        match glyph_hit(glyph, &self.areas) {
+            Some(true) => {}
+            Some(false) => {
+                self.count(false);
+                return;
+            }
+            // The embedded program gives no ink for it and the font states no box: where it paints is not known.
+            None => {
+                self.unhandled = true;
+                self.count(false);
+                return;
+            }
         }
         self.count(true);
         self.glyphs += 1;
@@ -432,4 +422,49 @@ impl ContentVisitor for Scan {
             self.unhandled = true;
         }
     }
+}
+
+/// Whether a glyph is under a mark: where any of its ink falls, or any of its advance box (the font's ascent to
+/// descent by the width, as the text layer reads it). The ink is the outline of the embedded program, composites
+/// resolved; a program with no outline for it falls back to the font's /FontBBox. `None` when neither is known.
+/// A font the file does not embed is drawn by the viewer, and its advance box is all there is to test.
+pub fn glyph_hit(glyph: &GlyphInfo, areas: &[MarkArea]) -> Option<bool> {
+    let font = &glyph.font;
+    let ascent = (if font.ascent > 0.0 {
+        (font.ascent / 1000.0).min(1.1)
+    } else {
+        0.8
+    })
+    .max(0.5);
+    let descent = if font.descent < 0.0 {
+        (font.descent / 1000.0).max(-0.4)
+    } else {
+        -0.2
+    };
+    let advance = geometry::corners(
+        &glyph.matrix,
+        0.0,
+        descent,
+        glyph.character.width / 1000.0,
+        ascent,
+    );
+    if areas.iter().any(|a| geometry::overlaps(&advance, a)) {
+        return Some(true);
+    }
+    let ink = match font.ink_bounds(&glyph.character) {
+        Some(Some(r)) => r,
+        Some(None) => return Some(false),
+        None if !font.is_embedded => return Some(false),
+        None => {
+            let b = font.font_bbox?;
+            lazy_pdf_syntax::Rect::new(
+                b.left / 1000.0,
+                b.bottom / 1000.0,
+                b.right / 1000.0,
+                b.top / 1000.0,
+            )
+        }
+    };
+    let poly = geometry::corners(&glyph.matrix, ink.left, ink.bottom, ink.right, ink.top);
+    Some(areas.iter().any(|a| geometry::overlaps(&poly, a)))
 }
