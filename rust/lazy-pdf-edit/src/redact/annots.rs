@@ -111,6 +111,55 @@ fn widgets_of(doc: &mut Document, number: u32, kill: &mut HashSet<u32>, work: &m
     }
 }
 
+/// Changes the dictionary of object `number`, which is written back where it is.
+fn edit_dict<R>(
+    doc: &mut Document,
+    number: u32,
+    change: impl FnOnce(&mut Document, &mut Dict) -> R,
+) -> Option<R> {
+    let Some(Object::Dict(mut d)) = doc.get(number).as_deref().cloned() else {
+        return None;
+    };
+    let result = change(doc, &mut d);
+    if let Some(slot) = doc.get_mut(number) {
+        *slot = Object::Dict(d);
+    }
+    Some(result)
+}
+
+/// Changes the form's dictionary, whether the catalog holds it or names it.
+pub fn edit_form(doc: &mut Document, change: impl FnOnce(&mut Document, &mut Dict)) {
+    let Some(Object::Ref(root)) = doc.trailer().get("Root").cloned() else {
+        return;
+    };
+    let form = match doc.get(root.number).as_deref() {
+        Some(Object::Dict(c)) => c.get("AcroForm").cloned(),
+        _ => return,
+    };
+    match form {
+        Some(Object::Ref(r)) => {
+            edit_dict(doc, r.number, change);
+        }
+        Some(Object::Dict(mut f)) => {
+            change(doc, &mut f);
+            if let Some(Object::Dict(c)) = doc.get_mut(root.number) {
+                c.insert("AcroForm", Object::Dict(f));
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The form's dictionary, read.
+pub fn form_dict(doc: &mut Document) -> Option<Dict> {
+    let catalog = doc.catalog()?;
+    let form = catalog.as_dict()?.get("AcroForm")?.clone();
+    match doc.resolve(&form)?.into_shared().as_ref() {
+        Object::Dict(d) => Some(d.clone()),
+        _ => None,
+    }
+}
+
 /// Takes `number` out of the /Kids of its parent, or out of the form's /Fields; a parent left with no kids goes too.
 fn detach(doc: &mut Document, number: u32, gone: &mut Vec<u32>) {
     let mut current = number;
@@ -124,10 +173,10 @@ fn detach(doc: &mut Document, number: u32, gone: &mut Vec<u32>) {
         };
         match parent {
             Some(p) => {
-                let mut empty = false;
-                if let Some(Object::Dict(pd)) = doc.get_mut(p) {
-                    empty = remove_from_array(pd, "Kids", current);
-                }
+                let empty = edit_dict(doc, p, |doc, pd| {
+                    remove_from_array(doc, pd, "Kids", current)
+                })
+                .unwrap_or(false);
                 if !empty {
                     return;
                 }
@@ -135,57 +184,42 @@ fn detach(doc: &mut Document, number: u32, gone: &mut Vec<u32>) {
                 current = p;
             }
             None => {
-                remove_from_fields(doc, current);
+                edit_form(doc, |doc, form| {
+                    remove_from_array(doc, form, "Fields", current);
+                });
                 return;
             }
         }
     }
 }
 
-// Whether the array is empty once the reference is out (an array held in another object is not looked into).
-fn remove_from_array(d: &mut Dict, key: &str, number: u32) -> bool {
-    let Some(Object::Array(items)) = d.get(key).cloned() else {
-        return false;
+// Whether the array is empty once the reference is out. An array held in an object of its own is changed there.
+fn remove_from_array(doc: &mut Document, d: &mut Dict, key: &str, number: u32) -> bool {
+    let keep = |items: Vec<Object>| -> Vec<Object> {
+        items
+            .into_iter()
+            .filter(|i| !matches!(i, Object::Ref(r) if r.number == number))
+            .collect()
     };
-    let kept: Vec<Object> = items
-        .into_iter()
-        .filter(|i| !matches!(i, Object::Ref(r) if r.number == number))
-        .collect();
-    let empty = kept.is_empty();
-    d.insert(key, Object::Array(kept));
-    empty
-}
-
-fn remove_from_fields(doc: &mut Document, number: u32) {
-    let catalog = doc.catalog();
-    let Some(Object::Dict(c)) = catalog.as_deref() else {
-        return;
-    };
-    match c.get("AcroForm").cloned() {
+    match d.get(key).cloned() {
+        Some(Object::Array(items)) => {
+            let kept = keep(items);
+            let empty = kept.is_empty();
+            d.insert(key, Object::Array(kept));
+            empty
+        }
         Some(Object::Ref(r)) => {
-            if let Some(Object::Dict(form)) = doc.get_mut(r.number) {
-                remove_from_array(form, "Fields", number);
-            }
-        }
-        Some(Object::Dict(_)) => {
-            // A direct form dictionary lives in the catalog.
-            let Some(Object::Ref(root)) = doc.trailer().get("Root").cloned() else {
-                return;
+            let Some(Object::Array(items)) = doc.get(r.number).as_deref().cloned() else {
+                return false;
             };
-            if let Some(Object::Dict(cat)) = doc.get_mut(root.number)
-                && let Some(Object::Dict(form)) = cat
-                    .entries()
-                    .iter()
-                    .find(|(k, _)| k.is("AcroForm"))
-                    .map(|(_, v)| v.clone())
-                    .as_ref()
-            {
-                let mut form = form.clone();
-                remove_from_array(&mut form, "Fields", number);
-                cat.insert("AcroForm", Object::Dict(form));
+            let kept = keep(items);
+            let empty = kept.is_empty();
+            if let Some(slot) = doc.get_mut(r.number) {
+                *slot = Object::Array(kept);
             }
+            empty
         }
-        _ => {}
+        _ => false,
     }
 }
 
@@ -304,6 +338,7 @@ pub fn remove_under(
         detach(doc, field, &mut gone);
     }
     kill.extend(gone);
+    kill.extend(fields.iter().copied());
     // A killed field may have widgets on other pages.
     let mut removed = 0;
     let pages = doc.pages();

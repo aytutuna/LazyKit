@@ -796,27 +796,15 @@ fn remove_signatures(doc: &mut Document) -> usize {
         c.remove("Perms");
         c.remove("DSS");
     }
-    if let Some(number) = acro_form_number(doc)
-        && let Some(Object::Dict(form)) = doc.get_mut(number)
-    {
+    annots::edit_form(doc, |_, form| {
         form.remove("SigFlags");
-    }
+    });
     if count == 0 && signed { 1 } else { count }
-}
-
-fn acro_form_number(doc: &mut Document) -> Option<u32> {
-    match doc.catalog()?.as_dict()?.get("AcroForm") {
-        Some(Object::Ref(r)) => Some(r.number),
-        _ => None,
-    }
 }
 
 // Values live in the XFA data too, and a form with no field left has nothing to say.
 fn clean_form(doc: &mut Document) {
-    let Some(number) = acro_form_number(doc) else {
-        return;
-    };
-    let Some(Object::Dict(form)) = doc.get(number).as_deref().cloned() else {
+    let Some(form) = annots::form_dict(doc) else {
         return;
     };
     let empty = matches!(
@@ -829,10 +817,10 @@ fn clean_form(doc: &mut Document) {
         {
             c.remove("AcroForm");
         }
-    } else if form.contains_key("XFA")
-        && let Some(Object::Dict(f)) = doc.get_mut(number)
-    {
-        f.remove("XFA");
+    } else if form.contains_key("XFA") {
+        annots::edit_form(doc, |_, f| {
+            f.remove("XFA");
+        });
     }
 }
 
