@@ -126,6 +126,10 @@ fn file(content: &str) -> Vec<u8> {
 }
 
 fn file_with(data: &[u8], content: &str) -> Vec<u8> {
+    file_boxed(data, "0 -1500 3500 2000", content)
+}
+
+fn file_boxed(data: &[u8], bbox: &str, content: &str) -> Vec<u8> {
     let mut pdf = TestPdf::new();
     pdf.obj(1, "<</Type /Catalog /Pages 2 0 R>>");
     pdf.obj(
@@ -147,7 +151,7 @@ fn file_with(data: &[u8], content: &str) -> Vec<u8> {
     );
     pdf.obj(
         7,
-        "<</Type /FontDescriptor /FontName /Probe /Flags 4 /FontBBox [0 -1500 3500 2000] /Ascent 800 /Descent -200 /ItalicAngle 0 /StemV 80 /FontFile2 8 0 R>>",
+        &format!("<</Type /FontDescriptor /FontName /Probe /Flags 4 /FontBBox [{bbox}] /Ascent 800 /Descent -200 /ItalicAngle 0 /StemV 80 /FontFile2 8 0 R>>"),
     );
     pdf.stream(8, &format!("/Length1 {}", data.len()), data);
     pdf.finish()
@@ -224,4 +228,110 @@ fn a_chain_past_the_limit_is_refused_not_read_as_no_ink() {
             "{depth}: {result:?}"
         );
     }
+}
+
+fn plain_font_file(bbox_and_widths: &str, base: &str, content: &str) -> Vec<u8> {
+    let mut pdf = TestPdf::new();
+    pdf.obj(1, "<</Type /Catalog /Pages 2 0 R>>");
+    pdf.obj(
+        2,
+        "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>",
+    );
+    pdf.obj(
+        3,
+        "<</Type /Page /Parent 2 0 R /Contents 4 0 R /Resources <</Font <</F1 5 0 R>>>>>>",
+    );
+    pdf.stream(4, "", content.as_bytes());
+    pdf.obj(
+        5,
+        &format!(
+            "<</Type /Font /Subtype /TrueType /BaseFont /{base} /FirstChar 105 /LastChar 105 /Widths [222] /Encoding /WinAnsiEncoding {bbox_and_widths}>>"
+        ),
+    );
+    pdf.obj(
+        6,
+        "<</Type /FontDescriptor /FontName /Foo /Flags 32 /FontBBox [0 0 1 1] /Ascent 800 /Descent -200 /ItalicAngle 0 /StemV 80>>",
+    );
+    pdf.finish()
+}
+
+// "i" at 12 points from (100, 700): its box is 100 to 102.7 across.
+fn kept(bytes: Vec<u8>, left: f64) -> bool {
+    let mut doc = open(bytes);
+    let done = apply(
+        &mut doc,
+        &[mark(0, left, 695.0, left + 1.0, 715.0)],
+        &RedactOptions::default(),
+        None,
+    )
+    .unwrap();
+    content_of(&done.bytes).contains("(i)")
+}
+
+#[test]
+fn a_standard_14_font_is_tested_by_its_afm_box_not_only_its_advance() {
+    // Helvetica's box runs to a whole em right of the origin, 112 points; the narrow "i" ends at 102.7.
+    let file = |content: &str| plain_font_file("", "Helvetica", content);
+    let content = "BT /F1 12 Tf 100 700 Td (i) Tj ET";
+    assert!(!kept(file(content), 108.0));
+    assert!(kept(file(content), 114.0));
+}
+
+#[test]
+fn another_font_the_file_does_not_hold_is_tested_by_its_descriptor_box_or_a_fixed_one() {
+    let content = "BT /F1 12 Tf 100 700 Td (i) Tj ET";
+    // A /FontBBox that holds the advance box and reaches 1.5 em: to 118.
+    let wide = "/FontDescriptor 7 0 R";
+    let pdf_bytes = |bbox: &str| {
+        let mut p = TestPdf::new();
+        p.obj(1, "<</Type /Catalog /Pages 2 0 R>>");
+        p.obj(
+            2,
+            "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>",
+        );
+        p.obj(
+            3,
+            "<</Type /Page /Parent 2 0 R /Contents 4 0 R /Resources <</Font <</F1 5 0 R>>>>>>",
+        );
+        p.stream(4, "", content.as_bytes());
+        p.obj(
+            5,
+            &format!("<</Type /Font /Subtype /TrueType /BaseFont /Foo /FirstChar 105 /LastChar 105 /Widths [222] /Encoding /WinAnsiEncoding {wide}>>"),
+        );
+        p.obj(
+            7,
+            &format!("<</Type /FontDescriptor /FontName /Foo /Flags 32 /FontBBox [{bbox}] /Ascent 800 /Descent -200 /ItalicAngle 0 /StemV 80>>"),
+        );
+        p.finish()
+    };
+    assert!(!kept(pdf_bytes("-100 -300 1500 1200"), 116.0));
+    assert!(kept(pdf_bytes("-100 -300 1500 1200"), 120.0));
+    // A box too small to hold the advance is not believed: the fixed one runs to 1.25 em, 115 points.
+    assert!(!kept(pdf_bytes("0 0 1 1"), 113.0));
+    assert!(kept(pdf_bytes("0 0 1 1"), 118.0));
+}
+
+#[test]
+fn a_glyph_the_embedded_program_lacks_is_not_placed_by_a_box_too_small_to_hold_it() {
+    let content = "BT /F1 12 Tf 100 700 Td <0000> Tj ET";
+    let refused = |bbox: &str| {
+        let mut doc = open(file_boxed(&font(), bbox, content));
+        apply(
+            &mut doc,
+            &[mark(0, 130.0, 695.0, 150.0, 715.0)],
+            &RedactOptions::default(),
+            None,
+        )
+    };
+    assert!(matches!(
+        refused("0 0 1 1"),
+        Err(RedactError::NotUnderstood { page: 0, .. })
+    ));
+    assert!(matches!(
+        refused("0 0 0 0"),
+        Err(RedactError::NotUnderstood { page: 0, .. })
+    ));
+    // One that holds the advance box and the ink of the other glyphs is used, and covers the mark.
+    let done = refused("-100 -1500 3500 2000").unwrap();
+    assert!(!content_of(&done.bytes).contains("0000"));
 }
