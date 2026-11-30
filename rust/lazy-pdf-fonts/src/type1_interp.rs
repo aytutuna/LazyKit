@@ -23,6 +23,7 @@ pub(crate) struct Interpreter<'a> {
     path_open: bool,
     flexing: bool,
     done: bool,
+    bad: bool,
     ops: i64,
 }
 
@@ -43,6 +44,7 @@ impl<'a> Interpreter<'a> {
             path_open: false,
             flexing: false,
             done: false,
+            bad: false,
             ops: 0,
         }
     }
@@ -56,6 +58,7 @@ impl<'a> Interpreter<'a> {
         Glyph {
             outline: self.out,
             width: self.width,
+            incomplete: self.bad,
         }
     }
 
@@ -67,6 +70,7 @@ impl<'a> Interpreter<'a> {
             self.ops += 1;
             if self.ops > MAX_OPERATORS {
                 self.done = true;
+                self.bad = true;
                 return;
             }
             let b = code.0[p as usize] as i64;
@@ -147,6 +151,8 @@ impl<'a> Interpreter<'a> {
                         && let Some(sub) = &font.subrs[index as usize]
                     {
                         self.exec(sub, depth + 1);
+                    } else {
+                        self.bad = true;
                     }
                 }
                 11 => return,
@@ -253,15 +259,16 @@ impl<'a> Interpreter<'a> {
     }
 
     fn append(&mut self, code: i64, dx: f64, dy: f64) {
-        if !(0..=255).contains(&code) {
-            return;
-        }
-        let Some(name) = standard_encoding(code as usize) else {
+        let name = if (0..=255).contains(&code) {
+            standard_encoding(code as usize)
+        } else {
+            None
+        };
+        let Some(glyph) = name.and_then(|n| self.font.run(n, false)) else {
+            self.bad = true;
             return;
         };
-        let Some(glyph) = self.font.run(name, false) else {
-            return;
-        };
+        self.bad |= glyph.incomplete;
         for segment in glyph.outline.segments {
             if segment.op == OutlineOp::Close {
                 self.out.segments.push(segment);
@@ -285,6 +292,7 @@ impl<'a> Interpreter<'a> {
             self.n += 1;
         } else {
             self.done = true;
+            self.bad = true;
         }
     }
 

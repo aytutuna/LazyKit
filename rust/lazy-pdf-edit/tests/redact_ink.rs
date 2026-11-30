@@ -6,7 +6,7 @@ mod common;
 use common::pdf::TestPdf;
 use common::redact::mark;
 use common::writers::open;
-use lazy_pdf_edit::redact::{RedactOptions, apply};
+use lazy_pdf_edit::redact::{RedactError, RedactOptions, apply};
 
 fn u16b(v: &mut Vec<u8>, n: u16) {
     v.extend_from_slice(&n.to_be_bytes());
@@ -36,22 +36,38 @@ fn rect_glyph(x0: i16, y0: i16, x1: i16, y1: i16) -> Vec<u8> {
 
 // Glyph 1 is a small square, 2 a composite of it moved three em to the right whose header still claims the square's
 // box, 3 a tall bar reaching far above and below the line.
-fn font() -> Vec<u8> {
+fn composite_of(glyph: u16, dx: i16) -> Vec<u8> {
     let mut composite = Vec::new();
     i16b(&mut composite, -1);
     for n in [0, 0, 500, 700] {
         i16b(&mut composite, n);
     }
     u16b(&mut composite, 0x0003);
-    u16b(&mut composite, 1);
-    i16b(&mut composite, 3000);
+    u16b(&mut composite, glyph);
+    i16b(&mut composite, dx);
     i16b(&mut composite, 0);
-    let glyphs = [
+    composite
+}
+
+fn font() -> Vec<u8> {
+    font_of(vec![
         Vec::new(),
         rect_glyph(0, 0, 500, 700),
-        composite,
+        composite_of(1, 3000),
         rect_glyph(0, -1500, 500, 2000),
-    ];
+    ])
+}
+
+// The square under `depth` composites in a chain, the last of them moving it three em to the right.
+fn chain(depth: u16) -> Vec<u8> {
+    let mut glyphs = vec![Vec::new(), rect_glyph(0, 0, 500, 700)];
+    for i in 1..=depth {
+        glyphs.push(composite_of(i, if i == depth { 3000 } else { 0 }));
+    }
+    font_of(glyphs)
+}
+
+fn font_of(glyphs: Vec<Vec<u8>>) -> Vec<u8> {
     let (mut glyf, mut loca) = (Vec::new(), Vec::new());
     for g in &glyphs {
         loca.extend_from_slice(&(glyf.len() as u32).to_be_bytes());
@@ -66,13 +82,13 @@ fn font() -> Vec<u8> {
     head[50..52].copy_from_slice(&1i16.to_be_bytes());
     let mut maxp = vec![0u8; 32];
     maxp[0..4].copy_from_slice(&0x0001_0000u32.to_be_bytes());
-    maxp[4..6].copy_from_slice(&4u16.to_be_bytes());
+    maxp[4..6].copy_from_slice(&(glyphs.len() as u16).to_be_bytes());
     let mut hhea = vec![0u8; 36];
     hhea[4..6].copy_from_slice(&800i16.to_be_bytes());
     hhea[6..8].copy_from_slice(&(-200i16).to_be_bytes());
-    hhea[34..36].copy_from_slice(&4u16.to_be_bytes());
+    hhea[34..36].copy_from_slice(&(glyphs.len() as u16).to_be_bytes());
     let mut hmtx = Vec::new();
-    for _ in 0..4 {
+    for _ in 0..glyphs.len() {
         u16b(&mut hmtx, 600);
         i16b(&mut hmtx, 0);
     }
@@ -106,6 +122,10 @@ fn font() -> Vec<u8> {
 }
 
 fn file(content: &str) -> Vec<u8> {
+    file_with(&font(), content)
+}
+
+fn file_with(data: &[u8], content: &str) -> Vec<u8> {
     let mut pdf = TestPdf::new();
     pdf.obj(1, "<</Type /Catalog /Pages 2 0 R>>");
     pdf.obj(
@@ -129,8 +149,7 @@ fn file(content: &str) -> Vec<u8> {
         7,
         "<</Type /FontDescriptor /FontName /Probe /Flags 4 /FontBBox [0 -1500 3500 2000] /Ascent 800 /Descent -200 /ItalicAngle 0 /StemV 80 /FontFile2 8 0 R>>",
     );
-    let data = font();
-    pdf.stream(8, &format!("/Length1 {}", data.len()), &data);
+    pdf.stream(8, &format!("/Length1 {}", data.len()), data);
     pdf.finish()
 }
 
@@ -176,4 +195,33 @@ fn ink_below_the_descent_clamp() {
 #[test]
 fn a_mark_clear_of_the_ink_and_the_box_leaves_the_glyph() {
     assert!(remove("0001", 130.0, 695.0, 150.0, 715.0).contains("0001"));
+}
+
+fn through_chain(depth: u16) -> Result<String, RedactError> {
+    let code = format!("{:04X}", depth + 1);
+    let bytes = file_with(
+        &chain(depth),
+        &format!("BT /F1 12 Tf 100 700 Td <{code}> Tj ET"),
+    );
+    let mut doc = open(bytes);
+    let mark = mark(0, 130.0, 695.0, 150.0, 715.0);
+    apply(&mut doc, &[mark], &RedactOptions::default(), None).map(|done| content_of(&done.bytes))
+}
+
+#[test]
+fn a_chain_of_composites_within_the_limit_is_followed_to_its_ink() {
+    // Eight composites over the square: the ink is at 136 to 142, under the mark.
+    assert!(!through_chain(8).unwrap().contains("0009"));
+    assert!(!through_chain(2).unwrap().contains("0003"));
+}
+
+#[test]
+fn a_chain_past_the_limit_is_refused_not_read_as_no_ink() {
+    for depth in [9, 10] {
+        let result = through_chain(depth);
+        assert!(
+            matches!(result, Err(RedactError::NotUnderstood { page: 0, .. })),
+            "{depth}: {result:?}"
+        );
+    }
 }

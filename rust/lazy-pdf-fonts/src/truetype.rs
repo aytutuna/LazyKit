@@ -617,14 +617,34 @@ impl TrueTypeFont {
         if !self.has_outlines() {
             return None;
         }
+        self.outline_with(glyph_id).map(|(outline, _)| outline)
+    }
 
+    /// As `outline`, but none when a limit (composite depth, component count, points) was reached or the glyph data
+    /// is damaged: what is drawn is then short, and nothing can be said of where the ink is. Only a glyph with no
+    /// contours, or no data at all, is an empty outline.
+    pub fn outline_checked(&self, glyph_id: i64) -> Option<Outline> {
+        if let Some(cff) = &self.cff {
+            return cff.outline_checked(glyph_id);
+        }
+        let (outline, bad) = self.outline_with(glyph_id)?;
+        (!bad).then_some(outline)
+    }
+
+    fn outline_with(&self, glyph_id: i64) -> Option<(Outline, bool)> {
+        if glyph_id < 0 || glyph_id >= self.glyph_count || !self.has_outlines() {
+            return None;
+        }
         let mut budget = MAX_COMPONENTS;
         let mut points = MAX_POINTS;
+        let mut bad = false;
         let mut outline = Outline::default();
-        if let Some(c) = self.load(glyph_id, 0, &mut budget, &mut points) {
+        if let Some(c) = self.load(glyph_id, 0, &mut budget, &mut points, &mut bad) {
             emit(&mut outline, &c);
+        } else {
+            bad = true;
         }
-        Some(outline)
+        Some((outline, bad))
     }
 
     fn load(
@@ -633,40 +653,62 @@ impl TrueTypeFont {
         depth: i64,
         budget: &mut i64,
         points: &mut i64,
+        bad: &mut bool,
     ) -> Option<Contours> {
         let g = self.glyph_data(glyph_id);
         if g.len() < 10 {
+            *bad |= g.len() > 0;
             return Some(Contours::default());
         }
         let n = g.i16(0);
         if n < 0 {
-            return Some(self.load_composite(g, depth, budget, points));
+            return Some(self.load_composite(g, depth, budget, points, bad));
         }
         // A glyph that components repeat is counted each time: the points are built for each of them.
         if *points <= 0 {
+            *bad = true;
             return None;
         }
         // The last end point gives the count before anything is allocated for it.
         if n > 0 && g.len() >= 10 + 2 * n && g.u16(10 + 2 * (n - 1)) + 1 > *points {
+            *bad = true;
             return None;
         }
-        let simple = load_simple(g, n)?;
+        let Some(simple) = load_simple(g, n) else {
+            *bad = true;
+            return None;
+        };
         *points -= simple.points.len() as i64;
-        if *points >= 0 { Some(simple) } else { None }
+        if *points >= 0 {
+            Some(simple)
+        } else {
+            *bad = true;
+            None
+        }
     }
 
-    fn load_composite(&self, g: Span, depth: i64, budget: &mut i64, points: &mut i64) -> Contours {
+    fn load_composite(
+        &self,
+        g: Span,
+        depth: i64,
+        budget: &mut i64,
+        points: &mut i64,
+        bad: &mut bool,
+    ) -> Contours {
         let mut result = Contours::default();
         if depth >= MAX_COMPOSITE_DEPTH {
+            *bad = true;
             return result;
         }
         let mut p = 10;
         loop {
             if p > g.len() - 4 {
+                *bad = true;
                 return result;
             }
             *budget -= 1;
             if *budget < 0 {
+                *bad = true;
                 return result;
             }
             let flags = g.u16(p);
@@ -706,7 +748,7 @@ impl TrueTypeFont {
                 p += 8;
             }
 
-            if let Some(mut child) = self.load(component, depth + 1, budget, points) {
+            if let Some(mut child) = self.load(component, depth + 1, budget, points, bad) {
                 for pt in &mut child.points {
                     *pt = Pt {
                         x: xx * pt.x + yx10 * pt.y,

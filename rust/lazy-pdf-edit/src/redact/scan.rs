@@ -6,10 +6,10 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use lazy_pdf_fonts::{
-    ContentContext, ContentVisitor, FormInfo, GlyphInfo, GraphicsState, ImageInfo, MarkedContent,
-    Matrix, PathInfo, PdfColor, ShadingInfo,
+    ContentContext, ContentVisitor, FormInfo, GlyphInfo, GraphicsState, ImageInfo, Ink,
+    MarkedContent, Matrix, PathInfo, PdfColor, ShadingInfo,
 };
-use lazy_pdf_syntax::{Dict, Object};
+use lazy_pdf_syntax::{Dict, Object, Rect};
 
 use super::geometry::{self, MarkArea, Pt};
 use super::paths;
@@ -425,9 +425,14 @@ impl ContentVisitor for Scan {
 }
 
 /// Whether a glyph is under a mark: where any of its ink falls, or any of its advance box (the font's ascent to
-/// descent by the width, as the text layer reads it). The ink is the outline of the embedded program, composites
-/// resolved; a program with no outline for it falls back to the font's /FontBBox. `None` when neither is known.
-/// A font the file does not embed is drawn by the viewer, and its advance box is all there is to test.
+/// descent by the width, as the text layer reads it).
+///
+/// - A font with its program in the file: the ink is the outline, composites resolved, carried through the program's
+///   matrix. A glyph whose outline cannot be had whole (a limit reached, damaged data) is not known: `None`. A glyph
+///   the program lacks is told by the font's /FontBBox when that is a box that holds the advance box, else `None`.
+/// - A font the file does not embed is drawn by the viewer from a font of its own, and what that draws is only known
+///   to lie within a box round the origin: the AFM box of a Standard 14 font, the descriptor's /FontBBox when it is
+///   finite and holds the advance box, else a generous fixed one.
 pub fn glyph_hit(glyph: &GlyphInfo, areas: &[MarkArea]) -> Option<bool> {
     let font = &glyph.font;
     let ascent = (if font.ascent > 0.0 {
@@ -441,29 +446,37 @@ pub fn glyph_hit(glyph: &GlyphInfo, areas: &[MarkArea]) -> Option<bool> {
     } else {
         -0.2
     };
-    let advance = geometry::corners(
-        &glyph.matrix,
-        0.0,
-        descent,
-        glyph.character.width / 1000.0,
-        ascent,
-    );
+    let width = glyph.character.width / 1000.0;
+    let advance = geometry::corners(&glyph.matrix, 0.0, descent, width, ascent);
     if areas.iter().any(|a| geometry::overlaps(&advance, a)) {
         return Some(true);
     }
-    let ink = match font.ink_bounds(&glyph.character) {
-        Some(Some(r)) => r,
-        Some(None) => return Some(false),
-        None if !font.is_embedded => return Some(false),
-        None => {
-            let b = font.font_bbox?;
-            lazy_pdf_syntax::Rect::new(
-                b.left / 1000.0,
-                b.bottom / 1000.0,
-                b.right / 1000.0,
-                b.top / 1000.0,
-            )
-        }
+    let holds_advance = |b: &Rect| {
+        [b.left, b.bottom, b.right, b.top]
+            .iter()
+            .all(|v| v.is_finite())
+            && b.left <= 0.0
+            && b.right >= width
+            && b.bottom <= descent
+            && b.top >= ascent
+    };
+    let described = font.font_bbox.map(|b| {
+        Rect::new(
+            b.left / 1000.0,
+            b.bottom / 1000.0,
+            b.right / 1000.0,
+            b.top / 1000.0,
+        )
+    });
+    let ink = match font.ink(&glyph.character) {
+        Ink::Box(r) => r,
+        Ink::Blank => return Some(false),
+        Ink::Unknown => return None,
+        Ink::Missing => described.filter(holds_advance)?,
+        Ink::NotEmbedded => font
+            .standard_box()
+            .or(described.filter(holds_advance))
+            .unwrap_or(Rect::new(-0.25, -0.35, width.max(1.0) + 0.25, 1.25)),
     };
     let poly = geometry::corners(&glyph.matrix, ink.left, ink.bottom, ink.right, ink.top);
     Some(areas.iter().any(|a| geometry::overlaps(&poly, a)))

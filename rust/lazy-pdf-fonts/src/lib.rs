@@ -43,7 +43,7 @@ pub use encodings::{
     symbol, unicode_of_glyph_name, win_ansi, zapf_dingbats, zapf_name_of,
 };
 pub use filters::StandardFilters;
-pub use font::{FontChar, PdfFont};
+pub use font::{FontChar, Ink, PdfFont};
 pub use function::{Function, FunctionError};
 pub use interpreter::{
     ContentContext, ContentInterpreter, ContentVisitor, FormInfo, GlyphInfo, GraphicsState,

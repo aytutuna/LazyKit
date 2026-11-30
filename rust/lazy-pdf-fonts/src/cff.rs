@@ -31,12 +31,16 @@ pub struct CffFont {
     /// The top dictionary's FontMatrix, 0.001 0 0 0.001 0 0 by default; a CID font's first font DICT adds its own,
     /// multiplied in.
     pub font_matrix: [f64; 6],
+    top_matrix: Option<Vec<f64>>,
+    fd_matrices: Vec<Option<Vec<f64>>>,
     pub font_bounds: Option<Bounds>,
 }
 
 pub(crate) struct Glyph {
     pub outline: Outline,
     pub width: f64,
+    /// The charstring ran into a limit, a missing subroutine or glyph, or damage: the outline may be short.
+    pub incomplete: bool,
 }
 
 #[derive(Clone, Default)]
@@ -222,6 +226,31 @@ impl CffFont {
         }
     }
 
+    /// The matrix from the glyph's own coordinates to em: the top dictionary's, with the matrix of the font DICT the
+    /// glyph belongs to multiplied in (a CID-keyed font may give each font DICT one of its own).
+    pub fn glyph_matrix(&self, glyph_id: i64) -> [f64; 6] {
+        let fd = match &self.fd_select {
+            Some(select) if glyph_id >= 0 && (glyph_id as usize) < select.len() => {
+                select[glyph_id as usize] as usize
+            }
+            _ => 0,
+        };
+        match self.fd_matrices.get(fd) {
+            Some(own) => combined_matrix(self.top_matrix.clone(), own.clone()),
+            None => self.font_matrix,
+        }
+    }
+
+    /// As `outline`, but none when the charstring ran into a limit, a missing subroutine or accent glyph, or damage:
+    /// what it drew may then be short, so nothing can be said of where the ink is.
+    pub fn outline_checked(&self, glyph_id: i64) -> Option<Outline> {
+        if glyph_id < 0 || glyph_id >= self.glyph_count() {
+            return None;
+        }
+        let glyph = self.interpret(glyph_id, false, true);
+        (!glyph.incomplete).then_some(glyph.outline)
+    }
+
     pub(crate) fn interpret(&self, glyph_id: i64, width_only: bool, allow_seac: bool) -> Glyph {
         let mut fd = 0usize;
         if let Some(select) = &self.fd_select
@@ -268,6 +297,7 @@ fn read(data: Vec<u8>) -> Option<CffFont> {
     let mut privates = Vec::new();
     let mut fd_select = None;
     let mut cid_matrix = None;
+    let mut fd_matrices: Vec<Option<Vec<f64>>> = Vec::new();
     if is_cid {
         let fd_array_at = to_int32(top.number(1236, 0.0));
         if fd_array_at <= 0 {
@@ -278,12 +308,14 @@ fn read(data: Vec<u8>) -> Option<CffFont> {
         for i in 0..fd_array.count.min(MAX_FONT_DICTS) {
             let item = fd_array.item(d, i);
             let font_dict = Dict::parse(item.slice(0, item.len().min(MAX_DICT_SIZE)));
-            if i == 0
-                && let Some(m) = font_dict.numbers(1207)
-                && m.len() == 6
-            {
-                cid_matrix = Some(m.to_vec());
+            let own = font_dict
+                .numbers(1207)
+                .filter(|m| m.len() == 6)
+                .map(<[f64]>::to_vec);
+            if i == 0 {
+                cid_matrix = own.clone();
             }
+            fd_matrices.push(own);
             privates.push(read_private(d, &font_dict));
         }
         fd_select = read_fd_select(d, to_int32(top.number(1237, 0.0)), glyph_count);
@@ -299,7 +331,7 @@ fn read(data: Vec<u8>) -> Option<CffFont> {
         .numbers(1207)
         .filter(|m| m.len() == 6)
         .map(<[f64]>::to_vec);
-    let font_matrix = combined_matrix(top_matrix, cid_matrix);
+    let font_matrix = combined_matrix(top_matrix.clone(), cid_matrix);
     let font_bounds = top.numbers(5).filter(|b| b.len() == 4).map(|b| Bounds {
         x_min: b[0],
         y_min: b[1],
@@ -327,6 +359,8 @@ fn read(data: Vec<u8>) -> Option<CffFont> {
         name,
         is_cid,
         font_matrix,
+        top_matrix,
+        fd_matrices,
         font_bounds,
     };
     font.data = data;

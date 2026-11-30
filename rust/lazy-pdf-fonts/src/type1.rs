@@ -27,6 +27,7 @@ pub struct Type1Font {
 pub(crate) struct Glyph {
     pub outline: Outline,
     pub width: f64,
+    pub incomplete: bool,
 }
 
 impl Type1Font {
@@ -47,6 +48,12 @@ impl Type1Font {
     /// become two curves and accented characters (seac) are composed.
     pub fn outline(&self, name: &str) -> Option<Outline> {
         self.run(name, true).map(|g| g.outline)
+    }
+
+    /// As `outline`, but none when the charstring ran into a limit or damage.
+    pub fn outline_checked(&self, name: &str) -> Option<Outline> {
+        let glyph = self.run(name, true)?;
+        (!glyph.incomplete).then_some(glyph.outline)
     }
 
     pub(crate) fn run(&self, name: &str, allow_seac: bool) -> Option<Glyph> {

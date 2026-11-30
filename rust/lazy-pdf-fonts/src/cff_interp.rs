@@ -22,6 +22,7 @@ pub(crate) struct Interpreter<'a> {
     path_open: bool,
     have_width: bool,
     done: bool,
+    bad: bool,
     stems: i64,
     ops: i64,
     width: f64,
@@ -58,6 +59,7 @@ impl<'a> Interpreter<'a> {
             path_open: false,
             have_width: false,
             done: false,
+            bad: false,
             stems: 0,
             ops: 0,
             width: private.default_width,
@@ -71,6 +73,7 @@ impl<'a> Interpreter<'a> {
         Glyph {
             outline: self.out,
             width: self.width,
+            incomplete: self.bad,
         }
     }
 
@@ -81,6 +84,7 @@ impl<'a> Interpreter<'a> {
             self.ops += 1;
             if self.ops > MAX_OPERATORS {
                 self.done = true;
+                self.bad = true;
                 return;
             }
             let b = code.0[p as usize] as i64;
@@ -106,6 +110,7 @@ impl<'a> Interpreter<'a> {
                     self.n += 1;
                 } else {
                     self.done = true;
+                    self.bad = true;
                 }
                 continue;
             }
@@ -236,8 +241,10 @@ impl<'a> Interpreter<'a> {
                     };
                     self.n -= 1;
                     let index = to_int32(s[self.n]) + bias(subrs.count);
-                    if depth < MAX_DEPTH {
+                    if depth < MAX_DEPTH && index >= 0 && index < subrs.count {
                         self.exec(subrs.item(font.bytes(), index), depth + 1);
+                    } else {
+                        self.bad = true;
                     }
                 }
                 11 => return,
@@ -342,17 +349,19 @@ impl<'a> Interpreter<'a> {
     }
 
     fn append(&mut self, standard_code: i64, dx: f64, dy: f64) {
-        if !(0..=255).contains(&standard_code) {
-            return;
-        }
-        let Some(name) = standard_encoding(standard_code as usize) else {
-            return;
+        let name = if (0..=255).contains(&standard_code) {
+            standard_encoding(standard_code as usize)
+        } else {
+            None
         };
-        let gid = self.font.glyph_for_name(name);
+        let gid = name.map_or(0, |n| self.font.glyph_for_name(n));
         if gid == 0 {
+            self.bad = true;
             return;
         }
-        for segment in self.font.interpret(gid, false, false).outline.segments {
+        let glyph = self.font.interpret(gid, false, false);
+        self.bad |= glyph.incomplete;
+        for segment in glyph.outline.segments {
             if segment.op == OutlineOp::Close {
                 self.out.segments.push(segment);
             } else {

@@ -37,7 +37,7 @@ fn a_whole_word_is_removed_and_the_rest_stays_in_place() {
 
 #[test]
 fn part_of_a_string_goes_and_the_glyphs_after_it_keep_their_places() {
-    let (bytes, mut doc) = doc("BT /F1 12 Tf 100 700 Td (before SECRETWORD after) Tj ET");
+    let (bytes, mut doc) = doc("BT /F1 12 Tf 100 700 Td (before     SECRETWORD     after) Tj ET");
     let before = words(&bytes, 0);
     let secret = before.iter().find(|w| w.0 == "SECRETWORD").unwrap().1;
     let mark = mark(
@@ -61,13 +61,13 @@ fn part_of_a_string_goes_and_the_glyphs_after_it_keep_their_places() {
 #[test]
 fn a_word_split_over_a_kerned_array_is_removed_too() {
     let (bytes, mut doc) =
-        doc("BT /F1 12 Tf 100 700 Td [(SEC) -20 (RET) 30 (WORD) 100 (tail)] TJ ET");
+        doc("BT /F1 12 Tf 100 700 Td [(SEC) -20 (RET) 30 (WORD) -2500 (tail)] TJ ET");
     assert!(!contains(&bytes, "SECRETWORD"));
     let before = letters(&bytes, 0);
     let tail = before.iter().find(|w| w.0 == "t").unwrap().1;
     let result = apply(
         &mut doc,
-        &[mark(0, 90.0, 695.0, tail.left - 0.5, 715.0)],
+        &[mark(0, 90.0, 695.0, tail.left - 20.0, 715.0)],
         &RedactOptions::default(),
         None,
     )

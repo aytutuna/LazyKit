@@ -11,6 +11,7 @@ use lazy_pdf_syntax::{Dict, Document, Object, Rect};
 
 use crate::cmap::CMap;
 use crate::encodings::{Encoding, encoding_by_name, standard, unicode_of_glyph_name, win_ansi};
+use crate::outline::Outline;
 use crate::program::FontProgram;
 use crate::standard14::Standard14;
 use crate::truetype::TrueTypeFont;
@@ -474,24 +475,39 @@ impl PdfFont {
         true
     }
 
-    /// Where the ink of the character's glyph lies, in em (glyph space scaled to text space with size 1), measured
-    /// from the embedded program's outline with composites resolved. `None` when it cannot be known (no embedded
-    /// program, a glyph that is missing); `Some(None)` for a glyph with no ink.
-    pub fn ink_bounds(&self, ch: &FontChar) -> Option<Option<Rect>> {
-        let program = self.program.as_ref().filter(|_| self.is_embedded)?;
-        let tt_scale = |tt: &TrueTypeFont, b: crate::outline::Bounds| Rect {
-            left: b.x_min / tt.units_per_em as f64,
-            bottom: b.y_min / tt.units_per_em as f64,
-            right: b.x_max / tt.units_per_em as f64,
-            top: b.y_max / tt.units_per_em as f64,
+    /// The AFM box of a Standard 14 font, in em, when the font is one.
+    pub fn standard_box(&self) -> Option<Rect> {
+        let b = &self.std14?.b_box;
+        Some(Rect::new(
+            b.left as f64 / 1000.0,
+            b.bottom as f64 / 1000.0,
+            b.right as f64 / 1000.0,
+            b.top as f64 / 1000.0,
+        ))
+    }
+
+    /// Where the ink of the character's glyph lies, in em (text space with the size 1), measured from the embedded
+    /// program's outline with composites resolved. A program with a FontMatrix other than 0.001 is measured both by it
+    /// and by the plain 1/1000, since viewers differ on which counts.
+    pub fn ink(&self, ch: &FontChar) -> Ink {
+        let Some(program) = self.program.as_ref().filter(|_| self.is_embedded) else {
+            return Ink::NotEmbedded;
         };
-        let cff_scale = |m: &[f64; 6], b: crate::outline::Bounds| {
-            Rect::new(
-                b.x_min * m[0],
-                b.y_min * m[3],
-                b.x_max * m[0],
-                b.y_max * m[3],
-            )
+        let tt_box = |tt: &TrueTypeFont, outline: Option<Outline>| match outline {
+            None => Ink::Unknown,
+            Some(o) => o.bounds().map_or(Ink::Blank, |b| {
+                let u = tt.units_per_em as f64;
+                Ink::Box(Rect::new(
+                    b.x_min / u,
+                    b.y_min / u,
+                    b.x_max / u,
+                    b.y_max / u,
+                ))
+            }),
+        };
+        let cff_box = |m: &[f64; 6], outline: Option<Outline>| match outline {
+            None => Ink::Unknown,
+            Some(o) => o.bounds().map_or(Ink::Blank, |b| Ink::Box(em_box(b, m))),
         };
         if self.is_composite() {
             if let Some(tt) = &program.true_type
@@ -499,63 +515,54 @@ impl PdfFont {
             {
                 let gid = self.glyph_of(ch.cid);
                 if gid <= 0 {
-                    return None;
+                    return Ink::Missing;
                 }
-                return Some(tt.outline(gid)?.bounds().map(|b| tt_scale(tt, b)));
+                return tt_box(tt, tt.outline_checked(gid));
             }
-            let cff = program.cff()?;
+            let Some(cff) = program.cff() else {
+                return Ink::Unknown;
+            };
             let gid = if cff.is_cid {
                 cff.glyph_for_cid(ch.cid)
             } else {
                 ch.cid
             };
             if gid <= 0 {
-                return None;
+                return Ink::Missing;
             }
-            return Some(
-                cff.outline(gid)?
-                    .bounds()
-                    .map(|b| cff_scale(&cff.font_matrix, b)),
-            );
+            return cff_box(&cff.glyph_matrix(gid), cff.outline_checked(gid));
         }
         let code = ch.code;
         if !(0..=255).contains(&code) {
-            return None;
+            return Ink::Missing;
         }
         if let Some(simple) = &program.true_type
             && simple.cff.is_none()
         {
             let gid = self.true_type_glyph(simple, code);
             if gid <= 0 {
-                return None;
+                return Ink::Missing;
             }
-            return Some(simple.outline(gid)?.bounds().map(|b| tt_scale(simple, b)));
+            return tt_box(simple, simple.outline_checked(gid));
         }
         let name = self.names[code as usize].as_deref();
         if let Some(t1) = &program.type1 {
-            let outline = t1.outline(name?)?;
-            return Some(outline.bounds().map(|b| {
-                Rect::new(
-                    b.x_min / 1000.0,
-                    b.y_min / 1000.0,
-                    b.x_max / 1000.0,
-                    b.y_max / 1000.0,
-                )
-            }));
+            let Some(name) = name.filter(|n| t1.has_glyph(n)) else {
+                return Ink::Missing;
+            };
+            return cff_box(&t1.font_matrix, t1.outline_checked(name));
         }
-        let bare = program.cff()?;
+        let Some(bare) = program.cff() else {
+            return Ink::Unknown;
+        };
         let mut gid = name.map_or(0, |n| bare.glyph_for_name(n));
         if gid == 0 {
             gid = bare.glyph_for_code(code);
         }
         if gid <= 0 {
-            return None;
+            return Ink::Missing;
         }
-        Some(
-            bare.outline(gid)?
-                .bounds()
-                .map(|b| cff_scale(&bare.font_matrix, b)),
-        )
+        cff_box(&bare.glyph_matrix(gid), bare.outline_checked(gid))
     }
 
     // Simple fonts, one byte a character: the encoding gives each code a glyph name (9.6.6).
@@ -1129,4 +1136,47 @@ fn cid_to_unicode(ordering: &str) -> Option<CidTable> {
     let built = Arc::new(map);
     tables.insert(ordering.to_string(), built.clone());
     Some(built)
+}
+
+/// What the embedded program says of where a glyph's ink is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Ink {
+    /// The font has no program in the file: the viewer draws it from its own.
+    NotEmbedded,
+    /// The program has no glyph for the character (a viewer draws its .notdef or nothing).
+    Missing,
+    /// The glyph has no outline at all: no contours, or no data.
+    Blank,
+    /// The program has a glyph, but its outline cannot be had whole: a limit was reached or the data is damaged.
+    Unknown,
+    /// The box round the ink, in em from the glyph origin.
+    Box(Rect),
+}
+
+// The box round a glyph's outline box carried through the program's matrix, and through the plain 1/1000 as well.
+fn em_box(b: crate::outline::Bounds, m: &[f64; 6]) -> Rect {
+    let corners = [
+        (b.x_min, b.y_min),
+        (b.x_max, b.y_min),
+        (b.x_max, b.y_max),
+        (b.x_min, b.y_max),
+    ];
+    let mut r = Rect {
+        left: f64::MAX,
+        bottom: f64::MAX,
+        right: f64::MIN,
+        top: f64::MIN,
+    };
+    for (x, y) in corners {
+        for (px, py) in [
+            (m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]),
+            (x / 1000.0, y / 1000.0),
+        ] {
+            r.left = r.left.min(px);
+            r.right = r.right.max(px);
+            r.bottom = r.bottom.min(py);
+            r.top = r.top.max(py);
+        }
+    }
+    r
 }
