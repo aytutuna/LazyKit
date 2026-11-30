@@ -23,7 +23,8 @@ pub fn page_with(content: &str) -> Vec<u8> {
         3,
         "<</Type /Page /Parent 2 0 R /Contents 4 0 R /Resources <</Font <</F1 5 0 R>>>>>>",
     );
-    pdf.stream(4, "", content.as_bytes());
+    let bytes: Vec<u8> = content.chars().map(|c| c as u8).collect();
+    pdf.stream(4, "", &bytes);
     pdf.obj(5, HELVETICA);
     pdf.finish()
 }
