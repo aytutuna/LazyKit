@@ -97,7 +97,7 @@ async function storeNotice(req: Request, env: Cloudflare.Env, store: Store): Pro
   try {
     const verifier = services().verifier;
     if (!verifier.notification) throw new NotConfiguredError(`${store} notices are not configured`);
-    const e = await verifier.notification(store, raw);
+    const e = await verifier.notification(store, raw, env, req.headers.get("Authorization"));
     const owner = env.PURCHASES.get(env.PURCHASES.idFromName(await purchaseKey(store, e.purchase)));
     if (e.kind === "revoked") await owner.revoke();
     else if (typeof e.until === "number") await owner.renew(e.until);

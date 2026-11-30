@@ -102,13 +102,15 @@ export class Quota extends DurableObject<Cloudflare.Env> {
   async buy(store: Store, receipt: string): Promise<"ok" | "not-configured" | "rejected" | "bound"> {
     try {
       await this.status();
-      const { until, purchase, product } = await services().verifier.verify(store, receipt, this.token);
+      const { until, purchase, product } = await services().verifier.verify(store, receipt, this.token, this.env);
       const key = await purchaseKey(store, purchase);
       const owner = this.env.PURCHASES.get(this.env.PURCHASES.idFromName(key));
       if ((await owner.state())?.revoked) return "rejected";
       if (!(await owner.bind(this.account, until))) return "bound";
       // An account that is being deleted takes no new plan.
-      return (await entitlementOf(this.env, this.account).grant(planOf(product ?? "relay"), until, { key })) ? "ok" : "rejected";
+      if (!(await entitlementOf(this.env, this.account).grant(planOf(product ?? "relay"), until, { key }))) return "rejected";
+      await services().verifier.acknowledge?.(store, receipt, this.env);
+      return "ok";
     } catch (e) {
       if (e instanceof NotConfiguredError) return "not-configured";
       if (e instanceof ReceiptRejectedError) return "rejected";
