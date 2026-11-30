@@ -20,8 +20,11 @@
 //! redacted one and cannot be followed is `NotFollowed`; and any removed words still in the written file, or any text
 //! still in a mark, make the call fail with `Residual`. Nothing is returned on failure and the document is untouched.
 //!
-//! Glyph removal is geometric: a glyph goes when any of its ink (the outline of the embedded program, composites
-//! resolved; the font's /FontBBox where the program gives none; a page with neither is refused) or its advance box meets
+//! Glyph removal is geometric: a glyph goes when any of its ink or its advance box meets a mark. The ink is the
+//! outline of the embedded program, composites resolved, carried through its whole FontMatrix and through the plain
+//! 1/1000; an outline that hit a limit or is damaged, or a glyph the program lacks with no /FontBBox that holds the
+//! advance box, refuses the page. A font the file does not embed is tested by its Standard 14 AFM box, its descriptor's
+//! /FontBBox when that holds the advance box, or else a fixed box of -0.25 to 1.25 em and the advance, round the origin.
 //! a mark. The sweep of metadata and other strings is not: it looks for the phrases the text layer reads under the
 //! marks, so a font whose ToUnicode lies, or a phrase of fewer than three characters, is not found in the document
 //! information, XMP, bookmarks, tags or other strings. `RedactReport::swept_by_text_layer` says so on every result.
