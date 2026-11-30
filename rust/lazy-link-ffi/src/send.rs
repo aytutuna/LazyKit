@@ -28,6 +28,9 @@ pub enum SendFailure {
         reason: String,
         offset: Option<i64>,
     },
+    /// A file of this device could not be read; sending it again will not help.
+    #[error("{reason}")]
+    LocalFile { reason: String },
     /// This device has no room for what the host sent; the item stays queued on the host.
     #[error("{reason}")]
     DiskFull { reason: String },
@@ -44,6 +47,7 @@ impl From<InnerError> for SendFailure {
     fn from(e: InnerError) -> Self {
         match e {
             InnerError::Io(reason) => Self::Network { reason },
+            InnerError::Local(reason) => Self::LocalFile { reason },
             InnerError::DiskFull(reason) => Self::DiskFull { reason },
             InnerError::FolderUnusable(reason) => Self::FolderUnusable { reason },
             InnerError::Refused {
@@ -94,7 +98,7 @@ pub trait SendPlatform: Send + Sync {
     /// The addresses of this device now, for `hello`.
     fn addresses(&self) -> Vec<String>;
     /// Whether a peer is on the network the link serves.
-    fn allow_peer(&self, address: String) -> bool;
+    fn allow_peer(&self, address: String, local: String) -> bool;
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -426,8 +430,9 @@ impl SendHost {
         let on = platform.clone();
         config.addresses = Arc::new(move || on.addresses());
         let on = platform;
-        config.options.allow_peer =
-            Some(Arc::new(move |address| on.allow_peer(address.to_string())));
+        config.options.allow_peer = Some(Arc::new(move |address, local| {
+            on.allow_peer(address.to_string(), local.to_string())
+        }));
         config.events = Arc::new(Events(events));
         let inner = Host::open(config).await.map_err(invalid)?;
         Ok(Arc::new(Self {
@@ -862,6 +867,15 @@ impl SendSession {
         Ok(state.into())
     }
 
+    /// The source ids among `ids` (1000 at most) that the host does not have yet.
+    pub async fn gallery_missing(&self, ids: Vec<String>) -> Result<Vec<String>, SendFailure> {
+        if ids.len() > lazy_send_link::proto::MAX_GALLERY_CHECK_IDS {
+            return Err(invalid("too many ids to check at once"));
+        }
+        self.until_cancelled(async { self.sender.lock().await.gallery_missing(&ids).await })
+            .await
+    }
+
     pub async fn send_gallery(
         &self,
         assets: Vec<SendGalleryAsset>,
@@ -1058,7 +1072,7 @@ mod tests {
             vec!["127.0.0.1".into()]
         }
 
-        fn allow_peer(&self, _address: String) -> bool {
+        fn allow_peer(&self, _address: String, _local: String) -> bool {
             true
         }
     }

@@ -889,3 +889,68 @@ fn a_client_that_trusts_what_it_meets_refuses_credentials() {
     assert!(LinkClient::new("127.0.0.1", 1, None, None).is_ok());
     assert!(LinkClient::new("127.0.0.1", 1, Some([1u8; 32]), Some(credentials)).is_ok());
 }
+
+#[tokio::test]
+async fn the_host_names_the_gallery_ids_it_does_not_have() {
+    let rig = Rig::start().await;
+    let phone = guest("Test iPhone");
+    let record = pair(&rig, &phone).await;
+    let src = Temp::new("src");
+    let path = src.path().join("IMG_1.jpg");
+    std::fs::write(&path, pattern(1200)).unwrap();
+    let mut send = sender(record, &phone);
+    let asset = GalleryAsset {
+        source_id: "asset-1".into(),
+        path,
+        taken: None,
+    };
+    let ids = vec!["asset-1".to_string(), "asset-2".to_string()];
+    assert_eq!(send.gallery_missing(&ids).await.unwrap(), ids);
+    send.send_gallery(std::slice::from_ref(&asset), None)
+        .await
+        .unwrap();
+    assert_eq!(
+        send.gallery_missing(&ids).await.unwrap(),
+        vec!["asset-2".to_string()]
+    );
+}
+
+#[tokio::test]
+async fn a_stale_last_address_does_not_hold_up_the_live_one() {
+    let rig = Rig::start().await;
+    let phone = guest("Test iPhone");
+    let mut record = pair(&rig, &phone).await;
+    // Nothing answers on a documentation address, so asking it one after another would cost its whole timeout.
+    record.last_address = Some("192.0.2.1".into());
+    let mut connector = Connector::new(record, &phone.id);
+    let started = std::time::Instant::now();
+    connector.connect().await.unwrap();
+    assert!(started.elapsed() < Duration::from_secs(2));
+    assert_eq!(connector.host.last_address.as_deref(), Some("127.0.0.1"));
+}
+
+#[tokio::test]
+async fn a_file_that_cannot_be_read_here_fails_at_once_and_is_not_a_network_failure() {
+    let rig = Rig::start().await;
+    let phone = guest("Test iPhone");
+    let record = pair(&rig, &phone).await;
+    let mut send = sender(record, &phone);
+    let started = std::time::Instant::now();
+    let error = send
+        .send_file(
+            std::path::Path::new("no-such-folder/gone.jpg"),
+            Default::default(),
+            None,
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(error, lazy_send_link::client::LinkError::Local(_)));
+    assert!(started.elapsed() < Duration::from_secs(1));
+    let asset = GalleryAsset {
+        source_id: "asset-gone".into(),
+        path: "no-such-folder/gone.jpg".into(),
+        taken: None,
+    };
+    let summary = send.send_gallery(&[asset], None).await.unwrap();
+    assert_eq!((summary.sent, summary.unreadable), (0, 1));
+}

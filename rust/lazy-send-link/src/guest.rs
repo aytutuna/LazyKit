@@ -166,7 +166,10 @@ impl Connector {
             .chain(&self.host.addresses)
             .cloned()
             .collect();
+        // Every address is asked at once, so a stale one that never answers does not hold up the live one;
+        // the first host that answers as the right one wins. A 401 from any address ends the search.
         let mut tried = Vec::new();
+        let mut asking = tokio::task::JoinSet::new();
         for address in known.into_iter().filter(|a| !a.contains('%')) {
             let key = (address.clone(), self.host.port);
             if tried.contains(&key) {
@@ -179,7 +182,16 @@ impl Connector {
                 Some(self.host.fingerprint),
                 Some(credentials.clone()),
             )?;
-            match client.hello().await {
+            asking.spawn(async move {
+                let hello = client.hello().await;
+                (address, client, hello)
+            });
+        }
+        while let Some(done) = asking.join_next().await {
+            let Ok((address, client, hello)) = done else {
+                continue;
+            };
+            match hello {
                 Ok(hello) => {
                     if hello.desktop_id != self.host.id {
                         continue;
@@ -193,7 +205,7 @@ impl Connector {
                     return Ok(client);
                 }
                 Err(e) if e.status() == Some(401) => return Err(e),
-                // Another refusal (a rate limit, say) or a silent address: the next one may still answer.
+                // Another refusal (a rate limit, say) or a silent address: another may still answer.
                 Err(_) => {}
             }
         }
@@ -345,7 +357,7 @@ impl Sender {
     ) -> Result<ItemState, LinkError> {
         let request = file_request(path, &options)
             .await
-            .map_err(|e| LinkError::Io(e.to_string()))?;
+            .map_err(|e| LinkError::Local(e.to_string()))?;
         let size = request.size.unwrap_or(0) as u64;
         let mut state = self
             .retry(|c| {
@@ -362,7 +374,7 @@ impl Sender {
         let mut restarted = false;
         let mut file = tokio::fs::File::open(path)
             .await
-            .map_err(|e| LinkError::Io(e.to_string()))?;
+            .map_err(|e| LinkError::Local(e.to_string()))?;
         let mut buffer = vec![0u8; self.chunk];
         while !state.done {
             let length = usize::try_from(size.saturating_sub(state.offset))
@@ -370,10 +382,10 @@ impl Sender {
                 .min(self.chunk);
             file.seek(std::io::SeekFrom::Start(state.offset))
                 .await
-                .map_err(|e| LinkError::Io(e.to_string()))?;
+                .map_err(|e| LinkError::Local(e.to_string()))?;
             file.read_exact(&mut buffer[..length])
                 .await
-                .map_err(|e| LinkError::Io(e.to_string()))?;
+                .map_err(|e| LinkError::Local(e.to_string()))?;
             match self.put(&state, &buffer[..length]).await {
                 Ok(next) => state = next,
                 Err(LinkError::Refused {
@@ -433,6 +445,16 @@ impl Sender {
         }
     }
 
+    /// The ids among `ids` (1000 at most) that the host does not have yet, for an app that makes
+    /// each file readable only when it is about to send it.
+    pub async fn gallery_missing(&mut self, ids: &[String]) -> Result<Vec<String>, LinkError> {
+        self.retry(|c| {
+            let ids = ids.to_vec();
+            async move { c.gallery_check(&ids).await }
+        })
+        .await
+    }
+
     /// Sends every asset the host does not have yet, in batches of 1000 ids. An asset that cannot
     /// be read is counted and passed over; a network failure ends the run.
     pub async fn send_gallery(
@@ -459,7 +481,7 @@ impl Sender {
                 match self.send_file(&asset.path, options, progress).await {
                     Ok(state) if state.duplicate == Some(true) => summary.already_there += 1,
                     Ok(_) => summary.sent += 1,
-                    Err(LinkError::Io(_)) if !asset.path.exists() => summary.unreadable += 1,
+                    Err(LinkError::Local(_)) => summary.unreadable += 1,
                     Err(e) => return Err(e),
                 }
             }
