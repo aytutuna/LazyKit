@@ -10,7 +10,7 @@ use lazy_pdf_annots::util;
 use lazy_pdf_forms::{FieldKind, Form};
 use lazy_pdf_syntax::{Dict, Document, EntryKind, Object, ReadError};
 
-use crate::alg::{Hash, oids};
+use crate::alg::{Hash, PublicKey, oids};
 use crate::cert::Certificate;
 use crate::changes;
 use crate::cms::{self, CmsCheck, CmsSignature};
@@ -212,9 +212,6 @@ impl<'a, 'o> Checker<'a, 'o> {
         if cms.digest_oid == oids::SHA1 {
             problems.push(Problem::WeakDigest);
         }
-        if signer.public_key().is_none_or(|k| k.is_weak()) {
-            problems.push(Problem::WeakKey);
-        }
 
         let mut extra: Vec<Certificate> = cms.certificates.clone();
         extra.extend(self.dss.certificates.iter().cloned());
@@ -270,6 +267,9 @@ impl<'a, 'o> Checker<'a, 'o> {
             checked_all &= state == RevocationState::Good;
         }
 
+        if signer.key_ref().is_none_or(PublicKey::is_weak) || weak_keys(&trust.chain) {
+            problems.push(Problem::WeakKey);
+        }
         if weak_chain(&trust.chain) || evidence.weak.get() || self.dss.weak.get() {
             problems.push(Problem::WeakDigest);
         }
@@ -437,6 +437,9 @@ impl<'a, 'o> Checker<'a, 'o> {
         if token.weak || weak_chain(&trust.chain) {
             problems.push(Problem::WeakDigest);
         }
+        if weak_keys(&trust.chain) {
+            problems.push(Problem::WeakKey);
+        }
         Some(token.time)
     }
 
@@ -532,4 +535,11 @@ fn weak_chain(chain: &[Certificate]) -> bool {
     chain
         .iter()
         .any(|c| !c.is_self_issued() && c.signed_weakly())
+}
+
+/// A key anywhere on the path too small to rely on, or one that cannot be read.
+fn weak_keys(chain: &[Certificate]) -> bool {
+    chain
+        .iter()
+        .any(|c| c.key_ref().is_none_or(PublicKey::is_weak))
 }

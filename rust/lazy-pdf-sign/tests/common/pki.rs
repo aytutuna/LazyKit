@@ -28,6 +28,14 @@ pub fn rsa_key(n: usize) -> PrivateKey {
     PrivateKey::from_der(&rsa_keys()[n % 4]).unwrap()
 }
 
+/// A fresh 1024-bit RSA key, the smallest the library makes.
+pub fn small_rsa_key() -> PrivateKey {
+    PrivateKey::Rsa(
+        Box::new(rsa::PrivateKey::new(&mut lazy_pdf_sign::alg::rng(), 1024).unwrap()),
+        RsaScheme::Pkcs1v15,
+    )
+}
+
 pub fn p256_key() -> PrivateKey {
     PrivateKey::P256(
         <p256::ecdsa::SigningKey as p256::elliptic_curve::Generate>::generate_from_rng(

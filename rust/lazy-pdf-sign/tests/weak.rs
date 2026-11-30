@@ -146,3 +146,22 @@ fn a_weak_status_for_one_signature_does_not_mark_the_next() {
         reports[1].problems
     );
 }
+
+#[test]
+fn a_small_key_anywhere_in_the_chain_is_reported() {
+    let run = |root_key: lazy_pdf_sign::alg::PrivateKey| {
+        let root = pki::issue(None, root_key, &pki::Spec::authority("Small Root"));
+        let leaf = pki::issue(Some(&root), pki::rsa_key(2), &pki::Spec::leaf("Ada"));
+        let chain = [root.certificate.clone()];
+        let mut request = SignRequest::new(&leaf.certificate, &leaf.key, SIGNING);
+        request.chain = &chain;
+        let signed = sign(common::plain(), &request);
+        let mut options = VerifyOptions::new(SIGNING + DAY);
+        options.trust_anchors = vec![root.certificate.clone()];
+        verify(&signed, &options).unwrap().remove(0)
+    };
+    let r = run(pki::small_rsa_key());
+    assert!(r.problems.contains(&Problem::WeakKey), "{:?}", r.problems);
+    let r = run(pki::rsa_key(0));
+    assert_eq!(r.verdict, Verdict::Valid, "{:?}", r.problems);
+}
