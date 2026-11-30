@@ -383,9 +383,11 @@ fn build_signed(
         hex[last] = b'>';
         // The placeholders are looked for in the signature object alone: another object of the update may hold the same text.
         let missing = || SignError::Document("The signature placeholders were not written.".into());
-        let (object_start, object_end) = object_span(&file, source_length, signature_number).ok_or_else(missing)?;
+        let (object_start, object_end) =
+            object_span(&file, source_length, signature_number).ok_or_else(missing)?;
         let start = find_from(&file[..object_end], object_start, &hex).ok_or_else(missing)?;
-        let range_at = find_from(&file[..object_end], object_start, BYTE_RANGE_TEXT).ok_or_else(missing)?;
+        let range_at =
+            find_from(&file[..object_end], object_start, BYTE_RANGE_TEXT).ok_or_else(missing)?;
         let end = start + hex.len();
         let range = format!("[0 {start:010} {end:010} {:010}]", file.len() - end);
         file[range_at..range_at + range.len()].copy_from_slice(range.as_bytes());
@@ -418,8 +420,10 @@ fn build_signed(
 
 /// Where object `number` of the update starts and ends, in the bytes of the whole file.
 fn object_span(file: &[u8], from: usize, number: u32) -> Option<(usize, usize)> {
-    let header = format!("
-{number} 0 obj");
+    let header = format!(
+        "
+{number} 0 obj"
+    );
     let at = find_from(file, from.saturating_sub(1), header.as_bytes())?;
     let end = find_from(file, at, b"endobj")?;
     Some((at, end))

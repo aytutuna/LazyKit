@@ -7,6 +7,8 @@ use cipher::{BlockModeDecrypt, BlockModeEncrypt, KeyIvInit};
 use hmac::{Hmac, Mac};
 use rand_core::{OsRng, RngCore};
 use sha2::Digest;
+use std::cell::Cell;
+use zeroize::Zeroizing;
 
 use crate::alg::{Hash, HashSigner, PrivateKey, RsaScheme, oids};
 use crate::asn1::{self, Tlv};
@@ -15,6 +17,9 @@ use crate::cert::{self, Certificate};
 const ITERATIONS: u32 = 100_000;
 /// Bigger counts in a file are refused: the file would make opening it a long job.
 const MAX_ITERATIONS: u32 = 5_000_000;
+/// Key derivation rounds a whole file may ask for, in all its bags and its MAC together; a file that asks for more is refused
+/// before it keeps the reader busy.
+const MAX_TOTAL_WORK: u64 = 4_000_000;
 
 const OID_DATA: &str = oids::DATA;
 const OID_ENCRYPTED_DATA: &str = "1.2.840.113549.1.7.6";
@@ -78,13 +83,14 @@ impl Identity {
             return Err(KeyError::Format);
         }
         let wrapped = a.take().ok_or(KeyError::Format)?;
+        let work = Cell::new(MAX_TOTAL_WORK);
         let safe_bytes = wrapped
             .children()
             .take()
             .and_then(|t| t.octets().map(|o| o.into_owned()))
             .ok_or(KeyError::Format)?;
         if let Some(mac) = r.take_if(asn1::SEQUENCE) {
-            check_mac(mac, &safe_bytes, password)?;
+            check_mac(mac, &safe_bytes, password, &work)?;
         }
 
         let safe = asn1::parse_one(&safe_bytes).ok_or(KeyError::Format)?;
@@ -98,7 +104,7 @@ impl Identity {
             let body = i.take().ok_or(KeyError::Format)?;
             let inner = body.children().take().ok_or(KeyError::Format)?;
             let bags_bytes = match kind.as_str() {
-                OID_DATA => inner.octets().ok_or(KeyError::Format)?.into_owned(),
+                OID_DATA => Zeroizing::new(inner.octets().ok_or(KeyError::Format)?.into_owned()),
                 OID_ENCRYPTED_DATA => {
                     let mut e = inner.children();
                     e.take_if(asn1::INTEGER).ok_or(KeyError::Format)?;
@@ -108,7 +114,7 @@ impl Identity {
                     let alg = c.take_if(asn1::SEQUENCE).ok_or(KeyError::Format)?;
                     let encrypted = c.take().ok_or(KeyError::Format)?;
                     let bytes = encrypted.octets().ok_or(KeyError::Format)?;
-                    decrypt(alg, &bytes, password)?
+                    decrypt(alg, &bytes, password, &work)?
                 }
                 _ => continue,
             };
@@ -135,7 +141,7 @@ impl Identity {
                             .take()
                             .and_then(|t| t.octets().map(|o| o.into_owned()))
                             .ok_or(KeyError::Format)?;
-                        let plain = decrypt(alg, &encrypted, password)?;
+                        let plain = decrypt(alg, &encrypted, password, &work)?;
                         key = Some((
                             PrivateKey::from_der(&plain).ok_or(KeyError::Format)?,
                             local_id,
@@ -177,7 +183,7 @@ impl Identity {
 
     /// The identity as a PKCS#12 file protected by `password`: AES-256 with PBKDF2 and SHA-256, and a SHA-256 MAC.
     pub fn to_pkcs12(&self, password: &str) -> Option<Vec<u8>> {
-        let key_der = self.key.to_pkcs8()?;
+        let key_der = Zeroizing::new(self.key.to_pkcs8()?);
         let local_id = Hash::Sha1.digest(&self.certificate.der);
         let attributes = |name: &str| {
             let utf16: Vec<u8> = name.encode_utf16().flat_map(u16::to_be_bytes).collect();
@@ -260,6 +266,16 @@ impl Identity {
     }
 }
 
+/// Takes `rounds` from the file's allowance of key derivation work.
+fn spend(work: &Cell<u64>, rounds: u32) -> Result<(), KeyError> {
+    let left = work
+        .get()
+        .checked_sub(u64::from(rounds))
+        .ok_or(KeyError::Format)?;
+    work.set(left);
+    Ok(())
+}
+
 fn local_key_id(attributes: Tlv<'_>) -> Vec<u8> {
     let mut r = attributes.children();
     while let Some(Some(attr)) = r.next() {
@@ -277,7 +293,12 @@ fn local_key_id(attributes: Tlv<'_>) -> Vec<u8> {
     Vec::new()
 }
 
-fn check_mac(mac: Tlv<'_>, safe_bytes: &[u8], password: &str) -> Result<(), KeyError> {
+fn check_mac(
+    mac: Tlv<'_>,
+    safe_bytes: &[u8],
+    password: &str,
+    work: &Cell<u64>,
+) -> Result<(), KeyError> {
     let mut m = mac.children();
     let digest_info = m.take_if(asn1::SEQUENCE).ok_or(KeyError::Format)?;
     let salt = m
@@ -305,6 +326,7 @@ fn check_mac(mac: Tlv<'_>, safe_bytes: &[u8], password: &str) -> Result<(), KeyE
     )
     .ok_or_else(|| KeyError::Unsupported("MAC".into()))?;
     let iterations = iterations as u32;
+    spend(work, iterations)?;
     let computed = mac_of(hash, password, &salt, iterations, safe_bytes).ok_or(KeyError::Format)?;
     if crate::cms::ct_eq(&computed, &expected) {
         Ok(())
@@ -345,12 +367,17 @@ fn mac_of(
 }
 
 /// PBES2 or the PKCS#12 3DES encryption, read from an AlgorithmIdentifier.
-fn decrypt(alg: Tlv<'_>, data: &[u8], password: &str) -> Result<Vec<u8>, KeyError> {
+fn decrypt(
+    alg: Tlv<'_>,
+    data: &[u8],
+    password: &str,
+    work: &Cell<u64>,
+) -> Result<Zeroizing<Vec<u8>>, KeyError> {
     let mut a = alg.children();
     let oid = a.take().and_then(|t| t.oid()).ok_or(KeyError::Format)?;
     let params = a.take().ok_or(KeyError::Format)?;
     match oid.as_str() {
-        OID_PBES2 => decrypt_pbes2(params, data, password),
+        OID_PBES2 => decrypt_pbes2(params, data, password, work),
         OID_PBE_SHA1_3DES => {
             let mut p = params.children();
             let salt = p
@@ -364,6 +391,8 @@ fn decrypt(alg: Tlv<'_>, data: &[u8], password: &str) -> Result<Vec<u8>, KeyErro
             if !(1..=i64::from(MAX_ITERATIONS)).contains(&iterations) {
                 return Err(KeyError::Format);
             }
+            // Two derivations: the key and the starting value.
+            spend(work, (iterations as u32).saturating_mul(2))?;
             let key = kdf(Hash::Sha1, password, &salt, KDF_KEY, iterations as u32, 24);
             let iv = kdf(Hash::Sha1, password, &salt, KDF_IV, iterations as u32, 8);
             use cbc01::cipher::{BlockDecryptMut, KeyIvInit as _};
@@ -372,13 +401,19 @@ fn decrypt(alg: Tlv<'_>, data: &[u8], password: &str) -> Result<Vec<u8>, KeyErro
             // A wrong password mostly shows as bad padding, which the MAC has already caught when there is one.
             cipher
                 .decrypt_padded_vec_mut::<cbc01::cipher::block_padding::Pkcs7>(data)
+                .map(Zeroizing::new)
                 .map_err(|_| KeyError::Password)
         }
         other => Err(KeyError::Unsupported(other.to_string())),
     }
 }
 
-fn decrypt_pbes2(params: Tlv<'_>, data: &[u8], password: &str) -> Result<Vec<u8>, KeyError> {
+fn decrypt_pbes2(
+    params: Tlv<'_>,
+    data: &[u8],
+    password: &str,
+    work: &Cell<u64>,
+) -> Result<Zeroizing<Vec<u8>>, KeyError> {
     let mut p = params.children();
     let kdf = p.take_if(asn1::SEQUENCE).ok_or(KeyError::Format)?;
     let scheme = p.take_if(asn1::SEQUENCE).ok_or(KeyError::Format)?;
@@ -426,6 +461,7 @@ fn decrypt_pbes2(params: Tlv<'_>, data: &[u8], password: &str) -> Result<Vec<u8>
     if key_length.is_some_and(|l| l != length as i64) {
         return Err(KeyError::Format);
     }
+    spend(work, iterations as u32)?;
     let key = pbkdf2_key(&prf, password.as_bytes(), &salt, iterations as u32, length)?;
     let plain = if length == 16 {
         cbc::Decryptor::<aes::Aes128>::new_from_slices(&key, &iv)
@@ -436,7 +472,7 @@ fn decrypt_pbes2(params: Tlv<'_>, data: &[u8], password: &str) -> Result<Vec<u8>
             .map_err(|_| KeyError::Format)?
             .decrypt_padded_vec::<Pkcs7>(data)
     };
-    plain.map_err(|_| KeyError::Password)
+    plain.map(Zeroizing::new).map_err(|_| KeyError::Password)
 }
 
 fn pbkdf2_key(
@@ -445,8 +481,8 @@ fn pbkdf2_key(
     salt: &[u8],
     rounds: u32,
     length: usize,
-) -> Result<Vec<u8>, KeyError> {
-    let mut out = vec![0u8; length];
+) -> Result<Zeroizing<Vec<u8>>, KeyError> {
+    let mut out = Zeroizing::new(vec![0u8; length]);
     let ok = match prf {
         OID_HMAC_SHA1 => pbkdf2::pbkdf2::<Hmac<sha1::Sha1>>(password, salt, rounds, &mut out),
         OID_HMAC_SHA256 => pbkdf2::pbkdf2::<Hmac<sha2::Sha256>>(password, salt, rounds, &mut out),
@@ -610,14 +646,22 @@ impl PublicKeyBits {
 }
 
 /// The key derivation of PKCS#12 (RFC 7292 appendix B.2) with the password as a BMPString and its terminator.
-fn kdf(hash: Hash, password: &str, salt: &[u8], id: u8, iterations: u32, length: usize) -> Vec<u8> {
+fn kdf(
+    hash: Hash,
+    password: &str,
+    salt: &[u8],
+    id: u8,
+    iterations: u32,
+    length: usize,
+) -> Zeroizing<Vec<u8>> {
     let (u, v) = match hash {
         Hash::Sha1 => (20, 64),
         Hash::Sha256 => (32, 64),
         Hash::Sha384 => (48, 128),
         Hash::Sha512 => (64, 128),
     };
-    let mut bmp: Vec<u8> = password.encode_utf16().flat_map(u16::to_be_bytes).collect();
+    let mut bmp: Zeroizing<Vec<u8>> =
+        Zeroizing::new(password.encode_utf16().flat_map(u16::to_be_bytes).collect());
     bmp.extend_from_slice(&[0, 0]);
     let repeat = |data: &[u8]| -> Vec<u8> {
         if data.is_empty() {
@@ -651,5 +695,5 @@ fn kdf(hash: Hash, password: &str, salt: &[u8], id: u8, iterations: u32, length:
         }
     }
     out.truncate(length);
-    out
+    Zeroizing::new(out)
 }

@@ -476,7 +476,11 @@ fn a_time_stamp_answer_without_the_nonce_that_was_sent_is_refused() {
     authority.omit_nonce = true;
     let authority = Rc::new(authority);
     let net = Network::default().on_post("http://tsa.test/ts", move |b| Some(authority.respond(b)));
-    let settings = TimestampSettings { transport: &net, url: "http://tsa.test/ts".into(), hash: Hash::Sha256 };
+    let settings = TimestampSettings {
+        transport: &net,
+        url: "http://tsa.test/ts".into(),
+        hash: Hash::Sha256,
+    };
     let mut doc = open(common::plain());
     assert!(add_document_timestamp(&mut doc, &settings).is_err());
 }
@@ -485,14 +489,88 @@ fn a_time_stamp_answer_without_the_nonce_that_was_sent_is_refused() {
 fn text_that_looks_like_the_placeholders_in_another_object_does_not_take_their_place() {
     use lazy_pdf_sign::asn1;
     let _ = asn1::null();
-    let decoy = format!("<</Type /Page /Parent 2 0 R /Decoy ({}) /Decoy2 <{}>>>", "[0 0000000000 0000000000 0000000000]", "0".repeat(2 * 4096 + 2 * 200));
+    let decoy = format!(
+        "<</Type /Page /Parent 2 0 R /Decoy ({}) /Decoy2 <{}>>>",
+        "[0 0000000000 0000000000 0000000000]",
+        "0".repeat(2 * 4096 + 2 * 200)
+    );
     let mut pdf = TestPdf::new();
     pdf.obj(1, "<</Type /Catalog /Pages 2 0 R>>");
-    pdf.obj(2, "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>");
+    pdf.obj(
+        2,
+        "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>",
+    );
     pdf.obj(3, &decoy);
     let id = pki::self_signed("Ada", pki::rsa_key(1));
-    let signed = sign(pdf.finish(), &SignRequest::new(&id.certificate, &id.key, SIGNING));
+    let signed = sign(
+        pdf.finish(),
+        &SignRequest::new(&id.certificate, &id.key, SIGNING),
+    );
     let r = &verify(&signed, &options_for(&id.certificate)).unwrap()[0];
     assert_eq!(r.verdict, Verdict::Valid, "{:?}", r.problems);
-    assert!(String::from_utf8_lossy(&signed).contains("/Decoy ([0 0000000000 0000000000 0000000000])"));
+    assert!(
+        String::from_utf8_lossy(&signed).contains("/Decoy ([0 0000000000 0000000000 0000000000])")
+    );
+}
+
+#[test]
+fn a_pfx_cannot_ask_for_unlimited_key_derivation_across_its_bags() {
+    use cipher::block_padding::Pkcs7;
+    use cipher::{BlockModeEncrypt, KeyIvInit};
+    use hmac::Hmac;
+    use lazy_pdf_sign::asn1;
+    use lazy_pdf_sign::keys::{Identity, KeyError};
+    const ROUNDS: u32 = 1_000_000;
+    let salt = [7u8; 16];
+    let iv = [9u8; 16];
+    let mut key = [0u8; 32];
+    pbkdf2::pbkdf2::<Hmac<sha2::Sha256>>(b"pw", &salt, ROUNDS, &mut key).unwrap();
+    let empty_safe_contents = asn1::seq(&[]);
+    let encrypted = cbc::Encryptor::<aes::Aes256>::new_from_slices(&key, &iv)
+        .unwrap()
+        .encrypt_padded_vec::<Pkcs7>(&empty_safe_contents);
+    let kdf = asn1::seq(&[
+        &asn1::oid("1.2.840.113549.1.5.12"),
+        &asn1::seq(&[
+            &asn1::octet_string(&salt),
+            &asn1::int(i64::from(ROUNDS)),
+            &asn1::seq(&[&asn1::oid("1.2.840.113549.2.9"), &asn1::null()]),
+        ]),
+    ]);
+    let scheme = asn1::seq(&[
+        &asn1::oid("2.16.840.1.101.3.4.1.42"),
+        &asn1::octet_string(&iv),
+    ]);
+    let params = asn1::seq(&[
+        &asn1::oid("1.2.840.113549.1.5.13"),
+        &asn1::seq(&[&kdf, &scheme]),
+    ]);
+    let content = asn1::seq(&[
+        &asn1::oid("1.2.840.113549.1.7.1"),
+        &params,
+        &asn1::tlv(0x80, &encrypted),
+    ]);
+    let encrypted_data = asn1::seq(&[&asn1::int(0), &content]);
+    let one = asn1::seq(&[
+        &asn1::oid("1.2.840.113549.1.7.6"),
+        &asn1::explicit(0, &encrypted_data),
+    ]);
+    let bags: Vec<u8> = (0..40).flat_map(|_| one.clone()).collect();
+    let auth_safe = asn1::tlv(asn1::SEQUENCE, &bags);
+    let auth_info = asn1::seq(&[
+        &asn1::oid("1.2.840.113549.1.7.1"),
+        &asn1::explicit(0, &asn1::octet_string(&auth_safe)),
+    ]);
+    let pfx = asn1::seq(&[&asn1::int(3), &auth_info]);
+    let started = std::time::Instant::now();
+    // Forty bags at a million rounds each would keep the reader busy for minutes; the fifth finds the allowance gone.
+    assert_eq!(
+        Identity::from_pkcs12(&pfx, "pw").err(),
+        Some(KeyError::Format)
+    );
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(20),
+        "{:?}",
+        started.elapsed()
+    );
 }
