@@ -1,0 +1,46 @@
+[package]
+name = "lazy-pdf-edit-fuzz"
+version = "0.0.0"
+edition = "2024"
+license-file = "../../../LICENSE"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+
+[dependencies.lazy-pdf-edit]
+path = ".."
+
+[dependencies.lazy-pdf-annots]
+path = "../../lazy-pdf-annots"
+
+[dependencies.lazy-pdf-embed]
+path = "../../lazy-pdf-embed"
+
+[dependencies.lazy-pdf-fonts]
+path = "../../lazy-pdf-fonts"
+
+[dependencies.lazy-pdf-syntax]
+path = "../../lazy-pdf-syntax"
+
+[dependencies.lazy-pdf-text]
+path = "../../lazy-pdf-text"
+
+[[bin]]
+name = "editor"
+path = "fuzz_targets/editor.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "stamps"
+path = "fuzz_targets/stamps.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
