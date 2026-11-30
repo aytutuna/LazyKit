@@ -64,6 +64,8 @@ pub struct Scan {
     pub paths: usize,
     /// Something under a mark is painted through a soft mask, a pattern, optional content or a Type 3 font.
     pub unhandled: bool,
+    /// A glyph whose ink could not be placed: its outline could not be read whole.
+    pub unknown_ink: bool,
     /// How many times each form or picture (by object number) has something cut out of it.
     pub edited: HashMap<u32, i64>,
     /// Painted items per page-level MCID, and how many of them were removed.
@@ -81,6 +83,7 @@ impl Scan {
             images: 0,
             paths: 0,
             unhandled: false,
+            unknown_ink: false,
             edited: HashMap::new(),
             marked: HashMap::new(),
         }
@@ -190,7 +193,7 @@ impl ContentVisitor for Scan {
             }
             // The embedded program gives no ink for it and the font states no box: where it paints is not known.
             None => {
-                self.unhandled = true;
+                self.unknown_ink = true;
                 self.count(false);
                 return;
             }

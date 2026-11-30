@@ -335,3 +335,34 @@ fn a_glyph_the_embedded_program_lacks_is_not_placed_by_a_box_too_small_to_hold_i
     let done = refused("-100 -1500 3500 2000").unwrap();
     assert!(!content_of(&done.bytes).contains("0000"));
 }
+
+#[test]
+fn a_program_that_does_not_load_is_not_a_font_the_viewer_draws() {
+    let bytes = file_with(
+        b"not a font program at all",
+        "BT /F1 12 Tf 100 700 Td <0001> Tj ET",
+    );
+    let mut doc = open(bytes);
+    let result = apply(
+        &mut doc,
+        &[mark(0, 90.0, 695.0, 300.0, 715.0)],
+        &RedactOptions::default(),
+        None,
+    );
+    match result {
+        Err(RedactError::NotUnderstood { page: 0, reason }) => {
+            assert_eq!(reason, "a glyph's outline could not be read whole")
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn damaged_ink_is_refused_with_its_own_reason() {
+    match through_chain(10) {
+        Err(RedactError::NotUnderstood { reason, .. }) => {
+            assert_eq!(reason, "a glyph's outline could not be read whole")
+        }
+        other => panic!("{other:?}"),
+    }
+}

@@ -594,6 +594,9 @@ fn examine(
     if truncated && why.is_none() {
         why = Some("the page is too long to follow".into());
     }
+    if scan.unknown_ink && why.is_none() {
+        why = Some("a glyph's outline could not be read whole".into());
+    }
     if scan.unhandled && why.is_none() {
         why = Some(
             "something under a mark is painted through a soft mask, a pattern, optional content or a Type 3 font"

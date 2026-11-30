@@ -490,8 +490,12 @@ impl PdfFont {
     /// program's outline with composites resolved. A program with a FontMatrix other than 0.001 is measured both by it
     /// and by the plain 1/1000, since viewers differ on which counts.
     pub fn ink(&self, ch: &FontChar) -> Ink {
-        let Some(program) = self.program.as_ref().filter(|_| self.is_embedded) else {
+        if !self.is_embedded {
             return Ink::NotEmbedded;
+        }
+        // A program the file names but that does not load says nothing of where the ink is.
+        let Some(program) = self.program.as_ref() else {
+            return Ink::Unknown;
         };
         let tt_box = |tt: &TrueTypeFont, outline: Option<Outline>| match outline {
             None => Ink::Unknown,
