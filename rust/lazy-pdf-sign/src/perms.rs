@@ -9,6 +9,42 @@ use lazy_pdf_syntax::{Dict, Document, Object};
 use crate::scan::{self, Found};
 use crate::types::{FieldLock, FieldLockAction};
 
+/// Whether the signature (or time stamp) has a sound byte range and a CMS whose digest and signature check, whoever the
+/// signer is. A permission is only as good as the signature that declares it.
+fn is_sound(file: &[u8], found: &Found) -> bool {
+    let revisions = scan::revisions(file);
+    let Some(ranges) = scan::SignedRanges::check(file, found, &revisions) else {
+        return false;
+    };
+    let Some(cms) = crate::cms::CmsSignature::parse(&ranges.contents) else {
+        return false;
+    };
+    let Some(signer) = cms.find_signer() else {
+        return false;
+    };
+    let digests = std::cell::RefCell::new(std::collections::HashMap::new());
+    cms.signing_certificate_matches(signer)
+        && crate::cms::check(&cms, signer, &|h| {
+            digests
+                .borrow_mut()
+                .entry(h)
+                .or_insert_with(|| ranges.digest(file, h))
+                .clone()
+        }) == crate::cms::CmsCheck::Ok
+}
+
+/// The /DocMDP of the catalog counts only when it names the first signature in the file and that signature checks: a
+/// dictionary anyone can write into /Perms, or a later signature, does not certify the file.
+fn certification_is_real(doc: &mut Document, number: u32) -> bool {
+    let file = doc.source().to_vec();
+    let mut found = scan::find_signatures(&file);
+    found.sort_by_key(|f| f.offset);
+    match found.first() {
+        Some(first) => first.number == number && is_sound(&file, first),
+        None => false,
+    }
+}
+
 /// The access permission in force for a signature: 0 for a file that is not certified. The second value says whether
 /// the signature is the certification itself.
 pub fn doc_mdp_level(doc: &mut Document, signature_number: u32) -> (i64, bool) {
@@ -27,6 +63,9 @@ pub fn doc_mdp_level(doc: &mut Document, signature_number: u32) -> (i64, bool) {
     let Some(signature) = doc.get(reference.number).and_then(|o| o.as_dict().cloned()) else {
         return (0, false);
     };
+    if !certification_is_real(doc, reference.number) {
+        return (0, false);
+    }
     let mut level = 2;
     if let Some(references) = util::array(doc, &signature, "Reference") {
         for item in references {
