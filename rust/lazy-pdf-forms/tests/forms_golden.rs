@@ -4,14 +4,16 @@
 mod common;
 
 use common::{escape_text, golden, latin_text};
+use lazy_pdf_annots::border::BorderStyle;
 use lazy_pdf_annots::numfmt::shortest;
 use lazy_pdf_forms::csv;
 use lazy_pdf_forms::functions::{self, number_text, parse_number};
+use lazy_pdf_forms::model::flag;
 use lazy_pdf_forms::script::{self, Arg, FormCall};
-use lazy_pdf_forms::{Form, FormError};
-use lazy_pdf_syntax::{Dict, Document, Object};
+use lazy_pdf_forms::{FieldKind, FieldOption, FieldSpec, Form, FormError};
+use lazy_pdf_syntax::{Dict, Document, Object, Rect};
 
-const PENDING: [&str; 1] = ["author"];
+const PENDING: [&str; 0] = [];
 
 fn arg(value: &Arg) -> String {
     match value {
@@ -289,9 +291,123 @@ fn detect(rest: &str) -> Vec<String> {
         .collect()
 }
 
+fn author() -> Vec<String> {
+    let mut pdf = common::pdf::TestPdf::new();
+    pdf.obj(1, "<</Type /Catalog /Pages 2 0 R>>");
+    pdf.obj(
+        2,
+        "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>",
+    );
+    pdf.obj(3, "<</Type /Page /Parent 2 0 R>>");
+    let mut doc = common::fixtures::open(pdf.finish());
+    let mut form = Form::read(&mut doc);
+    let mut y = 700.0;
+    let mut next = || {
+        y -= 40.0;
+        Rect::new(50.0, y, 250.0, y + 30.0)
+    };
+    let option = |export: &str, display: &str| FieldOption {
+        export: export.into(),
+        display: display.into(),
+    };
+    let add = |form: &mut Form, doc: &mut Document, spec: FieldSpec| {
+        form.add_field(doc, &spec).unwrap();
+    };
+
+    let mut spec = FieldSpec::new(FieldKind::Text, "t", 0, next());
+    spec.flags = flag::MULTILINE;
+    spec.value = Some("one two three four five six seven eight nine ten".into());
+    spec.alignment = 1;
+    spec.border_style = BorderStyle::Dashed;
+    add(&mut form, &mut doc, spec);
+    let mut spec = FieldSpec::new(FieldKind::Text, "comb", 0, next());
+    spec.max_length = 8;
+    spec.flags = flag::COMB;
+    spec.value = Some("123".into());
+    spec.alignment = 2;
+    add(&mut form, &mut doc, spec);
+    let mut spec = FieldSpec::new(FieldKind::Text, "pw", 0, next());
+    spec.flags = flag::PASSWORD;
+    spec.value = Some("secret".into());
+    spec.background = Some(vec![1.0, 1.0, 0.8]);
+    spec.border_style = BorderStyle::Beveled;
+    spec.border_width = 2.0;
+    add(&mut form, &mut doc, spec);
+    let mut spec = FieldSpec::new(
+        FieldKind::Text,
+        "turned",
+        0,
+        Rect::new(50.0, 100.0, 80.0, 250.0),
+    );
+    spec.rotation = 90;
+    spec.value = Some("sideways".into());
+    spec.font_size = 10.0;
+    spec.text_color = vec![1.0, 0.0, 0.0];
+    spec.border_style = BorderStyle::Underline;
+    add(&mut form, &mut doc, spec);
+    let mut spec = FieldSpec::new(FieldKind::CheckBox, "c", 0, next());
+    spec.export_value = Some("On".into());
+    spec.value = Some("On".into());
+    spec.caption = Some("8".into());
+    add(&mut form, &mut doc, spec);
+    let mut spec = FieldSpec::new(FieldKind::CheckBox, "diamond", 0, next());
+    spec.value = Some("Yes".into());
+    spec.caption = Some("u".into());
+    spec.border_style = BorderStyle::Inset;
+    add(&mut form, &mut doc, spec);
+    let mut spec = FieldSpec::new(FieldKind::CheckBox, "star", 0, next());
+    spec.value = Some("Yes".into());
+    spec.caption = Some("H".into());
+    spec.background = Some(vec![0.9]);
+    add(&mut form, &mut doc, spec);
+    let mut spec = FieldSpec::new(FieldKind::CheckBox, "dingbat", 0, next());
+    spec.value = Some("Yes".into());
+    spec.caption = Some("3".into());
+    add(&mut form, &mut doc, spec);
+    let mut spec = FieldSpec::new(FieldKind::Radio, "r", 0, next());
+    spec.export_value = Some("one".into());
+    spec.value = Some("one".into());
+    add(&mut form, &mut doc, spec);
+    let radio = form.find_all("r")[0];
+    form.add_widget(
+        &mut doc,
+        radio,
+        0,
+        Rect::new(300.0, 100.0, 314.0, 114.0),
+        Some("two"),
+    )
+    .unwrap();
+    let mut spec = FieldSpec::new(FieldKind::PushButton, "go", 0, next());
+    spec.caption = Some("Send".into());
+    spec.background = Some(vec![0.8]);
+    spec.border_style = BorderStyle::Beveled;
+    add(&mut form, &mut doc, spec);
+    let mut spec = FieldSpec::new(FieldKind::ComboBox, "combo", 0, next());
+    spec.options = vec![option("a", "a"), option("b", "Bee")];
+    spec.value = Some("Bee".into());
+    spec.default_value = Some("a".into());
+    add(&mut form, &mut doc, spec);
+    let mut spec = FieldSpec::new(FieldKind::ListBox, "list", 0, next());
+    spec.options = vec![option("x", "x"), option("y", "y"), option("z", "z")];
+    spec.flags = flag::MULTI_SELECT;
+    spec.value = Some("x; z".into());
+    add(&mut form, &mut doc, spec);
+    add(
+        &mut form,
+        &mut doc,
+        FieldSpec::new(FieldKind::Signature, "sig", 0, next()),
+    );
+    let mut spec = FieldSpec::new(FieldKind::Text, "group.child", 0, next());
+    spec.value = Some("nested".into());
+    spec.tooltip = Some("tip".into());
+    add(&mut form, &mut doc, spec);
+    dump(&form, &mut doc, None)
+}
+
 fn run(op: &str, rest: &str) -> Vec<String> {
     match op {
         "detect" => detect(rest),
+        "author" => author(),
         "style" => style(),
         "flatten" => flatten(),
         "export" => export(),
@@ -410,7 +526,7 @@ fn the_script_and_function_ops_are_the_golden_file() {
         assert_eq!(&run(op, rest), expected, "{command}");
         checked += 1;
     }
-    assert_eq!(checked, 129);
+    assert_eq!(checked, 130);
 }
 
 // The fuzzer starts from the standard form; the file is made here so that it follows the fixture.

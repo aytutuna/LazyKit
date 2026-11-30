@@ -1279,6 +1279,7 @@ dependencies = [
  "lazy-pdf-embed",
  "lazy-pdf-filters",
  "lazy-pdf-fonts",
+ "lazy-pdf-forms",
  "lazy-pdf-syntax",
  "lazy-pdf-text",
 ]

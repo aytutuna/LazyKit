@@ -51,9 +51,9 @@ pub struct FillResult {
 /// A name, the text to set and the choices of a list (one of the two is used).
 type Entry = (String, Option<String>, Option<Vec<String>>);
 
-struct Change {
-    field: usize,
-    values: Vec<String>,
+pub(crate) struct Change {
+    pub(crate) field: usize,
+    pub(crate) values: Vec<String>,
 }
 
 pub struct Calculation {
@@ -61,7 +61,7 @@ pub struct Calculation {
     pub not_run: Vec<FormScript>,
 }
 
-enum FontPlan {
+pub(crate) enum FontPlan {
     Keep(FormFont),
     /// A font chosen for the texts, to be written into the file; `had_current` says the form had a font of that name
     /// that could not show them.
@@ -83,7 +83,7 @@ pub fn font_key(field: &Field) -> String {
         .unwrap_or_else(|| "Helv".into())
 }
 
-fn parts(field: &Field, text: Option<&str>) -> Vec<String> {
+pub(crate) fn parts(field: &Field, text: Option<&str>) -> Vec<String> {
     match text {
         None => Vec::new(),
         Some(t) if field.kind == FieldKind::ListBox && field.has(flag::MULTI_SELECT) => t
@@ -138,7 +138,7 @@ fn state_for(field: &Field, value: &str, reset: bool) -> Option<String> {
     matches!(word.as_str(), "no" | "off" | "false" | "0").then(|| "Off".into())
 }
 
-fn prepare(form: &Form, index: usize, values: &[String], reset: bool) -> Option<Change> {
+pub(crate) fn prepare(form: &Form, index: usize, values: &[String], reset: bool) -> Option<Change> {
     let field = &form.fields[index];
     field.number?;
     let mut first = values.first().cloned().unwrap_or_default();
@@ -550,7 +550,7 @@ impl Form {
     // Decides, without touching the document, how each font name the fields use is served: kept when it shows all the
     // text, or a font chosen for it that is written into the file afterwards. Text no font can be had for fails here,
     // before anything is changed.
-    fn plan_fonts(
+    pub(crate) fn plan_fonts(
         &self,
         doc: &mut Document,
         needs: &[(String, Vec<String>)],
@@ -651,7 +651,7 @@ impl Form {
         Ok(result)
     }
 
-    fn commit(
+    pub(crate) fn commit(
         &mut self,
         doc: &mut Document,
         plan: Vec<Change>,

@@ -16,7 +16,9 @@
 //! - A comb field with more than 1000 cells is drawn as one line of text, without dividers.
 //! - Permissions: `Form::can_fill` and `can_annotate` believe /Perms over /P when they disagree (R6), and read the
 //!   fill bit (bit 9) only from revision 3 on, where the reference reads it from any revision.
-//! - Authoring fields (`AddField` and the rest of the reference's author calls), button actions, FDF import and
+//! - Authoring is `add_field` and `add_widget`. Text no font can be had for is refused before anything is added (the
+//!   reference adds the field first), and an /AcroForm written inside the catalog moves to an object of its own when a
+//!   field is added. Moving, resizing, removing and renaming fields, flags, options and button actions, FDF import and
 //!   reading blanks from the pixels of a scanned page are not ported yet.
 //! - Dates are read by a fixed list of patterns that stands for .NET's exact and loose parsers; a text only the loose
 //!   parser accepts (other layouts, other cultures) reads as no date.
@@ -26,6 +28,7 @@
 //! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
 
 pub mod appearance;
+pub mod author;
 pub mod csv;
 pub mod data;
 mod dates;
@@ -39,5 +42,6 @@ pub mod scripts;
 pub mod style;
 mod text;
 
+pub use author::{AuthorError, FieldSpec};
 pub use fill::{FillResult, FormError};
 pub use model::{Field, FieldKind, FieldOption, Form, Widget};

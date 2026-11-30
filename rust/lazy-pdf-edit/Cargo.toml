@@ -15,3 +15,4 @@ lazy-pdf-annots = { path = "../lazy-pdf-annots" }
 
 [dev-dependencies]
 lazy-pdf-filters = { path = "../lazy-pdf-filters" }
+lazy-pdf-forms = { path = "../lazy-pdf-forms" }
