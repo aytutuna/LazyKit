@@ -54,7 +54,7 @@ async function accessToken(env: Cloudflare.Env): Promise<string> {
 }
 
 async function call(env: Cloudflare.Env, path: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(`${API}/${path}`, { ...init, headers: { Authorization: `Bearer ${await accessToken(env)}` }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  return fetch(`${API}/${path}`, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${await accessToken(env)}` }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
 }
 
 // The parts of purchases.subscriptionsv2 the check reads.
@@ -122,16 +122,24 @@ export async function verifyGoogle(env: Cloudflare.Env, raw: string, accountToke
 export async function acknowledgeGoogle(env: Cloudflare.Env, raw: string): Promise<void> {
   const r = readReceipt(env, raw);
   const s = await fetchSubscription(env, r.packageName, r.purchaseToken);
-  if (!s || s.acknowledgementState !== "ACKNOWLEDGEMENT_STATE_PENDING") return;
+  if (s) await acknowledgePending(env, r.packageName, r.purchaseToken, s);
+}
+
+const ACKNOWLEDGED = "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED";
+
+async function acknowledgePending(env: Cloudflare.Env, pkg: string, token: string, s: Subscription): Promise<void> {
+  if (s.acknowledgementState !== "ACKNOWLEDGEMENT_STATE_PENDING") return;
   const productId = s.lineItems?.find((l) => l.productId && productOf(env, l.productId))?.productId;
   if (!productId) return;
-  const res = await call(env, `${encodeURIComponent(r.packageName)}/purchases/subscriptions/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(r.purchaseToken)}:acknowledge`, {
+  const res = await call(env, `${encodeURIComponent(pkg)}/purchases/subscriptions/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(token)}:acknowledge`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: "{}",
   });
-  // 400 means it was acknowledged in the meantime.
-  if (!res.ok && res.status !== 400) throw new Error(`Android Publisher API answered ${res.status} to an acknowledgement`);
+  if (res.ok) return;
+  // A 400 is also what Google answers to a request it cannot read, so it counts as done only when the record says so.
+  if (res.status === 400 && (await fetchSubscription(env, pkg, token))?.acknowledgementState === ACKNOWLEDGED) return;
+  throw new Error(`Android Publisher API answered ${res.status} to an acknowledgement`);
 }
 
 const claimsOf = (s: string): Record<string, unknown> => {
@@ -174,6 +182,8 @@ interface Developer {
 }
 
 const SUBSCRIPTION_REVOKED = 12;
+// RECOVERED, RENEWED, RESTARTED
+const RENEWALS = new Set([1, 2, 7]);
 const SUBSCRIPTION_PRODUCT = 1;
 
 // A real-time developer notification, pushed by Pub/Sub. What it says is not taken as it stands: the purchase is
@@ -200,5 +210,8 @@ export async function googleNotification(env: Cloudflare.Env, body: string, auth
   const sold = s.lineItems?.some((l) => l.productId && productOf(env, l.productId));
   if (!sold) return nothing;
   if (voided || sub?.notificationType === SUBSCRIPTION_REVOKED) return { purchase: token, kind: "revoked" };
+  // Safety net for an acknowledgement that failed when the app sent its receipt: a renewal can only be of a
+  // purchase that was bound long ago, so it is safe here and not on the first purchase's notice.
+  if (sub?.notificationType !== undefined && RENEWALS.has(sub.notificationType) && standing(env, s)) await acknowledgePending(env, pkg, token, s);
   return { purchase: token, kind: "renewed", until: standing(env, s)?.until };
 }

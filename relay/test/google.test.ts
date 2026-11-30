@@ -18,7 +18,7 @@ const kit = await jwtKit();
 let E: Cloudflare.Env;
 let rsa: CryptoKeyPair;
 let n = 0;
-let calls: { url: string; method: string; auth: string; body: string }[];
+let calls: { url: string; method: string; auth: string; body: string; headers: Record<string, string> }[];
 let routes: (url: string, method: string) => Response | undefined;
 
 const iso = (t: number) => new Date(t).toISOString();
@@ -54,7 +54,7 @@ beforeEach(async () => {
     const url = String(input instanceof Request ? input.url : input);
     const method = init?.method ?? "GET";
     const auth = String((init?.headers as Record<string, string> | undefined)?.Authorization ?? "");
-    calls.push({ url, method, auth, body: String(init?.body ?? "") });
+    calls.push({ url, method, auth, body: String(init?.body ?? ""), headers: (init?.headers ?? {}) as Record<string, string> });
     if (url === "https://oauth2.googleapis.com/token") return Response.json({ access_token: "ya29.token", expires_in: 3599 });
     return routes(url, method) ?? new Response("unexpected", { status: 500 });
   });
@@ -160,7 +160,10 @@ describe("acknowledging a purchase", () => {
     routes = (url, method) => (url === GET ? Response.json(sub({ acknowledgementState: "ACKNOWLEDGEMENT_STATE_PENDING" })) : url === ACK && method === "POST" ? new Response(null, { status: 204 }) : undefined);
     await acknowledgeGoogle(E, receipt());
     expect(calls.filter((c) => c.url === ACK)).toHaveLength(1);
-    expect(calls.find((c) => c.url === ACK)!.auth).toBe("Bearer ya29.token");
+    const ack = calls.find((c) => c.url === ACK)!;
+    expect(ack.auth).toBe("Bearer ya29.token");
+    expect(ack.headers["Content-Type"]).toBe("application/json");
+    expect(ack.body).toBe("{}");
   });
 
   it("leaves one that is already acknowledged alone", async () => {
@@ -169,10 +172,18 @@ describe("acknowledging a purchase", () => {
     expect(calls.some((c) => c.method === "POST" && c.url !== "https://oauth2.googleapis.com/token")).toBe(false);
   });
 
-  it("accepts Google saying it was acknowledged meanwhile, and fails on other answers", async () => {
+  it("accepts a 400 only when the record then says acknowledged", async () => {
+    let gets = 0;
     const pending = sub({ acknowledgementState: "ACKNOWLEDGEMENT_STATE_PENDING" });
-    routes = (url, method) => (url === GET ? Response.json(pending) : url === ACK && method === "POST" ? new Response("done", { status: 400 }) : undefined);
+    routes = (url, method) => (url === GET ? Response.json(++gets === 1 ? pending : sub()) : url === ACK && method === "POST" ? new Response("done", { status: 400 }) : undefined);
     await acknowledgeGoogle(E, receipt());
+    expect(gets).toBe(2);
+  });
+
+  it("fails on a 400 for another reason, and on other answers", async () => {
+    const pending = sub({ acknowledgementState: "ACKNOWLEDGEMENT_STATE_PENDING" });
+    routes = (url, method) => (url === GET ? Response.json(pending) : url === ACK && method === "POST" ? new Response("bad request", { status: 400 }) : undefined);
+    await expect(acknowledgeGoogle(E, receipt())).rejects.toThrow(/400 to an acknowledgement/);
     routes = (url, method) => (url === GET ? Response.json(pending) : url === ACK && method === "POST" ? new Response("no", { status: 503 }) : undefined);
     await expect(acknowledgeGoogle(E, receipt())).rejects.toThrow(/503 to an acknowledgement/);
   });
@@ -189,6 +200,15 @@ describe("Google Play real-time developer notifications", () => {
     routes = serves(sub({ lineItems: [{ productId: "com.alazy.alazy.plan.monthly", expiryTime: iso(t) }] }));
     expect(await googleNotification(E, renewal(2), await push())).toEqual({ purchase: purchaseToken, kind: "renewed", until: t });
     expect(calls.some((c) => c.url === GET)).toBe(true);
+  });
+
+  it("acknowledges a pending purchase when a renewal notice arrives, but not on the first purchase's notice", async () => {
+    const pending = sub({ acknowledgementState: "ACKNOWLEDGEMENT_STATE_PENDING" });
+    routes = (url, method) => (url === GET ? Response.json(pending) : url === ACK && method === "POST" ? new Response(null, { status: 204 }) : undefined);
+    await googleNotification(E, renewal(4), await push());
+    expect(calls.some((c) => c.url === ACK)).toBe(false);
+    await googleNotification(E, renewal(2), await push());
+    expect(calls.filter((c) => c.url === ACK)).toHaveLength(1);
   });
 
   it("gives no time to a purchase that is no longer paid", async () => {
