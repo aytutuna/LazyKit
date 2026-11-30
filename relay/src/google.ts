@@ -234,8 +234,10 @@ export async function googleNotification(env: Cloudflare.Env, body: string, auth
     if (s.subscriptionState === "SUBSCRIPTION_STATE_EXPIRED" && (!voided || (await isVoided(env, pkg, token)))) return { purchase: token, kind: "revoked", id };
     return { purchase: token, kind: "renewed", until: standing(env, s)?.until, id };
   }
-  // Safety net for an acknowledgement that failed when the app sent its receipt: a renewal can only be of a
-  // purchase that was bound long ago, so it is safe here and not on the first purchase's notice.
+  // A renewal notice acknowledges a purchase whose first acknowledgement failed. The first purchase's own notice
+  // does not: nothing here knows the account token belongs to a real account, and acknowledging a purchase that
+  // never gets bound would stop Google refunding it. The app covers the first three days by posting its pending
+  // purchases again on launch.
   if (sub?.notificationType !== undefined && RENEWALS.has(sub.notificationType) && standing(env, s)) await acknowledgePending(env, pkg, token, s);
   return { purchase: token, kind: "renewed", until: standing(env, s)?.until, id };
 }
