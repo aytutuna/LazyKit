@@ -72,19 +72,34 @@ pub fn verify(
             include_annotations: true,
         };
         let text = TextPage::create(&mut doc, page, &options);
-        let mut inside = String::new();
+        let mut inside: HashMap<char, i64> = HashMap::new();
         for c in &text.chars {
             let corners = geometry::quad_corners(&c.quad);
             if m.areas.iter().any(|a| geometry::glyph_meets(&corners, a)) {
-                inside.extend(c.text.chars().filter(|x| !x.is_whitespace()));
+                for ch in c.text.chars().filter(|x| !x.is_whitespace()) {
+                    *inside.entry(ch).or_insert(0) += 1;
+                }
             }
         }
-        let mut sorted = shown.clone();
-        sorted.sort_by_key(|t| std::cmp::Reverse(t.len()));
-        for t in &sorted {
-            inside = inside.replace(t.as_str(), "");
+        // The overlay text is what the cover draws; the order the text layer reads it in (a line of mixed directions)
+        // does not matter, only that the characters inside are those of the overlay, as many times over as it is drawn.
+        for t in &shown {
+            let mut once: HashMap<char, i64> = HashMap::new();
+            for ch in t.chars() {
+                *once.entry(ch).or_insert(0) += 1;
+            }
+            while once
+                .iter()
+                .all(|(ch, n)| inside.get(ch).is_some_and(|have| have >= n))
+            {
+                for (ch, n) in &once {
+                    if let Some(have) = inside.get_mut(ch) {
+                        *have -= n;
+                    }
+                }
+            }
         }
-        if !inside.is_empty() {
+        if inside.values().any(|n| *n > 0) {
             v.problems.push(format!(
                 "Text is still inside a mark on page {}.",
                 m.page + 1
