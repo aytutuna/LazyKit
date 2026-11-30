@@ -212,7 +212,7 @@ fn text_in_a_form_is_refused_and_a_page_with_too_many_operations_is_not_edited()
     assert!(!result.done);
     assert_eq!(dump(&mut doc), before);
 
-    let mut doc = page_with(&"q\n".repeat(2_000_002));
+    let mut doc = page_with(&"q\n".repeat(200_002));
     let result = editor.replace_text(&mut doc, 0, TextRange::new(0, 1), "x");
     assert!(!result.done);
     let area = Rect::new(0.0, 0.0, 99.0, 99.0);
@@ -249,4 +249,23 @@ fn hostile_content_does_not_panic() {
         let _ = editor.add_text_box(&mut doc, 0, area, "abc", &TextBoxStyle::default());
         assert!(doc.save_incremental().is_ok(), "{content}");
     }
+}
+
+#[test]
+fn a_page_over_the_byte_cap_is_refused_before_anything_is_scanned() {
+    let editor = PageEditor::new(None);
+    let mut doc = page_with(&format!("%{}\nBT ET", " ".repeat(17 << 20)));
+    let before = dump(&mut doc);
+    let result = editor.replace_text(&mut doc, 0, TextRange::new(0, 1), "x");
+    assert_eq!(
+        result.problem.as_deref(),
+        Some("The page is too large to change.")
+    );
+    let area = Rect::new(0.0, 0.0, 99.0, 99.0);
+    assert!(
+        !editor
+            .add_text_box(&mut doc, 0, area, "a", &TextBoxStyle::default())
+            .done
+    );
+    assert_eq!(dump(&mut doc), before);
 }

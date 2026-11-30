@@ -14,7 +14,7 @@
 //! - The page editor changes text in the page's own content stream. Text inside a form XObject, twins (a glyph drawn
 //!   again at the same place), font, size and colour changes, paragraphs, alignment and line spacing, and pictures and
 //!   paths are not ported; a whole TrueType font in the file takes no characters it has not used (the new text goes in
-//!   a stand-in font instead). A page of more than two million operations is not edited.
+//!   a stand-in font instead). A page of more than 200,000 operations or 16 MB of content is not edited.
 //!
 //! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
 

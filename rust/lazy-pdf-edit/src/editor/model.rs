@@ -14,8 +14,11 @@ use lazy_pdf_text::{TextPage, TextPageOptions, TextQuad, TextRange};
 use super::batch::Conflict;
 use super::states::OpStates;
 
-/// More operations than this on a page are not edited.
-const MAX_OPERATIONS: usize = 2_000_000;
+/// More operations than this on a page are not edited: the scan keeps state for each of them.
+const MAX_OPERATIONS: usize = 200_000;
+
+/// A page whose content is longer than this is not edited either, whatever its operation count.
+const MAX_CONTENT_BYTES: usize = 16 << 20;
 
 /// The page's content as one piece, with its operations and the state before each.
 pub struct PageUnit {
@@ -27,6 +30,9 @@ pub struct PageUnit {
 impl PageUnit {
     pub fn read(doc: &mut Document, page: &Page) -> Result<PageUnit, Conflict> {
         let data = page.contents(doc);
+        if data.len() > MAX_CONTENT_BYTES {
+            return Err(Conflict::new("The page is too large to change."));
+        }
         let ops = parse_content_limited(&data, MAX_OPERATIONS)
             .map_err(|_| Conflict::new("The page has too many operations to change."))?;
         let states = OpStates::scan(&ops);
