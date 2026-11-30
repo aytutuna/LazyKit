@@ -161,6 +161,12 @@ impl EditBatch {
         page: &Page,
         unit: &PageUnit,
     ) -> Result<(), Conflict> {
+        // A string or operation the page never finishes would swallow what is added after it, so it is cut off.
+        if !self.appended.is_empty()
+            && let Some(from) = crate::resources::unfinished_tail(&unit.data)
+        {
+            self.replace(from, unit.data.len(), Vec::new());
+        }
         let splices = self.compile()?;
         let parts = read_parts(doc, page);
         let groups = plan_groups(&parts, &splices, unit.data.len())?;

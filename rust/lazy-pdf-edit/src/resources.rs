@@ -70,3 +70,22 @@ pub fn add(
 ) -> String {
     util::add_resource(doc, resources, category, value, prefix)
 }
+
+/// Where the unfinished end of a content stream starts: a string, array or operands that no operator closes would
+/// swallow whatever is joined after the stream. None when the stream ends after a complete operation (white space and
+/// comments may follow).
+pub fn unfinished_tail(data: &[u8]) -> Option<usize> {
+    let end = lazy_pdf_fonts::parse_content(data)
+        .last()
+        .map_or(0, |o| o.end);
+    let end = end.min(data.len());
+    let mut at = end;
+    for line in data[end..].split_inclusive(|&b| b == b'\n' || b == b'\r') {
+        let text = line.trim_ascii_start();
+        if !(text.is_empty() || text.starts_with(b"%")) {
+            return Some(at);
+        }
+        at += line.len();
+    }
+    None
+}

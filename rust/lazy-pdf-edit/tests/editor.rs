@@ -269,3 +269,15 @@ fn a_page_over_the_byte_cap_is_refused_before_anything_is_scanned() {
     );
     assert_eq!(dump(&mut doc), before);
 }
+
+#[test]
+fn a_text_box_is_drawn_on_a_page_that_ends_inside_a_string() {
+    let editor = PageEditor::new(None);
+    let mut doc = page_with("BT /F1 12 Tf 50 700 Td (Hello) Tj (never closed");
+    let area = Rect::new(50.0, 100.0, 250.0, 200.0);
+    let result = editor.add_text_box(&mut doc, 0, area, "Added", &TextBoxStyle::default());
+    assert!(result.done, "{result:?}");
+    let mut again = commit(&mut doc);
+    let text = all_text(&mut again, &editor);
+    assert!(text.contains("Hello") && text.contains("Added"), "{text}");
+}

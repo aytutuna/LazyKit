@@ -281,6 +281,8 @@ pub enum StampError {
     NeedsContent,
     /// The file has no object numbers left.
     Full,
+    /// A page's content ends inside a string or an operation, which would swallow the stamp.
+    Unfinished(usize),
     /// The file's permissions do not let the user change its contents.
     Permission,
 }
@@ -422,6 +424,9 @@ impl<'a> Stamper<'a> {
             return Err(StampError::NeedsContent);
         }
         let targets = targets(doc, spec.pages.as_deref());
+        if !spec.behind {
+            check_ends(doc, &targets)?;
+        }
         let font = if targets.is_empty() {
             None
         } else {
@@ -579,6 +584,7 @@ impl<'a> Stamper<'a> {
     ) -> Result<StampRun, StampError> {
         permitted(doc)?;
         let targets = targets(doc, spec.pages.as_deref());
+        check_ends(doc, &targets)?;
         let page_count = doc.pages().len() as i64;
         let mut slots: Vec<(usize, Vec<String>)> = Vec::new();
         for &index in &targets {
@@ -802,6 +808,17 @@ fn opacity(doc: &mut Document, opacity: f64) -> Result<Option<lazy_pdf_syntax::R
     state.insert("CA", level.clone());
     state.insert("ca", level);
     Ok(Some(doc.add(Object::Dict(state))?))
+}
+
+fn check_ends(doc: &mut Document, targets: &[usize]) -> Result<(), StampError> {
+    let pages = doc.pages();
+    for &index in targets {
+        let data = pages[index].contents(doc);
+        if crate::resources::unfinished_tail(&data).is_some() {
+            return Err(StampError::Unfinished(index));
+        }
+    }
+    Ok(())
 }
 
 fn targets(doc: &mut Document, pages: Option<&[usize]>) -> Vec<usize> {

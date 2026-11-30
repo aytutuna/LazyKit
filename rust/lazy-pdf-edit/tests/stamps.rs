@@ -180,3 +180,30 @@ fn hostile_content_and_bounds_do_not_panic() {
     );
     assert!(doc.save_incremental().is_ok());
 }
+
+#[test]
+fn a_page_that_ends_inside_a_string_is_refused_for_a_front_stamp_and_not_changed() {
+    let mut doc = page_with("BT /F1 12 Tf (never closed");
+    let before = dump(&mut doc);
+    let stamper = Stamper::new(None);
+    assert_eq!(
+        stamper.add_watermark(&mut doc, &mark("X")).err(),
+        Some(StampError::Unfinished(0))
+    );
+    let header = HeaderFooterSpec {
+        footer: HeaderFooterBand::new("", "x", ""),
+        ..HeaderFooterSpec::default()
+    };
+    assert_eq!(
+        stamper.add_header_footer(&mut doc, &header).err(),
+        Some(StampError::Unfinished(0))
+    );
+    assert_eq!(dump(&mut doc), before);
+    // A stamp behind the page is a stream of its own in front of it.
+    let mut behind = mark("X");
+    behind.behind = true;
+    assert!(stamper.add_watermark(&mut doc, &behind).is_ok());
+    // Comments and white space after the last operation are not unfinished.
+    let mut fine = page_with("0 0 1 1 re f\n% done\n  ");
+    assert!(stamper.add_watermark(&mut fine, &mark("X")).is_ok());
+}
