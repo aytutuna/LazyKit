@@ -37,7 +37,9 @@ pub struct ServerOptions {
     /// The whole time that dropping may take, however slowly the client sends.
     pub discard_timeout: Duration,
     /// Which peers are answered (others are closed before TLS); every peer when `None`.
-    pub allow_peer: Option<Arc<dyn Fn(IpAddr) -> bool + Send + Sync>>,
+    /// Whether to serve a peer, given its address and the local address it connected to (which says which
+    /// interface it came in on).
+    pub allow_peer: Option<Arc<dyn Fn(IpAddr, IpAddr) -> bool + Send + Sync>>,
     /// When stopping, how long requests already being served may take to finish before they are cut off.
     pub stop_grace: Duration,
 }
@@ -175,6 +177,7 @@ async fn accept_loop(
         // The peer as one address whether it came as IPv4 or as an IPv4-mapped IPv6 one.
         let peer = normalize(from.ip());
         let remote = peer;
+        let local = tcp.local_addr().map_or(peer, |a| normalize(a.ip()));
         // The caps come first, so a flood is turned away without asking the app's check each time.
         let slot = {
             let mut held = connections.lock().unwrap_or_else(|e| e.into_inner());
@@ -196,7 +199,7 @@ async fn accept_loop(
         // The app's check runs outside the lock, and a callback that panics refuses that peer,
         // nothing more. A refused peer gives its slot back as it is dropped.
         let allowed = options.allow_peer.as_ref().is_none_or(|allow| {
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| allow(peer))).unwrap_or(false)
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| allow(peer, local))).unwrap_or(false)
         }) && !limiter.is_blocked(peer, clock());
         if !allowed {
             continue;

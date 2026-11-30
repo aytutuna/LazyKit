@@ -94,7 +94,7 @@ pub trait SendPlatform: Send + Sync {
     /// The addresses of this device now, for `hello`.
     fn addresses(&self) -> Vec<String>;
     /// Whether a peer is on the network the link serves.
-    fn allow_peer(&self, address: String) -> bool;
+    fn allow_peer(&self, address: String, local: String) -> bool;
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -427,7 +427,9 @@ impl SendHost {
         config.addresses = Arc::new(move || on.addresses());
         let on = platform;
         config.options.allow_peer =
-            Some(Arc::new(move |address| on.allow_peer(address.to_string())));
+            Some(Arc::new(move |address, local| {
+                on.allow_peer(address.to_string(), local.to_string())
+            }));
         config.events = Arc::new(Events(events));
         let inner = Host::open(config).await.map_err(invalid)?;
         Ok(Arc::new(Self {
@@ -1067,7 +1069,7 @@ mod tests {
             vec!["127.0.0.1".into()]
         }
 
-        fn allow_peer(&self, _address: String) -> bool {
+        fn allow_peer(&self, _address: String, _local: String) -> bool {
             true
         }
     }

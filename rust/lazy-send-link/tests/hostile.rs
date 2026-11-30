@@ -196,7 +196,7 @@ async fn a_peer_holds_at_most_six_connections_and_a_silent_one_is_dropped() {
 async fn a_peer_that_is_not_on_the_network_is_closed_before_tls() {
     let dir = Temp::new("peer");
     let mut config = config(dir.path(), Arc::new(Events::default()));
-    config.options.allow_peer = Some(Arc::new(|address| address.to_string() != "127.0.0.1"));
+    config.options.allow_peer = Some(Arc::new(|address, _| address.to_string() != "127.0.0.1"));
     let host = Host::open(config).await.unwrap();
     let port = host
         .start(0, Some("127.0.0.1".parse().unwrap()))
@@ -370,7 +370,7 @@ async fn the_peer_check_sees_one_form_of_the_address_and_a_panic_in_it_refuses_o
     let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
     let first = Arc::new(std::sync::atomic::AtomicBool::new(true));
     let (log, once) = (seen.clone(), first.clone());
-    config.options.allow_peer = Some(Arc::new(move |address| {
+    config.options.allow_peer = Some(Arc::new(move |address, _| {
         log.lock().unwrap().push(address.to_string());
         assert!(
             !once.swap(false, std::sync::atomic::Ordering::SeqCst),
@@ -410,7 +410,7 @@ async fn a_flood_is_turned_away_before_the_peer_check_is_asked() {
     let mut config = config(dir.path(), Arc::new(Events::default()));
     let asked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let counter = asked.clone();
-    config.options.allow_peer = Some(Arc::new(move |_| {
+    config.options.allow_peer = Some(Arc::new(move |_, _| {
         counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         true
     }));
@@ -429,5 +429,19 @@ async fn a_flood_is_turned_away_before_the_peer_check_is_asked() {
     }
     assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 6);
     drop(held);
+    host.stop().await;
+}
+
+#[tokio::test]
+async fn the_check_is_told_which_local_address_the_peer_came_in_on() {
+    let dir = Temp::new("local");
+    let mut config = config(dir.path(), Arc::new(Events::default()));
+    config.options.allow_peer = Some(Arc::new(|_, local| local.to_string() != "127.0.0.1"));
+    let host = Host::open(config).await.unwrap();
+    let port = host
+        .start(0, Some("127.0.0.1".parse().unwrap()))
+        .await
+        .unwrap();
+    assert!(connect(port, host.fingerprint()).await.is_err());
     host.stop().await;
 }
