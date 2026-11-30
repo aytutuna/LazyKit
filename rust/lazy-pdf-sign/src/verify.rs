@@ -186,6 +186,8 @@ impl<'a, 'o> Checker<'a, 'o> {
             return fail(report, Verdict::Broken, Problem::BadSignature);
         }
 
+        // What the file's data says is judged per signature; weakness found for an earlier one does not carry over.
+        self.dss.weak.set(false);
         let mut problems: Vec<Problem> = Vec::new();
         let digests: std::cell::RefCell<HashMap<Hash, Vec<u8>>> =
             std::cell::RefCell::new(HashMap::new());

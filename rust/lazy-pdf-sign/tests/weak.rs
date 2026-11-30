@@ -82,3 +82,67 @@ fn a_status_signed_with_sha1_is_flagged() {
         assert_eq!(data.weak.get(), weak);
     }
 }
+
+#[test]
+fn a_weak_status_for_one_signature_does_not_mark_the_next() {
+    use common::services::Network;
+    use lazy_pdf_sign::dss;
+    use lazy_pdf_syntax::Rect;
+    let root = pki::issue(None, pki::rsa_key(0), &pki::Spec::authority("Weak Root"));
+    let first = pki::issue(
+        Some(&root),
+        pki::rsa_key(1),
+        &pki::Spec {
+            ocsp: Some("http://ocsp.test/first"),
+            ..pki::Spec::leaf("First Signer")
+        },
+    );
+    let second = pki::issue(
+        Some(&root),
+        pki::rsa_key(2),
+        &pki::Spec {
+            serial: 6,
+            ..pki::Spec::leaf("Second Signer")
+        },
+    );
+    let mut pdf = common::form();
+    for (i, id) in [&first, &second].into_iter().enumerate() {
+        let mut request = SignRequest::new(&id.certificate, &id.key, SIGNING);
+        request.field_name = Some(format!("Sig{i}"));
+        request.rect = Some(Rect {
+            left: 50.0,
+            bottom: 300.0 - 60.0 * i as f64,
+            right: 250.0,
+            top: 340.0 - 60.0 * i as f64,
+        });
+        pdf = sign(pdf, &request);
+    }
+    let status = ocsp_response_signed(
+        &first.certificate,
+        &root,
+        None,
+        SIGNING + 10,
+        SIGNING + 10,
+        Some(SIGNING + 3 * DAY),
+        Hash::Sha1,
+    );
+    let net = Network::default().on_post("http://ocsp.test/first", move |_| Some(status.clone()));
+    let mut doc = common::open(pdf);
+    let numbers = dss::signature_numbers(&mut doc);
+    let anchors = [root.certificate.clone()];
+    let with_data =
+        dss::add_validation_data(&mut doc, &net, SIGNING + 20, &anchors, &numbers).unwrap();
+    let mut options = VerifyOptions::new(SIGNING + DAY);
+    options.trust_anchors = anchors.to_vec();
+    let reports = verify(&with_data, &options).unwrap();
+    assert!(
+        reports[0].problems.contains(&Problem::WeakDigest),
+        "{:?}",
+        reports[0].problems
+    );
+    assert!(
+        !reports[1].problems.contains(&Problem::WeakDigest),
+        "{:?}",
+        reports[1].problems
+    );
+}
