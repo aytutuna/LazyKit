@@ -6,14 +6,15 @@ mod common;
 use common::{blocks, golden, show, unescape};
 use lazy_pdf_annots::annotation::{AnnotationType, LineEnding};
 use lazy_pdf_annots::default_appearance as da;
+use lazy_pdf_annots::flatten;
 use lazy_pdf_annots::pdf_date::PdfDate;
 use lazy_pdf_annots::rich::{self, TextFormat};
 use lazy_pdf_annots::text_box::Fonts;
 use lazy_pdf_annots::writer::{self, FreeTextStyle, Info, Style};
 use lazy_pdf_syntax::{Document, Number, Object};
 
-const PENDING: [&str; 9] = [
-    "edit", "comments", "flatten", "fdf", "export", "xfdf", "attach", "layers", "facts",
+const PENDING: [&str; 8] = [
+    "edit", "comments", "fdf", "export", "xfdf", "attach", "layers", "facts",
 ];
 
 // The appearances that need file specifications.
@@ -97,6 +98,14 @@ fn quad(l: f64, b: f64, r: f64, t: f64) -> [f64; 8] {
 }
 
 fn dump(doc: &mut Document, from: u32) -> Vec<String> {
+    dump_with(doc, from, true)
+}
+
+fn dump_raw(doc: &mut Document, from: u32) -> Vec<String> {
+    dump_with(doc, from, false)
+}
+
+fn dump_with(doc: &mut Document, from: u32, hide_names: bool) -> Vec<String> {
     let mut out = Vec::new();
     for number in doc.object_numbers().into_iter().filter(|n| *n >= from) {
         let value = doc.get(number);
@@ -109,7 +118,7 @@ fn dump(doc: &mut Document, from: u32) -> Vec<String> {
             None => "null".to_string(),
             Some(Object::Dict(d)) => {
                 let mut copy = d.clone();
-                if copy.contains_key("NM") && copy.contains_key("Subtype") {
+                if hide_names && copy.contains_key("NM") && copy.contains_key("Subtype") {
                     copy.insert(
                         "NM",
                         Object::String(lazy_pdf_annots::pdf_text::to_object("nm")),
@@ -122,6 +131,89 @@ fn dump(doc: &mut Document, from: u32) -> Vec<String> {
         out.push(format!("{number}: {text}"));
     }
     out
+}
+
+// A page with the appearances of every kind, written by hand so that nothing in it is random.
+fn appearances(rotate: &str) -> Document {
+    let mut pdf = common::pdf::TestPdf::new();
+    pdf.obj(1, "<</Type /Catalog /Pages 2 0 R>>");
+    pdf.obj(
+        2,
+        "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>",
+    );
+    pdf.obj(
+        3,
+        &format!("<</Type /Page /Parent 2 0 R /Annots [40 0 R 41 0 R 42 0 R 43 0 R 44 0 R 45 0 R 46 0 R 47 0 R 48 0 R 49 0 R] /Contents 4 0 R {rotate}>>"),
+    );
+    pdf.stream(
+        4,
+        "",
+        b"0.5 0 0 0.5 0 0 cm 1 0 0 rg q BT /F1 20 Tf 100 100 Td (Page) Tj ET",
+    );
+    pdf.stream(30, "/Subtype /Form /BBox [0 0 50 50]", b"0 0 50 50 re f");
+    pdf.stream(
+        31,
+        "/Subtype /Form /BBox [0 0 10 20] /Matrix [0 1 -1 0 0 0]",
+        b"0 0 10 20 re f",
+    );
+    pdf.stream(32, "/BBox [0 0 20 20]", b"0 0 20 20 re f");
+    pdf.obj(
+        40,
+        "<</Subtype /Square /Rect [10 10 60 60] /NM (a) /AP <</N 30 0 R>>>>",
+    );
+    pdf.obj(
+        41,
+        "<</Subtype /Stamp /Rect [100 100 300 150] /NM (b) /AP <</N 31 0 R>> /F 4>>",
+    );
+    pdf.obj(
+        42,
+        "<</Subtype /Text /Rect [200 200 220 220] /NM (c) /AP <</N 32 0 R>> /F 20 /Popup 43 0 R>>",
+    );
+    pdf.obj(
+        43,
+        "<</Subtype /Popup /Rect [230 200 330 300] /Parent 42 0 R>>",
+    );
+    pdf.obj(
+        44,
+        "<</Subtype /Text /Rect [200 200 220 220] /IRT 42 0 R /NM (d) /AP <</N 32 0 R>>>>",
+    );
+    pdf.obj(
+        45,
+        "<</Subtype /Widget /Rect [300 300 320 320] /AS /On /AP <</N <</On 32 0 R /Off 30 0 R>>>>>>",
+    );
+    pdf.obj(46, "<</Subtype /Link /Rect [0 0 5 5] /AP <</N 30 0 R>>>>");
+    pdf.obj(
+        47,
+        "<</Subtype /Square /Rect [0 0 50 50] /F 2 /AP <</N 30 0 R>>>>",
+    );
+    pdf.obj(48, "<</Subtype /Square /Rect [0 0 50 50]>>");
+    pdf.obj(
+        49,
+        "<</Subtype /Square /Rect [70 70 90 90] /AP <</N 30 0 R>> /OC 50 0 R>>",
+    );
+    pdf.obj(50, "<</Type /OCG /Name (hidden)>>");
+    Document::open(pdf.finish(), Box::new(lazy_pdf_fonts::StandardFilters)).unwrap()
+}
+
+fn flatten(rest: &str) -> Vec<String> {
+    let mut doc = appearances(if rest == "rotated" { "/Rotate 90" } else { "" });
+    let page = doc.pages()[0].clone();
+    let only = |kinds: &[AnnotationType]| {
+        let kinds: Vec<AnnotationType> = kinds.to_vec();
+        move |a: &lazy_pdf_annots::annotation::Annotation| kinds.contains(&a.kind)
+    };
+    let count = match rest {
+        "widgets" => flatten::flatten(&mut doc, &page, &only(&[AnnotationType::Widget])),
+        "links" => flatten::flatten(
+            &mut doc,
+            &page,
+            &only(&[AnnotationType::Link, AnnotationType::Square]),
+        ),
+        _ => flatten::flatten_all(&mut doc, None),
+    };
+    let mut lines = vec![format!("count {count}")];
+    lines.extend(dump_raw(&mut doc, 3));
+    lines
 }
 
 fn styled(f: impl FnOnce(&mut Style)) -> Style {
@@ -458,6 +550,7 @@ fn ap(name: &str) -> Option<Vec<String>> {
 fn run(op: &str, rest: &str) -> Vec<String> {
     match op {
         "ap" => ap(rest).unwrap_or_default(),
+        "flatten" => flatten(rest),
         "rich" => vec![show(&rich::to_plain(&utf8(rest)))],
         "css" => format_lines(&TextFormat::default().with_css(Some(&utf8(rest)))),
         "da" => {
@@ -498,5 +591,5 @@ fn the_text_ops_are_the_golden_file() {
         assert_eq!(run(op, rest), expected, "{command}");
         checked += 1;
     }
-    assert_eq!(checked, 82);
+    assert_eq!(checked, 86);
 }

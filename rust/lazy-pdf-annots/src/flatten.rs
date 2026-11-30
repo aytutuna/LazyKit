@@ -1,13 +1,12 @@
 //! Burns annotation appearances into the page content (ISO 32000-1 12.5.5) and takes the annotations out of the
 //! page. Hidden annotations and those marked NoView have no appearance on screen and are left alone, as are
 //! annotations without an appearance stream.
-//!
-//! An annotation that must stay upright on a turned page (NoRotate) is placed like any other for now.
 
 use std::collections::HashSet;
 
-use lazy_pdf_fonts::{ContentWriter, parse_content};
+use lazy_pdf_fonts::{ContentWriter, Matrix, parse_content};
 use lazy_pdf_syntax::{Dict, Document, Object, Page, Rect, Ref, Stream};
+use lazy_pdf_text::PageGeometry;
 
 use crate::annotation::{self, Annotation, AnnotationType, flags};
 use crate::util;
@@ -126,6 +125,41 @@ fn placement(doc: &mut Document, form: &Stream, rect: &Rect) -> [f64; 6] {
     ]
 }
 
+// NoRotate (12.5.3): the appearance stays upright on the shown page, at its natural size, with the corner of the
+// rectangle that is shown top left kept where it is.
+fn upright(doc: &mut Document, form: &Stream, rect: &Rect, page: &Page) -> [f64; 6] {
+    let bbox = form
+        .dict
+        .get("BBox")
+        .and_then(|b| doc.rect(b))
+        .unwrap_or(Rect::new(0.0, 0.0, rect.width(), rect.height()));
+    let m = numbers6(doc, form);
+    let matrix = Matrix::new(m[0], m[1], m[2], m[3], m[4], m[5]);
+    let natural = matrix.transform_rect(&bbox);
+    let geometry = PageGeometry::new(&page.crop_box(doc), page.rotate(doc), page.user_unit(doc));
+    let anchor = geometry.rect_to_display(rect);
+    let unit = page.user_unit(doc);
+    let at = |u: f64, v: f64| {
+        geometry.to_user(
+            anchor.x + (u - natural.left) * unit,
+            anchor.y + (natural.top - v) * unit,
+        )
+    };
+    let origin = at(natural.left, natural.bottom);
+    let right = at(natural.left + 1.0, natural.bottom);
+    let up = at(natural.left, natural.bottom + 1.0);
+    let (a, b) = (right.0 - origin.0, right.1 - origin.1);
+    let (c, d) = (up.0 - origin.0, up.1 - origin.1);
+    [
+        a,
+        b,
+        c,
+        d,
+        origin.0 - a * natural.left - c * natural.bottom,
+        origin.1 - b * natural.left - d * natural.bottom,
+    ]
+}
+
 // The page's own /Resources dictionary, made if the page has none: an inherited one is copied onto the page first
 // (ISO 32000-1 7.8.3), so adding to it leaves the other pages alone.
 fn page_resources(doc: &mut Document, page: &Page, page_dict: &Dict) -> (Dict, Option<u32>) {
@@ -213,7 +247,13 @@ pub fn flatten(doc: &mut Document, page: &Page, include: &dyn Fn(&Annotation) ->
             });
         }
         let name = forms.add(Object::Ref(d.form), "Fm");
-        content.paint_placed(&name, placement(doc, &d.stream, &d.annotation.rect));
+        let turned = d.annotation.has(flags::NO_ROTATE) && page.rotate(doc) != 0;
+        let matrix = if turned {
+            upright(doc, &d.stream, &d.annotation.rect, page)
+        } else {
+            placement(doc, &d.stream, &d.annotation.rect)
+        };
+        content.paint_placed(&name, matrix);
     }
     forms.finish(doc, &mut resources);
     match holder {

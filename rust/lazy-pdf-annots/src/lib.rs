@@ -6,10 +6,10 @@
 //!   stamps are made with fonts from the caller's font source (`text_box::Fonts`); text no Standard 14 font shows is
 //!   set in an embedded font. Text with Arabic-script letters is refused (`NoFont`, the file untouched) until the
 //!   shaping slice joins them. A CFF font is embedded whole, as in forms.
-//! - Editing what exists (move, resize, recolour, contents), comment lists, layers, attachments and document facts.
+//! - Editing what exists (move, resize, recolour, contents), comment lists, layers, attachments and document facts
+//!   are not ported yet (the annotations golden runs 86 of its 116 cases).
 //! - FDF reading, annotation export and import, and XFDF in both directions; `fdf` writes the fields only.
 //! - The squiggly line draws at most 200000 steps over all its quads (the reference limits each quad only).
-//! - A flattened annotation with NoRotate on a turned page is placed like any other, not kept upright.
 //! - Objects that are direct dictionaries inside their holder (an annotation written in place in /Annots) are read but
 //!   not changed or flattened, since nothing names them.
 //!
