@@ -1,7 +1,7 @@
 //! Painting a cover over marked areas: the fill, the overlay text and the page written again. THIS IS NOT REDACTION.
 //! Nothing is taken out of a page's content, so only pages that have none are painted; a marked page with content,
 //! annotations or anything else to remove is refused (`CoverError::NeedsRemoval`). Removing the text, pictures and
-//! shapes under a mark is the content rewriter's job (R14); until it exists nothing may offer this as Redact.
+//! shapes under a mark is `redact`'s job; nothing may offer this as Redact.
 
 use std::sync::Arc;
 

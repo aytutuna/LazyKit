@@ -31,13 +31,15 @@
 //!   line, and tidies positions and matrices left by text that is emptied.
 //! - XMP: a packet that holds removed text (when `change_metadata` is on), thumbnails, history or what a page was made
 //!   from, or that cannot be read, is emptied; the reference edits the XML and replaces the text only.
-//! - The check of the output searches attachments as bytes; a container it cannot see into is listed in `unchecked`
-//!   (the reference opens zip and gzip files and earlier revisions of attached PDFs).
+//! - The check of the output reads attachments as the reference does (text, zip and gzip files read strictly, every
+//!   revision of an attached PDF, at most two levels deep); what it cannot account for is listed in `unchecked`, and the
+//!   24 files of the reference's attachment golden end as found, not checked or clean exactly as they do there.
 //! - The report does not list the removed text.
 //!
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 mod annots;
+mod archive;
 mod geometry;
 mod image;
 mod metadata;

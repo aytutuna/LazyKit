@@ -10,6 +10,7 @@ use lazy_pdf_fonts::{StandardFilters, parse_content};
 use lazy_pdf_syntax::{Dict, Document, Object, ReadError, Security, SecurityOpener};
 use lazy_pdf_text::{TextPage, TextPageOptions};
 
+use super::archive;
 use super::geometry::{self, MarkArea};
 use super::metadata::{OBJECT_DEPTH, is_free_text, name_text};
 use super::reach;
@@ -212,6 +213,36 @@ fn look_for_strings(doc: &mut Document, strings: &[&String], v: &mut Verificatio
     if needles.is_empty() {
         return;
     }
+    search(doc, &needles, 0, v);
+}
+
+const MAX_NESTED: usize = 2;
+const MAX_REVISIONS: usize = 8;
+
+// Formats that are packed and not opened here, whatever stream holds them.
+const UNOPENED: [&[u8]; 9] = [
+    b"BZh",
+    b"\xFD7zXZ\0",
+    b"7z\xBC\xAF",
+    b"Rar!",
+    b"\x28\xB5\x2F\xFD",
+    b"\x04\x22\x4D\x18",
+    b"\x1F\x9D",
+    b"LZIP",
+    b"MSCF",
+];
+
+/// Whether the data is something `attached_holds` opens or knows it cannot, wherever it is held.
+fn is_container(data: &[u8]) -> bool {
+    archive::has_zip_signature(data)
+        || data.starts_with(&[0x1F, 0x8B])
+        || UNOPENED.iter().any(|m| data.starts_with(m))
+        || data[..data.len().min(1024)]
+            .windows(5)
+            .any(|w| w == b"%PDF-")
+}
+
+fn search(doc: &mut Document, needles: &Needles, nested: usize, v: &mut Verification) {
     let pages = doc.pages();
     let mut content: HashSet<u32> = HashSet::new();
     for page in pages.iter() {
@@ -229,6 +260,22 @@ fn look_for_strings(doc: &mut Document, strings: &[&String], v: &mut Verificatio
                 if let Object::Ref(r) = item {
                     content.insert(r.number);
                 }
+            }
+        }
+    }
+    // A page of an attached file is read as a viewer would, with its own fonts.
+    if nested > 0 {
+        for page in pages.iter() {
+            let text = TextPage::create(doc, page, &TextPageOptions::default());
+            if text.is_truncated {
+                v.unchecked.push(format!(
+                    "page {} could not be read, so it was not checked.",
+                    page.index + 1
+                ));
+            }
+            if needles.find(text.text().as_bytes()) {
+                v.problems
+                    .push(format!("Removed text is still in page {}.", page.index + 1));
             }
         }
     }
@@ -270,7 +317,15 @@ fn look_for_strings(doc: &mut Document, strings: &[&String], v: &mut Verificatio
         let Some(value) = doc.get(n) else {
             continue;
         };
-        let where_ = format!("object {n}");
+        let in_attachment = files.contains(&n)
+            || matches!(&*value, Object::Stream(s) if matches!(s.dict.get("Type"), Some(Object::Name(t)) if t.is("EmbeddedFile")));
+        let place = if in_attachment {
+            format!("an attached file (object {n})")
+        } else if nested == 0 {
+            format!("object {n}")
+        } else {
+            format!("object {n} of an attached file")
+        };
         let dict_object;
         let object = match &*value {
             Object::Stream(s) => {
@@ -279,7 +334,7 @@ fn look_for_strings(doc: &mut Document, strings: &[&String], v: &mut Verificatio
             }
             other => other,
         };
-        let mut found = holds(object, &needles, 0);
+        let mut found = holds(object, needles, 0);
         let mut unread = false;
         if !found && let Object::Stream(stream) = &*value {
             let subtype = match stream.dict.get("Subtype") {
@@ -288,7 +343,8 @@ fn look_for_strings(doc: &mut Document, strings: &[&String], v: &mut Verificatio
             };
             let attached = files.contains(&n)
                 || matches!(stream.dict.get("Type"), Some(Object::Name(t)) if t.is("EmbeddedFile"));
-            if !programs.contains(&n) && subtype != "Image" {
+            let binary = stream.dict.contains_key("N") || stream.dict.contains_key("Length1");
+            if !programs.contains(&n) && subtype != "Image" && !binary {
                 let is_content = content.contains(&n)
                     || subtype == "Form"
                     || stream.dict.contains_key("PatternType");
@@ -300,20 +356,20 @@ fn look_for_strings(doc: &mut Document, strings: &[&String], v: &mut Verificatio
                     }
                 };
                 found = if is_content {
-                    operands_hold(&data, &needles, &mut unread)
-                } else if attached {
-                    attached_holds(&data, &needles, &mut unread)
+                    operands_hold(&data, needles, &mut unread)
+                } else if attached || is_container(&data) {
+                    attached_holds(&data, needles, nested, &mut unread)
                 } else {
-                    needles.find(&data) || packet_holds(&data, &needles)
+                    needles.find(&data) || packet_holds(&data, needles)
                 };
             }
         }
         if found {
             v.problems
-                .push(format!("Removed text is still in {where_}."));
+                .push(format!("Removed text is still in {place}."));
         } else if unread {
             v.unchecked.push(format!(
-                "{where_} could not be opened, so it was not checked."
+                "{place} could not be opened, so it was not checked."
             ));
         }
     }
@@ -341,17 +397,88 @@ fn operands_hold(data: &[u8], needles: &Needles, _unread: &mut bool) -> bool {
     false
 }
 
-// Text is searched as it is. A container the byte search cannot see into, and a file that is not plain text, is not
-// known to be clean, whatever its size.
-fn attached_holds(data: &[u8], needles: &Needles, unread: &mut bool) -> bool {
+// Text a reader sees as it is: no byte that a text file does not hold. Compressed and encrypted data has such bytes in
+// the first few dozen.
+fn is_plain(data: &[u8]) -> bool {
+    data.iter()
+        .all(|&b| !(b < 9 || b == 11 || (14..32).contains(&b) || b == 127))
+}
+
+// An attachment can wrap the original in a container the byte search cannot see into. It counts as checked only when
+// everything in it is read: text is searched as it is, a zip or gzip file is read whole and strictly, wherever the zip
+// starts, and a PDF is read in every revision. Compressed data, a format not opened here and a file that is not plain
+// text are not known to be clean, whatever their size, and nor is a container deeper than is followed.
+fn attached_holds(data: &[u8], needles: &Needles, nested: usize, unread: &mut bool) -> bool {
     if needles.find(data) {
         return true;
     }
-    let plain = data
-        .iter()
-        .all(|&b| !(b < 9 || matches!(b, 11) || (14..32).contains(&b) || b == 127));
-    if !plain {
+    let zip = archive::has_zip_signature(data);
+    let gzip = data.starts_with(&[0x1F, 0x8B]);
+    let pdf = !zip
+        && data[..data.len().min(1024)]
+            .windows(5)
+            .any(|w| w == b"%PDF-");
+    if nested >= MAX_NESTED {
+        *unread |= !is_plain(data);
+        return false;
+    }
+    if zip || gzip {
+        let entries = if zip {
+            archive::unzip(data, MAX_STREAM)
+        } else {
+            archive::gunzip(data, MAX_STREAM).map(|joined| vec![joined])
+        };
+        let Some(entries) = entries else {
+            *unread = true;
+            return false;
+        };
+        return entries
+            .iter()
+            .any(|e| attached_holds(e, needles, nested + 1, unread));
+    }
+    if pdf {
+        return revisions_hold(data, needles, nested, unread);
+    }
+    *unread |= !is_plain(data);
+    false
+}
+
+// The newest revision of a PDF is what a reader opens; the ones before it are in the same bytes, and a file cut after
+// an earlier end-of-file marker is a PDF that shows what the later ones took out. Each is read, and one that does not
+// read counts as unread.
+fn revisions_hold(data: &[u8], needles: &Needles, nested: usize, unread: &mut bool) -> bool {
+    let mut ends: Vec<usize> = Vec::new();
+    let mut from = 0;
+    while let Some(at) = data[from..].windows(5).position(|w| w == b"%%EOF") {
+        let mut end = from + at + 5;
+        from = end;
+        while end < data.len() && matches!(data[end], 10 | 13) {
+            end += 1;
+        }
+        if end < data.len() {
+            ends.push(end);
+        }
+    }
+    if ends.len() > MAX_REVISIONS {
         *unread = true;
+        ends.truncate(MAX_REVISIONS);
+    }
+    let mut parts: Vec<&[u8]> = ends.iter().map(|&e| &data[..e]).collect();
+    parts.push(data);
+    for part in parts {
+        match Document::open(part.to_vec(), Box::new(StandardFilters)) {
+            Ok(mut inner) => {
+                let mut found = Verification::default();
+                search(&mut inner, needles, nested + 1, &mut found);
+                if !found.problems.is_empty() {
+                    return true;
+                }
+                if !found.unchecked.is_empty() {
+                    *unread = true;
+                }
+            }
+            Err(_) => *unread = true,
+        }
     }
     false
 }

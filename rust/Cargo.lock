@@ -1285,6 +1285,7 @@ dependencies = [
  "lazy-pdf-syntax",
  "lazy-pdf-text",
  "miniz_oxide",
+ "sha2 0.10.9",
 ]
 
 [[package]]

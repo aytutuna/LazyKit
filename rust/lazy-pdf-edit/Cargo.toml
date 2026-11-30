@@ -19,6 +19,7 @@ getrandom = "0.4"
 lazy-pdf-filters = { path = "../lazy-pdf-filters" }
 lazy-pdf-forms = { path = "../lazy-pdf-forms" }
 lazy-pdf-crypt = { path = "../lazy-pdf-crypt" }
+sha2 = "0.10"
 
 # The browser has random bytes but, for the file, no clock this crate may read.
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
