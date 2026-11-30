@@ -345,7 +345,7 @@ fn a_program_that_does_not_load_is_not_a_font_the_viewer_draws() {
     let mut doc = open(bytes);
     let result = apply(
         &mut doc,
-        &[mark(0, 90.0, 695.0, 300.0, 715.0)],
+        &[mark(0, 130.0, 695.0, 150.0, 715.0)],
         &RedactOptions::default(),
         None,
     );
@@ -353,7 +353,7 @@ fn a_program_that_does_not_load_is_not_a_font_the_viewer_draws() {
         Err(RedactError::NotUnderstood { page: 0, reason }) => {
             assert_eq!(reason, "a glyph's outline could not be read whole")
         }
-        other => panic!("{other:?}"),
+        other => panic!("not refused: {}", other.is_ok()),
     }
 }
 
@@ -363,6 +363,6 @@ fn damaged_ink_is_refused_with_its_own_reason() {
         Err(RedactError::NotUnderstood { reason, .. }) => {
             assert_eq!(reason, "a glyph's outline could not be read whole")
         }
-        other => panic!("{other:?}"),
+        other => panic!("not refused: {}", other.is_ok()),
     }
 }
