@@ -318,28 +318,48 @@ impl Sender {
 
     // The request is built once, so a retry after a lost answer carries the same send id and the host adds nothing twice.
     pub async fn send_text(&mut self, text: &str, clip: bool) -> Result<ItemState, LinkError> {
-        let request = ItemRequest {
-            kind: proto::KIND_TEXT.into(),
-            text: Some(text.into()),
-            send_id: Some(proto::new_send_id()),
-            clip: clip.then_some(true),
-            ..Default::default()
-        };
-        self.retry(|c| {
-            let request = request.clone();
-            async move { c.post_item(&request).await }
-        })
-        .await
+        self.send_text_as(text, clip, None).await
     }
 
     pub async fn send_link(&mut self, url: &str, clip: bool) -> Result<ItemState, LinkError> {
+        self.send_link_as(url, clip, None).await
+    }
+
+    /// `send_text` under a send id the app chose, kept with its row: sending the same row again after a restart carries the same id, so
+    /// a first try that did land is not stored twice. A send id that is not one is refused as invalid by the host.
+    pub async fn send_text_as(
+        &mut self,
+        text: &str,
+        clip: bool,
+        send_id: Option<&str>,
+    ) -> Result<ItemState, LinkError> {
         let request = ItemRequest {
-            kind: proto::KIND_LINK.into(),
-            url: Some(url.into()),
-            send_id: Some(proto::new_send_id()),
+            kind: proto::KIND_TEXT.into(),
+            text: Some(text.into()),
+            send_id: Some(send_id.map_or_else(proto::new_send_id, str::to_string)),
             clip: clip.then_some(true),
             ..Default::default()
         };
+        self.post_note(request).await
+    }
+
+    pub async fn send_link_as(
+        &mut self,
+        url: &str,
+        clip: bool,
+        send_id: Option<&str>,
+    ) -> Result<ItemState, LinkError> {
+        let request = ItemRequest {
+            kind: proto::KIND_LINK.into(),
+            url: Some(url.into()),
+            send_id: Some(send_id.map_or_else(proto::new_send_id, str::to_string)),
+            clip: clip.then_some(true),
+            ..Default::default()
+        };
+        self.post_note(request).await
+    }
+
+    async fn post_note(&mut self, request: ItemRequest) -> Result<ItemState, LinkError> {
         self.retry(|c| {
             let request = request.clone();
             async move { c.post_item(&request).await }
