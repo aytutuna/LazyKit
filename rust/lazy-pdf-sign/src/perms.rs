@@ -9,9 +9,19 @@ use lazy_pdf_syntax::{Dict, Document, Object};
 use crate::scan::{self, Found};
 use crate::types::{FieldLock, FieldLockAction};
 
+thread_local! {
+    static SOUND_CHECKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many times this thread has checked a signature for soundness; tests count them.
+pub fn sound_checks() -> usize {
+    SOUND_CHECKS.with(std::cell::Cell::get)
+}
+
 /// Whether the signature (or time stamp) has a sound byte range and a CMS whose digest and signature check, whoever the
 /// signer is. A permission is only as good as the signature that declares it.
 fn is_sound(file: &[u8], found: &Found) -> bool {
+    SOUND_CHECKS.with(|c| c.set(c.get() + 1));
     let revisions = scan::revisions(file);
     let Some(ranges) = scan::SignedRanges::check(file, found, &revisions) else {
         return false;

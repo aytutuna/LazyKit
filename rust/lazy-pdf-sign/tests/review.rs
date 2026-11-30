@@ -688,3 +688,52 @@ fn the_dss_a_signature_file_writes_in_the_catalog_counts_as_the_catalog_revision
     assert_eq!(all.len(), 2);
     assert_eq!(lazy_pdf_sign::dss::last_revision(&mut doc, &all), 2);
 }
+
+#[test]
+fn the_certification_is_judged_once_however_many_signatures_a_file_has() {
+    let mut pdf = common::form();
+    let people: Vec<_> = (0..4)
+        .map(|i| pki::self_signed(&format!("Signer {i}"), pki::rsa_key(i)))
+        .collect();
+    for (i, id) in people.iter().enumerate() {
+        let mut request = SignRequest::new(&id.certificate, &id.key, SIGNING + i as i64);
+        request.field_name = Some(format!("Sig{i}"));
+        request.rect = Some(Rect {
+            left: 50.0,
+            bottom: 300.0 - 60.0 * i as f64,
+            right: 250.0,
+            top: 340.0 - 60.0 * i as f64,
+        });
+        pdf = sign(pdf, &request);
+    }
+    let mut options = VerifyOptions::new(SIGNING + DAY);
+    options.trust_anchors = people.iter().map(|p| p.certificate.clone()).collect();
+    let before = lazy_pdf_sign::perms::sound_checks();
+    let reports = verify(&pdf, &options).unwrap();
+    assert_eq!(reports.len(), 4);
+    assert_eq!(lazy_pdf_sign::perms::sound_checks() - before, 1);
+}
+
+#[test]
+fn a_file_with_a_cross_reference_stream_is_signed_and_checked() {
+    use lazy_pdf_syntax::SaveOptions;
+    let packed = open(common::plain())
+        .save_rewrite(&SaveOptions {
+            use_object_streams: true,
+            ..SaveOptions::default()
+        })
+        .unwrap()
+        .bytes;
+    let id = pki::self_signed("Ada", pki::rsa_key(1));
+    let signed = sign(
+        packed.clone(),
+        &SignRequest::new(&id.certificate, &id.key, SIGNING),
+    );
+    let update = &signed[packed.len()..];
+    assert!(update.windows(5).any(|w| w == b"/XRef"), "no xref stream");
+    assert!(!update.windows(5).any(|w| w
+        == b"
+xref"));
+    let r = &verify(&signed, &options_for(&id.certificate)).unwrap()[0];
+    assert_eq!(r.verdict, Verdict::Valid, "{:?}", r.problems);
+}
