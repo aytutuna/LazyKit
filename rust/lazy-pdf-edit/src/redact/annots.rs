@@ -21,11 +21,8 @@ pub fn add_needle(needles: &mut HashSet<String>, text: Option<&str>) {
     }
 }
 
-fn is_field(doc: &mut Document, d: &Dict) -> bool {
-    d.contains_key("T") || d.contains_key("FT") || {
-        let _ = doc;
-        false
-    }
+fn is_field(d: &Dict) -> bool {
+    d.contains_key("T") || d.contains_key("FT")
 }
 
 fn text_of(doc: &mut Document, d: &Dict, key: &str) -> Option<String> {
@@ -69,8 +66,8 @@ fn field_texts(doc: &mut Document, mut number: u32, needles: &mut HashSet<String
 }
 
 /// The field a widget belongs to: its own object when it is merged with the field, else the nearest parent.
-fn field_number(doc: &mut Document, widget: &Dict, own: Option<u32>) -> Option<u32> {
-    if is_field(doc, widget) {
+fn field_number(widget: &Dict, own: Option<u32>) -> Option<u32> {
+    if is_field(widget) {
         return own;
     }
     match widget.get("Parent") {
@@ -322,7 +319,7 @@ pub fn remove_under(
             direct += 1;
         }
         if a.kind == AnnotationType::Widget
-            && let Some(field) = field_number(doc, &d, number)
+            && let Some(field) = field_number(&d, number)
             && !fields.contains(&field)
         {
             fields.push(field);

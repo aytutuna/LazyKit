@@ -57,15 +57,8 @@ fn struct_root(doc: &mut Document) -> Option<u32> {
     }
 }
 
-fn is_gone(doc: &mut Document, value: &Object, gone: &HashSet<u32>) -> bool {
-    match value {
-        Object::Ref(r) => gone.contains(&r.number),
-        other => {
-            let _ = doc;
-            let _ = other;
-            false
-        }
-    }
+fn is_gone(value: &Object, gone: &HashSet<u32>) -> bool {
+    matches!(value, Object::Ref(r) if gone.contains(&r.number))
 }
 
 fn clear_parents(doc: &mut Document, node: &Object, gone: &HashSet<u32>, depth: usize) {
@@ -100,13 +93,7 @@ fn clear_parents(doc: &mut Document, node: &Object, gone: &HashSet<u32>, depth: 
                     if let Some(Object::Array(list)) = doc.get(r.number).as_deref().cloned() {
                         let fixed: Vec<Object> = list
                             .into_iter()
-                            .map(|i| {
-                                if is_gone(doc, &i, gone) {
-                                    Object::Null
-                                } else {
-                                    i
-                                }
-                            })
+                            .map(|i| if is_gone(&i, gone) { Object::Null } else { i })
                             .collect();
                         if let Some(slot) = doc.get_mut(r.number) {
                             *slot = Object::Array(fixed);
@@ -121,13 +108,13 @@ fn clear_parents(doc: &mut Document, node: &Object, gone: &HashSet<u32>, depth: 
             .iter()
             .enumerate()
             .map(|(i, v)| {
-                if i % 2 == 1 && is_gone(doc, v, gone) {
+                if i % 2 == 1 && is_gone(v, gone) {
                     Object::Null
                 } else if let Object::Array(list) = v {
                     Object::Array(
                         list.iter()
                             .map(|i| {
-                                if is_gone(doc, i, gone) {
+                                if is_gone(i, gone) {
                                     Object::Null
                                 } else {
                                     i.clone()
@@ -180,7 +167,7 @@ fn clear_ids(doc: &mut Document, node: &Object, gone: &HashSet<u32>, depth: usiz
     {
         let mut kept: Vec<Object> = Vec::new();
         for pair in names.chunks(2) {
-            if pair.len() == 2 && !is_gone(doc, &pair[1], gone) {
+            if pair.len() == 2 && !is_gone(&pair[1], gone) {
                 kept.extend_from_slice(pair);
             }
         }
