@@ -418,15 +418,64 @@ fn build_signed(
     }
 }
 
-/// Where object `number` of the update starts and ends, in the bytes of the whole file.
+/// Where object `number` of the update starts and ends, in the bytes of the whole file. The update says where its objects are
+/// in its cross-reference table, and the object is taken from there; the text of other objects is never searched. An update
+/// that uses a cross-reference stream is looked at for the object's header at the start of a line instead.
 fn object_span(file: &[u8], from: usize, number: u32) -> Option<(usize, usize)> {
-    let header = format!(
-        "
-{number} 0 obj"
-    );
-    let at = find_from(file, from.saturating_sub(1), header.as_bytes())?;
+    let header = format!("{number} 0 obj");
+    let at = match table_offset(file, from, number) {
+        Some(offset) if file.get(offset..)?.starts_with(header.as_bytes()) => offset,
+        Some(_) => return None,
+        None => {
+            find_from(
+                file,
+                from.saturating_sub(1),
+                format!("\n{header}").as_bytes(),
+            )? + 1
+        }
+    };
     let end = find_from(file, at, b"endobj")?;
     Some((at, end))
+}
+
+/// The offset the update's cross-reference table gives for an object; none when the update has no table.
+fn table_offset(file: &[u8], from: usize, number: u32) -> Option<usize> {
+    let tail = file.len().saturating_sub(64);
+    let start_at = file[tail..].windows(9).rposition(|w| w == b"startxref")? + tail + 9;
+    let text = std::str::from_utf8(file.get(start_at..)?.split(|b| *b == b'%').next()?).ok()?;
+    let table: usize = text.trim().parse().ok()?;
+    if table < from || !file.get(table..)?.starts_with(b"xref") {
+        return None;
+    }
+    let mut pos = table + 4;
+    let word = |pos: &mut usize| -> Option<u64> {
+        while file.get(*pos).is_some_and(|b| b.is_ascii_whitespace()) {
+            *pos += 1;
+        }
+        let begin = *pos;
+        while file.get(*pos).is_some_and(u8::is_ascii_digit) {
+            *pos += 1;
+        }
+        std::str::from_utf8(&file[begin..*pos]).ok()?.parse().ok()
+    };
+    while file.get(pos..)?.iter().find(|b| !b.is_ascii_whitespace()) != Some(&b't') {
+        let first = word(&mut pos)?;
+        let count = word(&mut pos)?;
+        while file.get(pos).is_some_and(u8::is_ascii_whitespace) {
+            pos += 1;
+        }
+        for i in 0..count {
+            let entry = file.get(pos..pos + 20)?;
+            if first + i == u64::from(number) {
+                if entry[17] != b'n' {
+                    return None;
+                }
+                return std::str::from_utf8(&entry[..10]).ok()?.parse().ok();
+            }
+            pos += 20;
+        }
+    }
+    None
 }
 
 fn find_from(file: &[u8], from: usize, pattern: &[u8]) -> Option<usize> {

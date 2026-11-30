@@ -35,19 +35,28 @@ fn is_sound(file: &[u8], found: &Found) -> bool {
 
 /// The /DocMDP of the catalog counts only when it names the first signature in the file and that signature checks: a
 /// dictionary anyone can write into /Perms, or a later signature, does not certify the file.
-fn certification_is_real(doc: &mut Document, number: u32) -> bool {
-    let file = doc.source().to_vec();
-    let mut found = scan::find_signatures(&file);
+/// The number of the first signature in the file when it checks, which is the only one a /DocMDP may name. A file that is
+/// read for each of its signatures finds this once.
+pub fn first_sound_signature(file: &[u8]) -> Option<u32> {
+    let mut found = scan::find_signatures(file);
     found.sort_by_key(|f| f.offset);
-    match found.first() {
-        Some(first) => first.number == number && is_sound(&file, first),
-        None => false,
-    }
+    let first = found.first()?;
+    is_sound(file, first).then_some(first.number)
 }
 
 /// The access permission in force for a signature: 0 for a file that is not certified. The second value says whether
 /// the signature is the certification itself.
 pub fn doc_mdp_level(doc: &mut Document, signature_number: u32) -> (i64, bool) {
+    let sound = first_sound_signature(doc.source());
+    doc_mdp_level_with(doc, signature_number, sound)
+}
+
+/// As [`doc_mdp_level`], with the first sound signature of the file already found (see [`first_sound_signature`]).
+pub fn doc_mdp_level_with(
+    doc: &mut Document,
+    signature_number: u32,
+    first_sound: Option<u32>,
+) -> (i64, bool) {
     let Some(catalog) = doc.catalog() else {
         return (0, false);
     };
@@ -63,7 +72,7 @@ pub fn doc_mdp_level(doc: &mut Document, signature_number: u32) -> (i64, bool) {
     let Some(signature) = doc.get(reference.number).and_then(|o| o.as_dict().cloned()) else {
         return (0, false);
     };
-    if !certification_is_real(doc, reference.number) {
+    if first_sound != Some(reference.number) {
         return (0, false);
     }
     let mut level = 2;

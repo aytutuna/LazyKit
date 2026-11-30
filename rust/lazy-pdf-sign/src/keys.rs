@@ -391,8 +391,8 @@ fn decrypt(
             if !(1..=i64::from(MAX_ITERATIONS)).contains(&iterations) {
                 return Err(KeyError::Format);
             }
-            // Two derivations: the key and the starting value.
-            spend(work, (iterations as u32).saturating_mul(2))?;
+            // The key (24 bytes, two blocks of SHA-1) and the starting value (one block).
+            spend(work, (iterations as u32).saturating_mul(3))?;
             let key = kdf(Hash::Sha1, password, &salt, KDF_KEY, iterations as u32, 24);
             let iv = kdf(Hash::Sha1, password, &salt, KDF_IV, iterations as u32, 8);
             use cbc01::cipher::{BlockDecryptMut, KeyIvInit as _};
@@ -461,7 +461,7 @@ fn decrypt_pbes2(
     if key_length.is_some_and(|l| l != length as i64) {
         return Err(KeyError::Format);
     }
-    spend(work, iterations as u32)?;
+    spend(work, pbkdf2_cost(&prf, length, iterations as u32))?;
     let key = pbkdf2_key(&prf, password.as_bytes(), &salt, iterations as u32, length)?;
     let plain = if length == 16 {
         cbc::Decryptor::<aes::Aes128>::new_from_slices(&key, &iv)
@@ -473,6 +473,17 @@ fn decrypt_pbes2(
             .decrypt_padded_vec::<Pkcs7>(data)
     };
     plain.map(Zeroizing::new).map_err(|_| KeyError::Password)
+}
+
+/// The rounds PBKDF2 does for a key of `length` bytes: all of them again for each block of output the hash gives.
+fn pbkdf2_cost(prf: &str, length: usize, rounds: u32) -> u32 {
+    let block = match prf {
+        OID_HMAC_SHA1 => 20,
+        OID_HMAC_SHA384 => 48,
+        OID_HMAC_SHA512 => 64,
+        _ => 32,
+    };
+    rounds.saturating_mul(length.div_ceil(block) as u32)
 }
 
 fn pbkdf2_key(
@@ -696,4 +707,19 @@ fn kdf(
     }
     out.truncate(length);
     Zeroizing::new(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pbkdf2_work_is_counted_in_output_blocks() {
+        assert_eq!(pbkdf2_cost(OID_HMAC_SHA256, 32, 1000), 1000);
+        // A 32-byte key from SHA-1 takes two blocks, and SHA-512 one.
+        assert_eq!(pbkdf2_cost(OID_HMAC_SHA1, 32, 1000), 2000);
+        assert_eq!(pbkdf2_cost(OID_HMAC_SHA512, 32, 1000), 1000);
+        assert_eq!(pbkdf2_cost(OID_HMAC_SHA1, 16, 1000), 1000);
+        assert_eq!(pbkdf2_cost(OID_HMAC_SHA384, 64, u32::MAX), u32::MAX);
+    }
 }

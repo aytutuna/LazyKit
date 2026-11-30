@@ -666,3 +666,25 @@ mod budgets {
         assert_eq!(ask(100), 100, "all fifty are known now");
     }
 }
+
+#[test]
+fn the_dss_a_signature_file_writes_in_the_catalog_counts_as_the_catalog_revision() {
+    use lazy_pdf_sign::scan::revisions;
+    use lazy_pdf_syntax::{Dict, Object};
+    let original = common::plain();
+    let mut doc = open(original.clone());
+    let root = match doc.trailer().get("Root") {
+        Some(Object::Ref(r)) => r.number,
+        _ => unreachable!(),
+    };
+    lazy_pdf_annots::util::edit(&mut doc, root, |d| {
+        let mut dss = Dict::new();
+        dss.insert("Type", Object::name("DSS"));
+        d.insert("DSS", Object::Dict(dss));
+    });
+    let updated = doc.save_incremental().unwrap();
+    let mut doc = open(updated.clone());
+    let all = revisions(&updated);
+    assert_eq!(all.len(), 2);
+    assert_eq!(lazy_pdf_sign::dss::last_revision(&mut doc, &all), 2);
+}

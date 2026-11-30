@@ -80,6 +80,8 @@ struct Checker<'a, 'o> {
     signatures: HashSet<usize>,
     fetched: HashMap<Vec<u8>, Option<Certificate>>,
     budget: usize,
+    /// The first signature when it checks, which is what a /DocMDP may name; found once.
+    first_sound: Option<u32>,
     field_names: Option<HashMap<u32, String>>,
 }
 
@@ -115,6 +117,7 @@ impl<'a, 'o> Checker<'a, 'o> {
             signatures,
             fetched: HashMap::new(),
             budget: trust::MAX_TOTAL_CHECKS,
+            first_sound: perms::first_sound_signature(file),
             field_names: None,
         }
     }
@@ -450,7 +453,8 @@ impl<'a, 'o> Checker<'a, 'o> {
             if signed.xref_rebuilt() {
                 return fail(report, Verdict::Unknown, Problem::DamagedStructure);
             }
-            let (l, certification) = perms::doc_mdp_level(&mut signed, found.number);
+            let (l, certification) =
+                perms::doc_mdp_level_with(&mut signed, found.number, self.first_sound);
             level = l;
             if certification && kind == SignatureKind::Approval {
                 kind = SignatureKind::Certification;
@@ -463,7 +467,8 @@ impl<'a, 'o> Checker<'a, 'o> {
             changes = changes::compare(&mut signed, self.doc, level, &self.signatures);
             changes.revisions_after = later;
         } else if kind == SignatureKind::Approval {
-            let (l, certification) = perms::doc_mdp_level(self.doc, found.number);
+            let (l, certification) =
+                perms::doc_mdp_level_with(self.doc, found.number, self.first_sound);
             level = l;
             if certification {
                 kind = SignatureKind::Certification;
