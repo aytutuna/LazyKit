@@ -345,7 +345,8 @@ pub fn is_private(ip: IpAddr) -> bool {
                 || a >= 240
         }
         IpAddr::V6(v6) => {
-            if let Some(v4) = v6.to_ipv4_mapped() {
+            // An address that carries an IPv4 address is judged by that one: it is where the packet ends up.
+            if let Some(v4) = embedded_v4(&v6) {
                 return is_private(IpAddr::V4(v4));
             }
             let first = v6.segments()[0];
@@ -356,7 +357,41 @@ pub fn is_private(ip: IpAddr) -> bool {
                 || (first & 0xFFC0) == 0xFE80
                 || (first & 0xFFC0) == 0xFEC0
                 || (first == 0x2001 && v6.segments()[1] == 0x0db8)
+                // 64:ff9b:1::/48 is for local use.
                 || (first == 0x0064 && v6.segments()[1] == 0xff9b)
         }
     }
+}
+
+/// The IPv4 address an IPv6 one stands for, in the forms that have one: mapped (::ffff:a.b.c.d), compatible (::a.b.c.d),
+/// translated (::ffff:0:a.b.c.d), NAT64 (64:ff9b::/96), 6to4 (2002::/16, bits 16 to 47) and Teredo (2001::/32, the client in
+/// the last 32 bits, inverted).
+fn embedded_v4(v6: &std::net::Ipv6Addr) -> Option<std::net::Ipv4Addr> {
+    let s = v6.segments();
+    let last =
+        |a: u16, b: u16| std::net::Ipv4Addr::new((a >> 8) as u8, a as u8, (b >> 8) as u8, b as u8);
+    if let Some(v4) = v6.to_ipv4_mapped() {
+        return Some(v4);
+    }
+    // ::a.b.c.d, other than :: and ::1.
+    if s[..6] == [0; 6] && (s[6] != 0 || s[7] > 1) {
+        return Some(last(s[6], s[7]));
+    }
+    // ::ffff:0:a.b.c.d
+    if s[..4] == [0; 4] && s[4] == 0xFFFF && s[5] == 0 {
+        return Some(last(s[6], s[7]));
+    }
+    // 64:ff9b::a.b.c.d
+    if s[0] == 0x0064 && s[1] == 0xFF9B && s[2..6] == [0; 4] {
+        return Some(last(s[6], s[7]));
+    }
+    // 2002:a.b.c.d::
+    if s[0] == 0x2002 {
+        return Some(last(s[1], s[2]));
+    }
+    // 2001:0:...:inverted a.b.c.d
+    if s[0] == 0x2001 && s[1] == 0 {
+        return Some(last(!s[6], !s[7]));
+    }
+    None
 }

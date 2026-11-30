@@ -123,7 +123,16 @@ fn this_machine_and_private_networks_are_not_reached_unless_the_app_says_so() {
     ] {
         assert!(is_private(blocked.parse().unwrap()), "{blocked}");
     }
-    for open in ["8.8.8.8", "93.184.216.34", "2606:4700::1111"] {
+    for open in [
+        "8.8.8.8",
+        "93.184.216.34",
+        "2606:4700::1111",
+        "64:ff9b::808:808",
+        "::808:808",
+        "::ffff:0:808:808",
+        "2002:808:808::1",
+        "2001::f7f7:f7f7",
+    ] {
         assert!(!is_private(open.parse().unwrap()), "{open}");
     }
 }
