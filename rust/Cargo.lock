@@ -1272,6 +1272,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "lazy-pdf-edit"
+version = "0.1.0"
+dependencies = [
+ "lazy-pdf-annots",
+ "lazy-pdf-embed",
+ "lazy-pdf-filters",
+ "lazy-pdf-fonts",
+ "lazy-pdf-syntax",
+ "lazy-pdf-text",
+]
+
+[[package]]
 name = "lazy-pdf-embed"
 version = "0.1.0"
 dependencies = [
