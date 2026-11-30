@@ -1,7 +1,7 @@
 import { fromBase64, toBase64Url } from "./appattest";
 import { parseCert, verifyCertSignature } from "./asn1";
 import { NotConfiguredError, ReceiptRejectedError } from "./errors";
-import { productOf } from "./plan";
+import { planOf, productOf } from "./plan";
 import { services, type Product, type StoreEvent } from "./services";
 
 // Marks only Apple's own signing certificates carry; any other certificate the root has signed is refused.
@@ -196,7 +196,7 @@ export async function appleNotification(env: Cloudflare.Env, body: string): Prom
     const last = await subscriptionStatus(env, tx);
     if (last) {
       const now = readTransaction(env, await verifyJws(last.signedTransactionInfo, roots));
-      if (now.product === tx.product && !now.revoked && (last.status === 1 || last.status === 4) && now.expires > Date.now()) {
+      if (now.product && tx.product && planOf(now.product) === planOf(tx.product) && !now.revoked && (last.status === 1 || last.status === 4) && now.expires > Date.now()) {
         return { purchase: tx.original, kind: "renewed", until: now.expires, id };
       }
     }

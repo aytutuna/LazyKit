@@ -246,6 +246,15 @@ describe("App Store Server Notifications V2", () => {
     expect(await appleNotification(E, await notice("REFUND", tx({ revocationDate: Date.now() })))).toEqual({ purchase: "2000000000000001", kind: "renewed", until: later, id: "uuid-1" });
   });
 
+  it("keeps the plan when a monthly transaction is refunded after a switch to the yearly one, but not when the later one is another plan", async () => {
+    const later = Date.now() + 300 * day;
+    answer = await status(tx({ transactionId: "2000000000000009", productId: "com.alazy.alazy.plan.yearly", expiresDate: later }));
+    expect(await appleNotification(E, await notice("REFUND", tx({ revocationDate: Date.now() })))).toEqual({ purchase: "2000000000000001", kind: "renewed", until: later, id: "uuid-1" });
+    const withAddOn = { ...E, RELAY_PRODUCT_ID: "com.alazy.alazy.relay" } as Cloudflare.Env;
+    answer = await status(tx({ transactionId: "2000000000000009", productId: "com.alazy.alazy.relay", expiresDate: later }));
+    expect((await appleNotification(withAddOn, await notice("REFUND", tx({ revocationDate: Date.now() })))).kind).toBe("revoked");
+  });
+
   it("revokes when the latest transaction is itself refunded, expired or not paid", async () => {
     for (const [over, st] of [[{ revocationDate: Date.now() }, 1], [{}, 2], [{ expiresDate: Date.now() - day }, 1]] as const) {
       answer = await status(tx(over), { status: st });
