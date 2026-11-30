@@ -366,3 +366,53 @@ fn damaged_ink_is_refused_with_its_own_reason() {
         other => panic!("not refused: {}", other.is_ok()),
     }
 }
+
+// "b" at 12 points from (100, 700) in Helvetica: the font's box ends at 112 across.
+fn stroked(content: &str, left: f64) -> bool {
+    let bytes = plain_font_file("", "Helvetica", content);
+    let mut doc = open(bytes);
+    let done = apply(
+        &mut doc,
+        &[mark(0, left, 695.0, left + 1.0, 715.0)],
+        &RedactOptions::default(),
+        None,
+    )
+    .unwrap();
+    content_of(&done.bytes).contains("(b)") || content_of(&done.bytes).contains("(i)")
+}
+
+#[test]
+fn stroked_text_reaches_half_the_line_width_past_its_outline() {
+    // 50 wide: 25 each side, the miter limit of 1 gives 35 past the box at 112.
+    let thick = "BT /F1 12 Tf 100 700 Td 50 w 1 M 1 Tr (i) Tj ET";
+    assert!(!stroked(thick, 130.0));
+    assert!(stroked(thick, 160.0));
+    // The same text only filled has no such reach.
+    assert!(stroked(
+        "BT /F1 12 Tf 100 700 Td 50 w 1 M 0 Tr (i) Tj ET",
+        130.0
+    ));
+    // Fill and stroke, and the clipping modes with a stroke.
+    for mode in [2, 5, 6] {
+        assert!(
+            !stroked(
+                &format!("BT /F1 12 Tf 100 700 Td 50 w 1 M {mode} Tr (i) Tj ET"),
+                130.0
+            ),
+            "{mode}"
+        );
+    }
+}
+
+#[test]
+fn the_line_width_is_taken_through_the_matrix() {
+    // 0.5 wide under a scale of 100 is 50 on the page, with the text at the same place and size.
+    let scaled = "q 100 0 0 100 0 0 cm 0.5 w 1 M 1 Tr BT /F1 0.12 Tf 1 7 Td (i) Tj ET Q";
+    assert!(!stroked(scaled, 130.0));
+    assert!(stroked(scaled, 160.0));
+    // The miter limit lengthens the reach: 10 gives 250.
+    assert!(!stroked(
+        "BT /F1 12 Tf 100 700 Td 50 w 10 M 1 Tr (i) Tj ET",
+        300.0
+    ));
+}

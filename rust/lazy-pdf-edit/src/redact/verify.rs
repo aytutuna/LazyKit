@@ -492,9 +492,9 @@ struct InsideMarks<'a> {
 }
 
 impl ContentVisitor for InsideMarks<'_> {
-    fn show_glyph(&mut self, _: &ContentContext, glyph: &GlyphInfo) {
+    fn show_glyph(&mut self, context: &ContentContext, glyph: &GlyphInfo) {
         // A glyph whose ink cannot be placed counts as under the mark.
-        if !scan::glyph_hit(glyph, self.areas).unwrap_or(true) {
+        if !scan::glyph_hit(glyph, self.areas, scan::stroke_reach(&context.state)).unwrap_or(true) {
             return;
         }
         let text = glyph.character.unicode.clone().unwrap_or_default();

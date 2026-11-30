@@ -185,7 +185,7 @@ impl ContentVisitor for Scan {
             self.count(false);
             return;
         }
-        match glyph_hit(glyph, &self.areas) {
+        match glyph_hit(glyph, &self.areas, stroke_reach(&context.state)) {
             Some(true) => {}
             Some(false) => {
                 self.count(false);
@@ -436,7 +436,7 @@ impl ContentVisitor for Scan {
 /// - A font the file does not embed is drawn by the viewer from a font of its own, and what that draws is only known
 ///   to lie within a box round the origin: the AFM box of a Standard 14 font, the descriptor's /FontBBox when it is
 ///   finite and holds the advance box, else a generous fixed one.
-pub fn glyph_hit(glyph: &GlyphInfo, areas: &[MarkArea]) -> Option<bool> {
+pub fn glyph_hit(glyph: &GlyphInfo, areas: &[MarkArea], reach: f64) -> Option<bool> {
     let font = &glyph.font;
     let ascent = (if font.ascent > 0.0 {
         (font.ascent / 1000.0).min(1.1)
@@ -450,7 +450,10 @@ pub fn glyph_hit(glyph: &GlyphInfo, areas: &[MarkArea]) -> Option<bool> {
         -0.2
     };
     let width = glyph.character.width / 1000.0;
-    let advance = geometry::corners(&glyph.matrix, 0.0, descent, width, ascent);
+    let advance = grown(
+        &geometry::corners(&glyph.matrix, 0.0, descent, width, ascent),
+        reach,
+    );
     if areas.iter().any(|a| geometry::overlaps(&advance, a)) {
         return Some(true);
     }
@@ -481,6 +484,40 @@ pub fn glyph_hit(glyph: &GlyphInfo, areas: &[MarkArea]) -> Option<bool> {
             .or(described.filter(holds_advance))
             .unwrap_or(Rect::new(-0.25, -0.35, width.max(1.0) + 0.25, 1.25)),
     };
-    let poly = geometry::corners(&glyph.matrix, ink.left, ink.bottom, ink.right, ink.top);
+    let poly = grown(
+        &geometry::corners(&glyph.matrix, ink.left, ink.bottom, ink.right, ink.top),
+        reach,
+    );
     Some(areas.iter().any(|a| geometry::overlaps(&poly, a)))
+}
+
+/// How far stroked text reaches past its outline, in page space: half the line width through the largest stretch of
+/// the matrix, times the miter limit (a stroke may join at a miter, past a square cap too). Zero for text that is
+/// only filled.
+pub fn stroke_reach(state: &GraphicsState) -> f64 {
+    if !matches!(state.render_mode, 1 | 2 | 5 | 6) {
+        return 0.0;
+    }
+    let m = &state.ctm;
+    let sum = m.a * m.a + m.b * m.b + m.c * m.c + m.d * m.d;
+    let det = m.a * m.d - m.b * m.c;
+    let stretch = ((sum + (sum * sum - 4.0 * det * det).max(0.0).sqrt()) / 2.0).sqrt();
+    state.line_width.max(0.0) * stretch / 2.0
+        * state.miter_limit.max(1.0).max(std::f64::consts::SQRT_2)
+}
+
+// The box round a polygon, grown by `reach` on every side.
+fn grown(poly: &[Pt], reach: f64) -> Vec<Pt> {
+    if reach <= 0.0 {
+        return poly.to_vec();
+    }
+    let min = |f: fn(&Pt) -> f64| poly.iter().map(f).fold(f64::MAX, f64::min);
+    let max = |f: fn(&Pt) -> f64| poly.iter().map(f).fold(f64::MIN, f64::max);
+    let (l, b, r, t) = (
+        min(|p| p.0) - reach,
+        min(|p| p.1) - reach,
+        max(|p| p.0) + reach,
+        max(|p| p.1) + reach,
+    );
+    vec![(l, b), (r, b), (r, t), (l, t)]
 }
