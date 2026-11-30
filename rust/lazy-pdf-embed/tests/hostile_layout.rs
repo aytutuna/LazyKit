@@ -226,13 +226,19 @@ fn the_cache_of_shaped_lines_stays_within_its_bound() {
 
 #[test]
 fn embedding_a_long_text_takes_work_in_proportion_to_its_length() {
+    // The least of several runs, so that a busy machine cannot fail it; quadratic work would take sixteen times as long.
     let unit = "\u{645}\u{631}\u{62D}\u{628}\u{627}";
     let time = |n: usize| {
         let text = vec![unit; n].join(" ");
-        let started = std::time::Instant::now();
-        noto_draw("SansArabic", &text);
-        started.elapsed()
+        (0..5)
+            .map(|_| {
+                let started = std::time::Instant::now();
+                noto_draw("SansArabic", &text);
+                started.elapsed()
+            })
+            .min()
+            .unwrap()
     };
-    let (small, large) = (time(5_000), time(20_000));
+    let (small, large) = (time(2_500), time(10_000));
     assert!(large < small * 10, "{small:?} then {large:?}");
 }
