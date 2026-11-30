@@ -476,3 +476,48 @@ pub fn add_validation_data(
     doc.save_incremental()
         .map_err(|e| SignError::Document(e.to_string()))
 }
+
+/// The newest revision (from 1) that wrote anything of the /DSS: its dictionary, or a stream it lists. 0 without validation data.
+pub fn last_revision(doc: &mut Document, revisions: &[scan::Revision]) -> usize {
+    let Some(catalog) = doc.catalog().and_then(|c| c.as_dict().cloned()) else {
+        return 0;
+    };
+    let mut numbers = Vec::new();
+    let dss = match catalog.get("DSS") {
+        Some(Object::Ref(r)) => {
+            numbers.push(r.number);
+            util::resolve_dict(doc, &Object::Ref(*r))
+        }
+        Some(Object::Dict(d)) => Some(d.clone()),
+        _ => None,
+    };
+    if let Some(dss) = dss {
+        for key in ["Certs", "OCSPs", "CRLs"] {
+            for item in util::array(doc, &dss, key).unwrap_or_default() {
+                if let Object::Ref(r) = item {
+                    numbers.push(r.number);
+                }
+            }
+        }
+        if let Some(Object::Ref(r)) = dss.get("VRI") {
+            numbers.push(r.number);
+        }
+    }
+    let mut newest = 0;
+    for number in numbers {
+        let Some(entry) = doc.entry(number) else {
+            continue;
+        };
+        let offset = match entry.kind {
+            lazy_pdf_syntax::EntryKind::InUse => entry.offset,
+            lazy_pdf_syntax::EntryKind::Compressed => {
+                doc.entry(entry.stream_number).map_or(0, |e| e.offset)
+            }
+            _ => continue,
+        };
+        if let Some(r) = revisions.iter().find(|r| r.end as u64 > offset) {
+            newest = newest.max(r.number);
+        }
+    }
+    newest
+}

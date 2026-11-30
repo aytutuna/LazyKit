@@ -240,3 +240,131 @@ fn only_an_anchor_may_be_a_root_without_extensions() {
             .contains(&lazy_pdf_sign::types::Problem::UntrustedSigner)
     );
 }
+
+mod lta {
+    use super::*;
+    use common::services::{Authority, Network, ocsp_response};
+    use lazy_pdf_sign::alg::Hash;
+    use lazy_pdf_sign::dss;
+    use lazy_pdf_sign::sign::add_document_timestamp;
+    use lazy_pdf_sign::types::{PadesLevel, TimestampSettings};
+    use std::rc::Rc;
+
+    struct World {
+        pki: pki::Pki,
+        net: Network,
+    }
+
+    fn world() -> World {
+        let mut pki = pki::chain();
+        pki.intermediate = pki::issue(
+            Some(&pki.root),
+            pki::rsa_key(1),
+            &pki::Spec {
+                serial: 2,
+                ocsp: Some("http://ocsp.test/root"),
+                ..pki::Spec::authority("Test Intermediate")
+            },
+        );
+        pki.leaf = pki::issue(
+            Some(&pki.intermediate),
+            pki::rsa_key(2),
+            &pki::Spec {
+                ocsp: Some("http://ocsp.test/inter"),
+                ..pki::Spec::leaf("Ada Lovelace")
+            },
+        );
+        let trusted = Rc::new(Authority::under(&pki.root, SIGNING + 5));
+        let stranger = Rc::new(Authority::new(SIGNING + 100));
+        let leaf_ocsp = ocsp_response(
+            &pki.leaf.certificate,
+            &pki.intermediate,
+            None,
+            SIGNING + 10,
+            SIGNING + 10,
+            Some(SIGNING + 7 * DAY),
+        );
+        let inter_ocsp = ocsp_response(
+            &pki.intermediate.certificate,
+            &pki.root,
+            None,
+            SIGNING + 10,
+            SIGNING + 10,
+            Some(SIGNING + 7 * DAY),
+        );
+        let net = Network::default()
+            .on_post("http://tsa.test/ts", move |b| Some(trusted.respond(b)))
+            .on_post("http://tsa.test/stranger", move |b| {
+                Some(stranger.respond(b))
+            })
+            .on_post("http://ocsp.test/inter", move |_| Some(leaf_ocsp.clone()))
+            .on_post("http://ocsp.test/root", move |_| Some(inter_ocsp.clone()));
+        World { pki, net }
+    }
+
+    fn settings<'a>(w: &'a World, url: &str) -> TimestampSettings<'a> {
+        TimestampSettings {
+            transport: &w.net,
+            url: url.into(),
+            hash: Hash::Sha256,
+        }
+    }
+
+    fn request<'a>(w: &'a World, level: PadesLevel) -> SignRequest<'a> {
+        let mut r = SignRequest::new(&w.pki.leaf.certificate, &w.pki.leaf.key, SIGNING);
+        r.chain = std::slice::from_ref(&w.pki.intermediate.certificate);
+        r.timestamp = Some(settings(w, "http://tsa.test/ts"));
+        r.anchors = std::slice::from_ref(&w.pki.root.certificate);
+        r.level = level;
+        r
+    }
+
+    fn options(w: &World) -> VerifyOptions<'static> {
+        let mut o = VerifyOptions::new(SIGNING + 3 * DAY);
+        o.trust_anchors = vec![w.pki.root.certificate.clone()];
+        o
+    }
+
+    #[test]
+    fn a_document_time_stamp_nobody_trusts_does_not_make_level_lta() {
+        let w = world();
+        let lt = sign(common::plain(), &request(&w, PadesLevel::LT));
+        let mut doc = open(lt);
+        let stamped =
+            add_document_timestamp(&mut doc, &settings(&w, "http://tsa.test/stranger")).unwrap();
+        let reports = verify(&stamped, &options(&w)).unwrap();
+        assert_eq!(reports[1].verdict, Verdict::ValidButUntrusted);
+        assert_eq!(reports[0].level, PadesLevel::LT);
+    }
+
+    #[test]
+    fn a_document_time_stamp_older_than_the_validation_data_does_not_make_level_lta() {
+        let w = world();
+        let t = sign(common::plain(), &request(&w, PadesLevel::T));
+        let mut doc = open(t);
+        let stamped =
+            add_document_timestamp(&mut doc, &settings(&w, "http://tsa.test/ts")).unwrap();
+        let mut doc = open(stamped);
+        let numbers = dss::signature_numbers(&mut doc);
+        let with_data = dss::add_validation_data(
+            &mut doc,
+            &w.net,
+            SIGNING + 20,
+            std::slice::from_ref(&w.pki.root.certificate),
+            &numbers[..1],
+        )
+        .unwrap();
+        let reports = verify(&with_data, &options(&w)).unwrap();
+        assert_eq!(reports[1].verdict, Verdict::Valid);
+        assert_eq!(reports[0].level, PadesLevel::LT);
+        // The same stamp after the data is what level LTA means.
+        let lt = sign(common::plain(), &request(&w, PadesLevel::LT));
+        let mut doc = open(lt);
+        let stamped =
+            add_document_timestamp(&mut doc, &settings(&w, "http://tsa.test/ts")).unwrap();
+        assert_eq!(
+            verify(&stamped, &options(&w)).unwrap()[0].level,
+            PadesLevel::LTA
+        );
+    }
+}

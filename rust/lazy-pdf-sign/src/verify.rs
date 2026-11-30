@@ -47,18 +47,21 @@ pub fn verify_document(doc: &mut Document, options: &VerifyOptions<'_>) -> Vec<S
     let mut found = scan::find_signatures(&file);
     found.sort_by_key(|f| f.offset);
     let revisions = scan::revisions(&file);
+    let dss_revision = dss::last_revision(doc, &revisions);
     let mut checker = Checker::new(doc, &file, &revisions, options, &found);
     let mut reports: Vec<SignatureReport> = found
         .iter()
         .enumerate()
         .map(|(i, f)| checker.check(i, f))
         .collect();
-    // Long term validation archives data in the file; a time stamp over it, later, keeps that data trustworthy.
+    // Long term validation archives data in the file; a trusted time stamp over it, later, keeps that data trustworthy.
     for i in 0..reports.len() {
         if reports[i].level == PadesLevel::LT
             && reports[i + 1..].iter().any(|r| {
+                // A time stamp that checks out and is trusted, written after the last of the validation data it is to keep.
                 r.kind == SignatureKind::DocumentTimestamp
-                    && matches!(r.verdict, Verdict::Valid | Verdict::ValidButUntrusted)
+                    && r.verdict == Verdict::Valid
+                    && r.revision > dss_revision
             })
         {
             reports[i].level = PadesLevel::LTA;
