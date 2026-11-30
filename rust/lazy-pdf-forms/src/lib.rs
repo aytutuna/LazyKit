@@ -25,7 +25,7 @@
 //! - Scripts are found in /AA actions of the field and its widgets, with /Next chains; the document-level script
 //!   listing of the reference is not ported.
 //!
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 pub mod appearance;
 pub mod author;

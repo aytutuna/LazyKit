@@ -1,5 +1,5 @@
 //! The writing side of the filters: what a writer chooses from when it packs a stream.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use std::collections::HashMap;
 

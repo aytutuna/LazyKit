@@ -1,7 +1,7 @@
 //! The account service for Swift, Kotlin and C#: one call per route. The screens belong to the
 //! app; the answers that are JSON documents (the account, its sessions, an export) come back as
 //! JSON text.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use crate::relay::AppProof;
 use lazy_link::account::{self, AccountError};

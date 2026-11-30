@@ -1,7 +1,7 @@
 //! The host's own certificate: a self-signed ECDSA P-256 pair. Guests do not trust an authority;
 //! they trust the one key whose fingerprint came in the pairing code, so the certificate can be
 //! renewed on the same key without breaking a pairing.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use lazy_link::tls::certificate_fingerprint;
 use rcgen::{CertificateParams, KeyPair, PKCS_ECDSA_P256_SHA256};

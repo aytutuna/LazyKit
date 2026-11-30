@@ -1,7 +1,7 @@
 //! The link server: TLS 1.2 or 1.3 over TCP with the host's own certificate, one request per
 //! connection, the small HTTP/1.1 subset of `http`, every request handed to the router. Peers the
 //! app refuses or the limiter blocks are closed before TLS, and every step is bounded in time.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use crate::body::{Body, Stream};
 use crate::http::{self, MAX_HEAD_BYTES, Parsed};

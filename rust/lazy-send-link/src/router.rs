@@ -2,7 +2,7 @@
 //! with the open pairing session's token; everything else needs a paired guest's id and secret,
 //! and a wrong secret gets 401. Every request counts towards the sender's rate limit, every failed
 //! secret or token towards its failure limit.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use crate::body::Body;
 use crate::http::{self, RequestHead};

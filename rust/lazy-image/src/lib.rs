@@ -1,5 +1,5 @@
 //! Pixel buffers and the few image operations the scanner needs. Decoding and encoding stay with the platform.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 /// Opaque or translucent RGBA, four bytes a pixel, rows top to bottom.
 #[derive(Clone, Debug, PartialEq, Eq)]

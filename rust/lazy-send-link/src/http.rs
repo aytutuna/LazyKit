@@ -2,7 +2,7 @@
 //! line of GET, PUT, POST or DELETE with an origin-form target and version HTTP/1.1, CRLF line ends
 //! only, no folded headers, a Host header, a body only by one plain Content-Length (any
 //! Transfer-Encoding is refused) and `Expect: 100-continue` as the only expectation.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 pub const MAX_REQUEST_LINE_BYTES: usize = 2048;
 pub const MAX_HEAD_BYTES: usize = 16 * 1024;

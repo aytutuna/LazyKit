@@ -22,7 +22,7 @@ APPS = {"lazyscan": "scan", "lazyprint": "print", "lazypdf": "pdf", "lazysend": 
 PORTS = {"scan": 52731, "print": 52732, "pdf": 52733, "send": 52734}
 # the registry spells the company ALAZY INC.; texts are written Alazy Inc. (2026-11-26)
 PUBLISHERS = ("ALAZY INC.", "Alazy Inc.")
-NOTICES = tuple(f"Required Notice: Copyright (c) 2026 {name} (https://alazy.app)" for name in PUBLISHERS)
+LICENCE_START = "Copyright (c) 2026 Alazy Inc. All rights reserved."
 SKIP_DIRS = {".git", ".wt", ".scratch", "node_modules", "Vendor", "fonts"}
 # build output is skipped only when walking an unversioned folder; a tracked l10n/out is real
 BUILD_DIRS = {"build", "out", ".build", "Pods", "bin", "obj", "dist"}
@@ -89,10 +89,10 @@ def rule_licence(repo):
         return [] if repo.site else [Finding("licence", "LICENSE", 0, "no LICENSE file")]
     text = repo.text(names[0])
     found = []
-    if "PolyForm Noncommercial License 1.0.0" not in text:
-        found.append(Finding("licence", names[0], 0, "not PolyForm Noncommercial 1.0.0"))
-    if not any(notice in text for notice in NOTICES):
-        found.append(Finding("licence", names[0], 0, "notice line missing or different"))
+    if not text.startswith(LICENCE_START):
+        found.append(Finding("licence", names[0], 0, "does not start with the Alazy Inc. all rights reserved line"))
+    if re.search(r"PolyForm|Aytu|ALAZY INC", text):
+        found.append(Finding("licence", names[0], 0, "old licence text or another owner"))
     return found
 
 

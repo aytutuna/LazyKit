@@ -1,7 +1,7 @@
 //! A minimal zip writer for Office packages and page archives: every entry stored uncompressed (Word and LibreOffice
 //! read stored entries), dated 1980-01-01, in the order given, with a CRC-32 per entry. The same bytes as Lazy Scan's
 //! Swift and C# writers for the same entries. No zip64: a package stays under 4 GB and 65,535 entries.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use std::io::{self, Write};
 

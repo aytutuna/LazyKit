@@ -1,7 +1,7 @@
 //! How the relay client reaches the network: a [`Transport`] opens a connection and Rust runs the
 //! protocol over its bytes. The real one is [`crate::tls::TlsTransport`]; tests bring plain or
 //! canned ones.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use async_trait::async_trait;
 use std::fmt;

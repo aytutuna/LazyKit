@@ -1,6 +1,6 @@
 //! The relay client for Swift, Kotlin and C#. Rust does everything, TLS included; the app only
 //! brings, once, the proof that it is the real app (an [`AppAttester`]).
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use crate::LinkError;
 use async_trait::async_trait;

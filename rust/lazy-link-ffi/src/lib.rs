@@ -1,5 +1,5 @@
 //! The UniFFI surface of lazy-link for Swift, Kotlin and C#.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use std::sync::Arc;
 

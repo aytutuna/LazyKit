@@ -1,7 +1,7 @@
 //! What the host keeps between runs: the paired guests, the received texts and links, the
 //! source ids received per guest and the queue of what waits for each guest. JSON files, written
 //! whole through a temporary file and renamed; one that cannot be read is kept as `.bad`.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use crate::proto::{self, OutboxEntry};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};

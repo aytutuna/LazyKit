@@ -2,7 +2,7 @@
 //! Kotlin cores. `host` serves until stdin closes and takes queue commands on stdin (`signer=1` serves
 //! its certificate through a signer, as the Windows app does); `guest` runs one scenario and prints
 //! what it saw. Both print JSON lines on stdout.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use async_trait::async_trait;
 use lazy_link::parse_pairing_uri;

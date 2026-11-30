@@ -3,7 +3,7 @@
 //! when given, matches. The offset a guest resumes from is the length of the part file, so what
 //! was written before a dropped connection or a restart counts. One chunk is written at a time per
 //! file: a newer request takes over from one that is still open.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use crate::body::Body;
 use crate::names;

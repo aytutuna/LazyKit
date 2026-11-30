@@ -1,6 +1,6 @@
 //! A guest: pairing with a host, finding the address it answers on, sending text, links, files and
 //! whole galleries with resume, and collecting what waits in the host's outbox.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use crate::client::{Credentials, Download, LinkClient, LinkError};
 use crate::inbox::LocalOffset;

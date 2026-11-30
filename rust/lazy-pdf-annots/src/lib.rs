@@ -13,7 +13,7 @@
 //! - Objects that are direct dictionaries inside their holder (an annotation written in place in /Annots) are read but
 //!   not changed or flattened, since nothing names them.
 //!
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 pub mod annotation;
 pub mod border;
