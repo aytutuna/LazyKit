@@ -59,8 +59,8 @@ jobs:
           path: ~/.cargo/bin/cargo-deny
           key: cargo-deny-${{ env.CARGO_DENY }}-${{ runner.os }}
       - run: cargo deny --version 2>/dev/null | grep -qx "cargo-deny ${{ env.CARGO_DENY }}" || cargo install cargo-deny --version ${{ env.CARGO_DENY }} --locked
-      - name: Licences
-        run: cargo deny --locked check licenses bans sources
+      - name: Dependencies
+        run: cargo deny --locked check advisories licenses bans sources
 
   windows:
     runs-on: windows-latest
