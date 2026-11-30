@@ -574,3 +574,95 @@ fn a_pfx_cannot_ask_for_unlimited_key_derivation_across_its_bags() {
         started.elapsed()
     );
 }
+
+mod budgets {
+    use super::*;
+    use common::services::ocsp_response;
+    use lazy_pdf_sign::dss;
+    use lazy_pdf_sign::keys::Identity;
+    use lazy_pdf_sign::revocation::{RevocationState, ValidationData};
+    use std::cell::Cell;
+
+    fn dss_file(streams: &[Vec<u8>], listed: &[u32]) -> Vec<u8> {
+        let mut pdf = TestPdf::new();
+        let list: Vec<String> = listed.iter().map(|n| format!("{n} 0 R")).collect();
+        pdf.obj(1, "<</Type /Catalog /Pages 2 0 R /DSS 4 0 R>>");
+        pdf.obj(
+            2,
+            "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>",
+        );
+        pdf.obj(3, "<</Type /Page /Parent 2 0 R>>");
+        pdf.obj(4, &format!("<</Type /DSS /Certs [{}]>>", list.join(" ")));
+        for (i, bytes) in streams.iter().enumerate() {
+            pdf.stream(10 + i as u32, "", bytes);
+        }
+        pdf.finish()
+    }
+
+    #[test]
+    fn an_object_named_four_thousand_times_is_read_once() {
+        let id = pki::self_signed("Ada", pki::rsa_key(1));
+        let file = dss_file(&[id.certificate.der.to_vec()], &vec![10; 4000]);
+        let mut doc = open(file);
+        let (data, stats) = dss::read_limited(&mut doc, dss::MAX_DSS_BYTES);
+        assert_eq!(data.certificates.len(), 1);
+        assert_eq!(stats.streams, 1);
+        assert_eq!(stats.decoded, id.certificate.der.len());
+    }
+
+    #[test]
+    fn the_same_bytes_in_several_objects_are_parsed_once_and_the_total_is_capped() {
+        let id = pki::self_signed("Ada", pki::rsa_key(1));
+        let der = id.certificate.der.to_vec();
+        let file = dss_file(&[der.clone(), der.clone(), der.clone()], &[10, 11, 12]);
+        let (data, stats) = dss::read_limited(&mut open(file), dss::MAX_DSS_BYTES);
+        assert_eq!((data.certificates.len(), stats.streams), (1, 3));
+        // Three streams of a thousand bytes each, and room for two.
+        let streams: Vec<Vec<u8>> = (0..3u8).map(|i| vec![i; 1000]).collect();
+        let (_, stats) = dss::read_limited(&mut open(dss_file(&streams, &[10, 11, 12])), 2500);
+        assert_eq!((stats.streams, stats.decoded), (2, 2000));
+    }
+
+    #[test]
+    fn revocation_answers_cost_one_check_each_and_each_is_checked_once() {
+        let pki = pki::chain();
+        // Responses that name the right certificate and issuer but are signed by another key: each is a check that fails.
+        let wrong_key = pki::rsa_key(3);
+        let forger = Identity {
+            certificate: pki.intermediate.certificate.clone(),
+            chain: Vec::new(),
+            key: lazy_pdf_sign::alg::PrivateKey::from_der(&wrong_key.to_pkcs8().unwrap()).unwrap(),
+        };
+        let mut data = ValidationData::default();
+        for i in 0..50 {
+            let der = ocsp_response(
+                &pki.leaf.certificate,
+                &forger,
+                None,
+                SIGNING + 10 + i,
+                SIGNING + 10,
+                None,
+            );
+            data.ocsps
+                .push(lazy_pdf_sign::revocation::OcspResponse::parse(&der).unwrap());
+        }
+        let ask = |left: usize| {
+            let budget = Cell::new(left);
+            let (state, _) = data.check(
+                &pki.leaf.certificate,
+                &pki.intermediate.certificate,
+                Some(SIGNING),
+                &budget,
+            );
+            assert_eq!(state, RevocationState::NoData);
+            budget.get()
+        };
+        assert_eq!(ask(5), 0, "five checks and no more");
+        assert_eq!(
+            ask(100),
+            55,
+            "the five answers already checked are not checked again"
+        );
+        assert_eq!(ask(100), 100, "all fifty are known now");
+    }
+}

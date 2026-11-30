@@ -2,6 +2,7 @@
 //! certificate.
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 use crate::alg::{Check, Hash, oids};
@@ -22,6 +23,16 @@ fn trim(mut v: &[u8]) -> &[u8] {
         v = &v[1..];
     }
     v
+}
+
+/// Takes one signature check from what a verification may still spend; false when nothing is left.
+fn charge(budget: &Cell<usize>) -> bool {
+    let left = budget.get();
+    if left == 0 {
+        return false;
+    }
+    budget.set(left - 1);
+    true
 }
 
 fn key_bits(spki: &[u8]) -> Option<Vec<u8>> {
@@ -85,6 +96,8 @@ pub struct OcspResponse {
     signature_params: Vec<u8>,
     signature: Vec<u8>,
     certificates: Vec<Certificate>,
+    /// Whether each issuer (by its thumbprint) signed this response, so that a response is checked once per issuer.
+    signed: RefCell<HashMap<Vec<u8>, bool>>,
     pub produced_at: i64,
     pub raw: Vec<u8>,
 }
@@ -184,6 +197,7 @@ impl OcspResponse {
             signature_params,
             signature,
             certificates,
+            signed: RefCell::new(HashMap::new()),
             produced_at,
             raw: der.to_vec(),
         })
@@ -196,6 +210,7 @@ impl OcspResponse {
         certificate: &Certificate,
         issuer: &Certificate,
         at: Option<i64>,
+        budget: &Cell<usize>,
     ) -> (RevocationState, Option<i64>) {
         let serial = trim(certificate.serial());
         let Some(bits) = key_bits(issuer.spki()) else {
@@ -208,7 +223,7 @@ impl OcspResponse {
             {
                 continue;
             }
-            if !self.signed_by(issuer) {
+            if !self.signed_by(issuer, budget) {
                 return (RevocationState::NoData, None);
             }
             let mut state = if r.revoked {
@@ -230,7 +245,23 @@ impl OcspResponse {
         (RevocationState::NoData, None)
     }
 
-    fn signed_by(&self, issuer: &Certificate) -> bool {
+    fn signed_by(&self, issuer: &Certificate, budget: &Cell<usize>) -> bool {
+        let key = issuer.thumbprint();
+        if let Some(known) = self.signed.borrow().get(&key) {
+            return *known;
+        }
+        // Out of checks is no answer, and is not remembered as one.
+        let Some(result) = self.check_signature(issuer, budget) else {
+            return false;
+        };
+        self.signed.borrow_mut().insert(key, result);
+        result
+    }
+
+    fn check_signature(&self, issuer: &Certificate, budget: &Cell<usize>) -> Option<bool> {
+        if !charge(budget) {
+            return None;
+        }
         if verify_raw(
             issuer,
             &self.signature_oid,
@@ -238,10 +269,10 @@ impl OcspResponse {
             &self.signature,
             &self.tbs,
         ) {
-            return true;
+            return Some(true);
         }
         // A certificate the issuer made for answering OCSP (RFC 6960 4.2.2.2) that came with the response; it has to hold
-        // when it answered, whatever the clock says now.
+        // when it answered, whatever the clock says now. Each one costs two checks.
         for c in &self.certificates {
             if c.issuer_der() != issuer.subject_der()
                 || self.produced_at < c.not_before()
@@ -250,8 +281,13 @@ impl OcspResponse {
                 continue;
             }
             let may_sign = matches!(c.extended_key_usage(), Some(Some(e)) if e.iter().any(|o| o == oids::OCSP_SIGNING));
-            if may_sign
-                && c.verify_issued_by(issuer) == Check::Ok
+            if !may_sign {
+                continue;
+            }
+            if !charge(budget) || !charge(budget) {
+                return None;
+            }
+            if c.verify_issued_by(issuer) == Check::Ok
                 && verify_raw(
                     c,
                     &self.signature_oid,
@@ -260,10 +296,10 @@ impl OcspResponse {
                     &self.tbs,
                 )
             {
-                return true;
+                return Some(true);
             }
         }
-        false
+        Some(false)
     }
 }
 
@@ -280,7 +316,11 @@ pub struct Crl {
     signature_oid: String,
     signature_params: Vec<u8>,
     signature: Vec<u8>,
-    revoked: HashMap<Vec<u8>, i64>,
+    /// The serials of the list, one after the other, and where each is, sorted so that a serial is looked up by bisection.
+    serials: Vec<u8>,
+    revoked: Vec<(u32, u32, i64)>,
+    /// Whether each issuer (by its thumbprint) signed this list.
+    signed: RefCell<HashMap<Vec<u8>, bool>>,
     scope: Option<Scope>,
     delta: bool,
     pub this_update: i64,
@@ -288,6 +328,7 @@ pub struct Crl {
     pub raw: Vec<u8>,
 }
 
+/// A list with more entries than this is not read; it says nothing rather than something cut short.
 const MAX_REVOKED: usize = 2_000_000;
 
 impl Crl {
@@ -306,20 +347,31 @@ impl Crl {
         if matches!(f.peek_tag(), Some(asn1::UTC_TIME | asn1::GENERALIZED_TIME)) {
             next_update = general_time(f.take()?);
         }
-        let mut revoked = HashMap::new();
+        let mut serials: Vec<u8> = Vec::new();
+        let mut revoked: Vec<(u32, u32, i64)> = Vec::new();
         if f.peek_tag() == Some(asn1::SEQUENCE) {
             let entries = f.take()?;
             let mut list = entries.children();
             while let Some(entry) = list.next() {
                 let entry = entry?;
                 let mut e = entry.children();
-                let serial = trim(e.take_if(asn1::INTEGER)?.content).to_vec();
+                let serial = trim(e.take_if(asn1::INTEGER)?.content);
                 let at = general_time(e.take()?)?;
-                if revoked.len() < MAX_REVOKED {
-                    revoked.entry(serial).or_insert(at);
+                if revoked.len() >= MAX_REVOKED {
+                    return None;
                 }
+                revoked.push((
+                    u32::try_from(serials.len()).ok()?,
+                    u32::try_from(serial.len()).ok()?,
+                    at,
+                ));
+                serials.extend_from_slice(serial);
             }
         }
+        let slice = |e: &(u32, u32, i64)| &serials[e.0 as usize..(e.0 + e.1) as usize];
+        // A serial listed twice counts as listed at its first time.
+        revoked.sort_by(|a, b| slice(a).cmp(slice(b)));
+        revoked.dedup_by(|b, a| slice(a) == slice(b));
         let mut scope = None;
         let mut delta = false;
         if let Some(ext) = f.take_if(0xA0)
@@ -344,7 +396,9 @@ impl Crl {
             signature_oid,
             signature_params,
             signature,
+            serials,
             revoked,
+            signed: RefCell::new(HashMap::new()),
             scope,
             delta,
             this_update,
@@ -361,6 +415,7 @@ impl Crl {
         certificate: &Certificate,
         issuer: &Certificate,
         at: Option<i64>,
+        budget: &Cell<usize>,
     ) -> (RevocationState, Option<i64>) {
         const NONE: (RevocationState, Option<i64>) = (RevocationState::NoData, None);
         if self.issuer != issuer.subject_der() || certificate.issuer_der() != self.issuer {
@@ -372,18 +427,16 @@ impl Crl {
             Some(Some(bits)) if bits & 0x02 == 0 => return NONE,
             _ => {}
         }
-        if !verify_raw(
-            issuer,
-            &self.signature_oid,
-            &self.signature_params,
-            &self.signature,
-            &self.tbs,
-        ) {
+        if !self.signed_by(issuer, budget) {
             return NONE;
         }
         // A name on any list its issuer signed is revoked; only a complete list can clear it.
-        if let Some(&when) = self.revoked.get(trim(certificate.serial())) {
-            return (RevocationState::Revoked, Some(when));
+        let wanted = trim(certificate.serial());
+        let found = self
+            .revoked
+            .binary_search_by(|e| self.serials[e.0 as usize..(e.0 + e.1) as usize].cmp(wanted));
+        if let Ok(index) = found {
+            return (RevocationState::Revoked, Some(self.revoked[index].2));
         }
         if self.delta || !self.in_scope(certificate) {
             return NONE;
@@ -392,6 +445,25 @@ impl Crl {
             Some(t) if !covers(self.this_update, self.next_update, t) => NONE,
             _ => (RevocationState::Good, None),
         }
+    }
+
+    fn signed_by(&self, issuer: &Certificate, budget: &Cell<usize>) -> bool {
+        let key = issuer.thumbprint();
+        if let Some(known) = self.signed.borrow().get(&key) {
+            return *known;
+        }
+        if !charge(budget) {
+            return false;
+        }
+        let ok = verify_raw(
+            issuer,
+            &self.signature_oid,
+            &self.signature_params,
+            &self.signature,
+            &self.tbs,
+        );
+        self.signed.borrow_mut().insert(key, ok);
+        ok
     }
 
     fn in_scope(&self, certificate: &Certificate) -> bool {
@@ -492,10 +564,11 @@ impl ValidationData {
         certificate: &Certificate,
         issuer: &Certificate,
         at: Option<i64>,
+        budget: &Cell<usize>,
     ) -> (RevocationState, Option<i64>) {
         let mut state = RevocationState::NoData;
         for ocsp in &self.ocsps {
-            let (s, when) = ocsp.about(certificate, issuer, at);
+            let (s, when) = ocsp.about(certificate, issuer, at, budget);
             if s == RevocationState::Revoked {
                 return (s, when);
             }
@@ -504,7 +577,7 @@ impl ValidationData {
             }
         }
         for crl in &self.crls {
-            let (s, when) = crl.about(certificate, issuer, at);
+            let (s, when) = crl.about(certificate, issuer, at, budget);
             if s == RevocationState::Revoked {
                 return (s, when);
             }

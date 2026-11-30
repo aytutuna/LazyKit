@@ -38,7 +38,7 @@ pub enum Purpose {
 /// Signature checks one search may make; a pool built to waste them ends untrusted.
 const MAX_CHECKS: usize = 1000;
 /// Signature checks all searches of one verification may make.
-pub const MAX_TOTAL_CHECKS: usize = 100_000;
+pub const MAX_TOTAL_CHECKS: usize = 10_000;
 
 /// The path of `certificate` up to `anchors`, using `extra` as intermediates, trusted only when the certificate is also meant for
 /// the job. `fetched` holds the issuers fetched so far by the certificate they were fetched for; `budget` is what is left of the

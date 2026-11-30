@@ -3,7 +3,8 @@
 //! transport the app passes in a call of its own; "servers" lists them without contacting any.
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
-use std::collections::HashMap;
+use std::cell::Cell;
+use std::collections::{HashMap, HashSet};
 
 use lazy_pdf_annots::util;
 use lazy_pdf_syntax::{Dict, Document, Object, PdfString, Ref, Stream};
@@ -46,42 +47,79 @@ impl Transport for Offline {
     }
 }
 
-/// The /DSS of the document: certificates, OCSP responses and CRLs.
-pub fn read(doc: &mut Document) -> ValidationData {
-    let mut data = ValidationData::default();
-    let Some(catalog) = doc.catalog().and_then(|c| c.as_dict().cloned()) else {
-        return data;
-    };
-    let Some(dss) = util::dict(doc, &catalog, "DSS") else {
-        return data;
-    };
-    for bytes in streams(doc, &dss, "Certs") {
-        data.certificates.extend(Certificate::from_der(&bytes));
-    }
-    for bytes in streams(doc, &dss, "OCSPs") {
-        data.ocsps.extend(OcspResponse::parse(&bytes));
-    }
-    for bytes in streams(doc, &dss, "CRLs") {
-        data.crls.extend(Crl::parse(&bytes));
-    }
-    data
+/// The most the /DSS of a file may decode to in all; what is left is not read.
+pub const MAX_DSS_BYTES: usize = 64 << 20;
+
+/// What reading the /DSS took.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DssStats {
+    /// Streams decoded: each object once, however often the lists name it.
+    pub streams: usize,
+    pub decoded: usize,
 }
 
-fn streams(doc: &mut Document, dss: &Dict, key: &str) -> Vec<Vec<u8>> {
-    let mut out = Vec::new();
-    for item in util::array(doc, dss, key)
-        .unwrap_or_default()
-        .into_iter()
-        .take(MAX_STREAMS)
-    {
-        if let Some(shared) = doc.resolve(&item).map(|v| v.into_shared())
-            && let Object::Stream(stream) = &*shared
-            && let Ok(bytes) = doc.stream_data(stream)
+/// The /DSS of the document: certificates, OCSP responses and CRLs.
+pub fn read(doc: &mut Document) -> ValidationData {
+    read_limited(doc, MAX_DSS_BYTES).0
+}
+
+/// As [`read`], decoding at most `max_bytes` in all. An object that several entries name, or several objects with the same
+/// bytes, are read once.
+pub fn read_limited(doc: &mut Document, max_bytes: usize) -> (ValidationData, DssStats) {
+    let mut data = ValidationData::default();
+    let mut stats = DssStats::default();
+    let Some(catalog) = doc.catalog().and_then(|c| c.as_dict().cloned()) else {
+        return (data, stats);
+    };
+    let Some(dss) = util::dict(doc, &catalog, "DSS") else {
+        return (data, stats);
+    };
+    let mut seen_objects: HashSet<u32> = HashSet::new();
+    let mut seen_bytes: HashSet<Vec<u8>> = HashSet::new();
+    let mut full = false;
+    for key in ["Certs", "OCSPs", "CRLs"] {
+        for item in util::array(doc, &dss, key)
+            .unwrap_or_default()
+            .into_iter()
+            .take(MAX_STREAMS)
         {
-            out.push(bytes.to_vec());
+            if full {
+                return (data, stats);
+            }
+            let Object::Ref(r) = item else {
+                continue;
+            };
+            if !seen_objects.insert(r.number) {
+                continue;
+            }
+            let Some(shared) = doc.get(r.number) else {
+                continue;
+            };
+            let Object::Stream(stream) = &*shared else {
+                continue;
+            };
+            let bytes = match doc.stream_data_limited(stream, max_bytes - stats.decoded, false) {
+                Ok(b) => b,
+                // Out of room: nothing more is decoded, whatever follows.
+                Err(e) if e.too_large => {
+                    full = true;
+                    continue;
+                }
+                Err(_) => continue,
+            };
+            stats.decoded += bytes.len();
+            stats.streams += 1;
+            if !seen_bytes.insert(Hash::Sha256.digest(&bytes)) {
+                continue;
+            }
+            match key {
+                "Certs" => data.certificates.extend(Certificate::from_der(&bytes)),
+                "OCSPs" => data.ocsps.extend(OcspResponse::parse(&bytes)),
+                _ => data.crls.extend(Crl::parse(&bytes)),
+            }
         }
     }
-    out
+    (data, stats)
 }
 
 // Read by the parser the transport fetches with, so the list a person is shown is the list of hosts that can be reached.
@@ -243,7 +281,15 @@ fn revocation(
         };
         if let Some(answer) = transport.post(&url, "application/ocsp-request", &request)
             && let Some(ocsp) = OcspResponse::parse(&answer)
-            && ocsp.about(certificate, issuer, None).0 != RevocationState::NoData
+            && ocsp
+                .about(
+                    certificate,
+                    issuer,
+                    None,
+                    &Cell::new(crate::trust::MAX_TOTAL_CHECKS),
+                )
+                .0
+                != RevocationState::NoData
         {
             entry.ocsps.push(writer.stream(doc, "OCSPs", &answer));
             return;
@@ -252,7 +298,15 @@ fn revocation(
     for url in certificate.crl_urls() {
         if let Some(bytes) = transport.get(&url)
             && let Some(crl) = Crl::parse(&bytes)
-            && crl.about(certificate, issuer, None).0 != RevocationState::NoData
+            && crl
+                .about(
+                    certificate,
+                    issuer,
+                    None,
+                    &Cell::new(crate::trust::MAX_TOTAL_CHECKS),
+                )
+                .0
+                != RevocationState::NoData
         {
             entry.crls.push(writer.stream(doc, "CRLs", &bytes));
             return;
@@ -488,7 +542,13 @@ pub fn last_revision(doc: &mut Document, revisions: &[scan::Revision]) -> usize 
             numbers.push(r.number);
             util::resolve_dict(doc, &Object::Ref(*r))
         }
-        Some(Object::Dict(d)) => Some(d.clone()),
+        // A dictionary written in the catalog is written with it.
+        Some(Object::Dict(d)) => {
+            if let Some(Object::Ref(root)) = doc.trailer().get("Root") {
+                numbers.push(root.number);
+            }
+            Some(d.clone())
+        }
         _ => None,
     };
     if let Some(dss) = dss {

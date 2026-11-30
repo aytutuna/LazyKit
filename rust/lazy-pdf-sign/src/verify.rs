@@ -3,6 +3,7 @@
 //! Nothing here touches the network unless the options carry a transport, and then only to fetch a missing issuer.
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 
 use lazy_pdf_annots::util;
@@ -335,18 +336,22 @@ impl<'a, 'o> Checker<'a, 'o> {
     }
 
     fn revocation_of(
-        &self,
+        &mut self,
         evidence: &ValidationData,
         certificate: &Certificate,
         issuer: &Certificate,
         at: i64,
     ) -> (RevocationState, Option<i64>) {
         // The signature's own archive and the file's /DSS, read as one: a revocation anywhere counts, a good only with data for the time.
-        let own = evidence.check(certificate, issuer, Some(at));
+        // Every signature check of the lists and responses comes out of what the whole verification may spend.
+        let budget = Cell::new(self.budget);
+        let own = evidence.check(certificate, issuer, Some(at), &budget);
         if own.0 == RevocationState::Revoked {
+            self.budget = budget.get();
             return own;
         }
-        let file = self.dss.check(certificate, issuer, Some(at));
+        let file = self.dss.check(certificate, issuer, Some(at), &budget);
+        self.budget = budget.get();
         if file.0 == RevocationState::Revoked {
             return file;
         }
