@@ -1,6 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fromBase64 } from "../src/appattest";
+import { APPLE_ROOT_G3 } from "../src/applecert";
 import { appleNotification, verifyApple } from "../src/apple";
 import { ReceiptRejectedError, useServices } from "../src/services";
 import { apiKey, appleChain, b64u, signJws, type AppleChain } from "./storekit";
@@ -221,21 +222,44 @@ describe("an App Store receipt", () => {
 
 describe("App Store Server Notifications V2", () => {
   const notice = async (type: string, t: Record<string, unknown> = tx()) =>
-    JSON.stringify({ signedPayload: await signJws(chain, { notificationType: type, data: { bundleId: BUNDLE, environment: "Production", signedTransactionInfo: await signJws(chain, t) } }) });
+    JSON.stringify({ signedPayload: await signJws(chain, { notificationType: type, notificationUUID: "uuid-1", data: { bundleId: BUNDLE, environment: "Production", signedTransactionInfo: await signJws(chain, t) } }) });
 
   it.each(["DID_RENEW", "SUBSCRIBED", "OFFER_REDEEMED", "DID_CHANGE_RENEWAL_STATUS", "RENEWAL_EXTENDED", "DID_FAIL_TO_RENEW", "EXPIRED", "GRACE_PERIOD_EXPIRED"])(
     "reads %s as a purchase that runs to the transaction's expiry",
     async (type) => {
       const t = tx();
-      expect(await appleNotification(E, await notice(type, t))).toEqual({ purchase: "2000000000000001", kind: "renewed", until: t.expiresDate });
+      expect(await appleNotification(E, await notice(type, t))).toEqual({ purchase: "2000000000000001", kind: "renewed", until: t.expiresDate, id: "uuid-1" });
     },
   );
 
-  it.each(["REFUND", "REVOKE"])("reads %s as revoked", async (type) => {
-    expect(await appleNotification(E, await notice(type))).toEqual({ purchase: "2000000000000001", kind: "revoked" });
+  it.each(["REFUND", "REVOKE"])("reads %s as revoked when Apple's status agrees", async (type) => {
+    answer = await status(tx({ revocationDate: Date.now() }), { status: 5 });
+    expect(await appleNotification(E, await notice(type))).toEqual({ purchase: "2000000000000001", kind: "revoked", id: "uuid-1" });
+    expect(calls[0].url).toBe("https://api.storekit.itunes.apple.com/inApps/v1/subscriptions/2000000000000002");
+    answer = () => new Response("{}", { status: 404 });
+    expect((await appleNotification(E, await notice(type))).kind).toBe("revoked");
+  });
+
+  it("keeps a purchase whose latest transaction is still paid after a refund of an earlier period", async () => {
+    const later = Date.now() + 25 * day;
+    answer = await status(tx({ transactionId: "2000000000000009", expiresDate: later }));
+    expect(await appleNotification(E, await notice("REFUND", tx({ revocationDate: Date.now() })))).toEqual({ purchase: "2000000000000001", kind: "renewed", until: later, id: "uuid-1" });
+  });
+
+  it("revokes when the latest transaction is itself refunded, expired or not paid", async () => {
+    for (const [over, st] of [[{ revocationDate: Date.now() }, 1], [{}, 2], [{ expiresDate: Date.now() - day }, 1]] as const) {
+      answer = await status(tx(over), { status: st });
+      expect((await appleNotification(E, await notice("REFUND"))).kind).toBe("revoked");
+    }
+  });
+
+  it("fails, so Apple sends the notice again, when its status API is down", async () => {
+    answer = () => new Response("down", { status: 503 });
+    await expect(appleNotification(E, await notice("REFUND"))).rejects.toThrow(/answered 503/);
   });
 
   it("reads a transaction with a revocation date as revoked, whatever the type", async () => {
+    answer = () => new Response("{}", { status: 404 });
     expect(await appleNotification(E, await notice("DID_RENEW", tx({ revocationDate: Date.now() })))).toMatchObject({ kind: "revoked" });
   });
 
@@ -260,10 +284,18 @@ describe("App Store Server Notifications V2", () => {
   it("is answered by the route: 204 for a signed notice, 422 for a forged one", async () => {
     const body = await notice("REFUND", tx({ bundleId: "com.lazysend.lazysend", originalTransactionId: `3${Date.now()}` }));
     Object.assign(env, { APPLE_IAP_KEY: E.APPLE_IAP_KEY, APPLE_IAP_KEY_ID: E.APPLE_IAP_KEY_ID, APPLE_ISSUER_ID: E.APPLE_ISSUER_ID });
+    answer = () => new Response("{}", { status: 404 });
     const post = (b: string) => exports.default.fetch("https://alazy.app/account/v1/store/apple", { method: "POST", body: b });
     expect((await post(body)).status).toBe(204);
     const other = await appleChain();
     expect((await post(JSON.stringify({ signedPayload: await signJws(other, { notificationType: "REFUND" }) }))).status).toBe(422);
     Object.assign(env, { APPLE_IAP_KEY: undefined, APPLE_IAP_KEY_ID: undefined, APPLE_ISSUER_ID: undefined });
+  });
+});
+
+describe("the bundled root", () => {
+  it("is Apple Root CA - G3, by its published SHA-256", async () => {
+    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", fromBase64(APPLE_ROOT_G3) as Uint8Array<ArrayBuffer>));
+    expect(Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("")).toBe("63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179");
   });
 });

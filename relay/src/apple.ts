@@ -172,7 +172,9 @@ const ENDED = new Set(["REFUND", "REVOKE"]);
 
 // App Store Server Notifications V2: the signed payload says which transaction changed and how. A renewal carries
 // the new expiry; renewing only ever extends a purchase already bound to an account, so every other type reports
-// the transaction's expiry too, which changes nothing.
+// the transaction's expiry too, which changes nothing. A refund or revocation is checked with Apple's status API as
+// a receipt is: it ends the purchase unless the subscription's latest transaction is unrevoked, paid and still
+// running. That is what a refund of one earlier period leaves, and then the purchase keeps the later period.
 export async function appleNotification(env: Cloudflare.Env, body: string): Promise<StoreEvent> {
   configured(env);
   let signed: unknown;
@@ -189,6 +191,16 @@ export async function appleNotification(env: Cloudflare.Env, body: string): Prom
   const tx = readTransaction(env, await verifyJws(data.signedTransactionInfo, roots));
   // A product we do not sell is not ours to act on, and Apple should not send it again.
   if (!tx.product) return { purchase: tx.original, kind: "renewed" };
-  if (ENDED.has(type) || tx.revoked) return { purchase: tx.original, kind: "revoked" };
-  return { purchase: tx.original, kind: "renewed", until: tx.expires > 0 ? tx.expires : undefined };
+  const id = typeof payload.notificationUUID === "string" ? payload.notificationUUID : undefined;
+  if (ENDED.has(type) || tx.revoked) {
+    const last = await subscriptionStatus(env, tx);
+    if (last) {
+      const now = readTransaction(env, await verifyJws(last.signedTransactionInfo, roots));
+      if (now.product === tx.product && !now.revoked && (last.status === 1 || last.status === 4) && now.expires > Date.now()) {
+        return { purchase: tx.original, kind: "renewed", until: now.expires, id };
+      }
+    }
+    return { purchase: tx.original, kind: "revoked", id };
+  }
+  return { purchase: tx.original, kind: "renewed", until: tx.expires > 0 ? tx.expires : undefined, id };
 }

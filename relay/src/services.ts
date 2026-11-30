@@ -21,6 +21,8 @@ export interface StoreEvent {
   kind: "revoked" | "renewed";
   // The new paid-until time of a renewal.
   until?: number;
+  // The store's id for the notice, so one that is sent again is applied once.
+  id?: string;
 }
 
 // The parts of a Stripe subscription the service reads.
