@@ -307,7 +307,12 @@ fn a_crl_from_the_issuer_tells_a_revoked_serial() {
         SIGNING + 7 * DAY,
     );
     let parsed = lazy_pdf_sign::revocation::Crl::parse(&list).unwrap();
-    let (state, at) = parsed.about(&pki.leaf.certificate, &pki.intermediate.certificate, None);
+    let (state, at) = parsed.about(
+        &pki.leaf.certificate,
+        &pki.intermediate.certificate,
+        None,
+        &std::cell::Cell::new(10),
+    );
     assert_eq!(state, lazy_pdf_sign::revocation::RevocationState::Revoked);
     assert_eq!(at, Some(SIGNING - DAY));
     let other = pki::issue(
@@ -322,9 +327,15 @@ fn a_crl_from_the_issuer_tells_a_revoked_serial() {
         &other.certificate,
         &pki.intermediate.certificate,
         Some(SIGNING),
+        &std::cell::Cell::new(10),
     );
     assert_eq!(state, lazy_pdf_sign::revocation::RevocationState::Good);
     // A list from a different issuer says nothing.
-    let (state, _) = parsed.about(&pki.leaf.certificate, &pki.root.certificate, None);
+    let (state, _) = parsed.about(
+        &pki.leaf.certificate,
+        &pki.root.certificate,
+        None,
+        &std::cell::Cell::new(10),
+    );
     assert_eq!(state, lazy_pdf_sign::revocation::RevocationState::NoData);
 }
