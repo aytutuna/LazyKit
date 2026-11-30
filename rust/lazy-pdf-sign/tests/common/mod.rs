@@ -2,6 +2,7 @@
 
 pub mod pdf;
 pub mod pki;
+pub mod services;
 
 use std::path::PathBuf;
 

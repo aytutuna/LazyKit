@@ -132,6 +132,7 @@ fn add_token(encoded: &[u8], subjects: &mut Vec<Certificate>, pool: &mut Vec<Cer
 fn build_chain(
     leaf: &Certificate,
     pool: &mut Vec<Certificate>,
+    anchors: &[Certificate],
     transport: &dyn Transport,
 ) -> Vec<Certificate> {
     let mut chain = vec![leaf.clone()];
@@ -142,6 +143,7 @@ fn build_chain(
         }
         if let Some(next) = pool
             .iter()
+            .chain(anchors)
             .find(|c| !chain.contains(c) && last.verify_issued_by(c) == Check::Ok)
             .cloned()
         {
@@ -167,7 +169,10 @@ fn build_chain(
 /// each certificate the file's own certificates chain through, and the issuer links of a chain that stops short of a root.
 /// Issuers fetched from those links may name more servers; data already in /DSS is not subtracted. Each URL once, in order
 /// of discovery.
-pub fn servers(doc: &mut Document) -> Result<Vec<ValidationServer>, SignError> {
+pub fn servers(
+    doc: &mut Document,
+    anchors: &[Certificate],
+) -> Result<Vec<ValidationServer>, SignError> {
     let signatures = scan::find_signatures(doc.source());
     if signatures.is_empty() {
         return Err(SignError::NotSigned);
@@ -186,7 +191,7 @@ pub fn servers(doc: &mut Document) -> Result<Vec<ValidationServer>, SignError> {
         };
         let (subjects, mut pool, _) = subjects(&contents.bytes);
         for subject in subjects {
-            let chain = build_chain(&subject, &mut pool, &Offline);
+            let chain = build_chain(&subject, &mut pool, anchors, &Offline);
             for c in &chain[..chain.len() - 1] {
                 c.ocsp_urls()
                     .into_iter()
@@ -247,7 +252,12 @@ fn revocation(
 /// Adds /DSS to the document: the certificates of every signature's chain and, for each certificate, an OCSP response or
 /// CRL, with a /VRI entry per signature. The responders are reached through `transport`; a certificate none of them
 /// answers for is left without. The document changes in memory; save it as an incremental update.
-pub fn add(doc: &mut Document, transport: &dyn Transport, at: i64) -> Result<(), SignError> {
+pub fn add(
+    doc: &mut Document,
+    transport: &dyn Transport,
+    at: i64,
+    anchors: &[Certificate],
+) -> Result<(), SignError> {
     let signatures = scan::find_signatures(doc.source());
     if signatures.is_empty() {
         return Err(SignError::NotSigned);
@@ -263,7 +273,7 @@ pub fn add(doc: &mut Document, transport: &dyn Transport, at: i64) -> Result<(),
         }
         let mut entry = Entry::default();
         for subject in subjects {
-            let chain = build_chain(&subject, &mut pool, transport);
+            let chain = build_chain(&subject, &mut pool, anchors, transport);
             for c in &chain {
                 entry.certificates.push(writer.stream(doc, "Certs", &c.der));
             }

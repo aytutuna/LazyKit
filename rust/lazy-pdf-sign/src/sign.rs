@@ -69,6 +69,9 @@ pub struct SignRequest<'a> {
     /// after it, both fetched through the transport of `timestamp`.
     pub level: PadesLevel,
     pub fonts: Option<Arc<dyn FontSource>>,
+    /// Certificates the app trusts, used to complete a chain for the validation data of levels LT and LTA: the root a
+    /// signature does not carry is needed to ask for the revocation data of the intermediate under it.
+    pub anchors: &'a [Certificate],
     /// Bytes kept for the signature; 0 works it out from the certificates. A signature that does not fit is retried with more room.
     pub reserve_bytes: usize,
 }
@@ -100,6 +103,7 @@ impl<'a> SignRequest<'a> {
             timestamp: None,
             level: PadesLevel::B,
             fonts: None,
+            anchors: &[],
             reserve_bytes: 0,
         }
     }
@@ -169,7 +173,12 @@ pub fn sign(
             .as_ref()
             .ok_or(SignError::NoTimestampServer)?;
         let mut again = open(file).map_err(document_error)?;
-        crate::dss::add(&mut again, settings.transport, request.time)?;
+        crate::dss::add(
+            &mut again,
+            settings.transport,
+            request.time,
+            request.anchors,
+        )?;
         file = again.save_incremental().map_err(document_error)?;
     }
     if job.level == PadesLevel::LTA {
