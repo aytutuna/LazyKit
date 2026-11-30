@@ -10,7 +10,7 @@ use lazy_pdf_embed::{Embedder, FontStyles, Prepared};
 use lazy_pdf_syntax::{Dict, Document, Object, Ref};
 
 use crate::appearance;
-use crate::font::{FormFont, needs_bidi};
+use crate::font::{FormFont, needs_shaping};
 use crate::functions;
 use crate::model::{Field, FieldKind, Form, acro_form, flag, strings};
 use crate::script;
@@ -560,13 +560,9 @@ impl Form {
             .unwrap_or_default();
         let mut plan = Vec::new();
         for (name, texts) in needs {
-            // Text of a script whose letters join is refused whatever font holds it: nothing joins them yet.
-            if lazy_pdf_embed::has_joining(texts) {
-                return Err(FormError::NoFont);
-            }
             let current = FormFont::from_resource(doc, name, &resources);
             if let Some(font) = &current
-                && texts.iter().all(|t| font.can_show(t) && !needs_bidi(t))
+                && texts.iter().all(|t| font.can_show(t) && !needs_shaping(t))
             {
                 plan.push((name.clone(), FontPlan::Keep(current.unwrap())));
                 continue;
@@ -819,9 +815,6 @@ impl Form {
         } else {
             vec![display.to_string()]
         };
-        if lazy_pdf_embed::has_joining(&texts) {
-            return None;
-        }
         if let Some(added) = self.added.get(&own)
             && texts.iter().all(|t| added.covers(t))
         {
@@ -832,7 +825,7 @@ impl Form {
             .unwrap_or_default();
         let kept = FormFont::from_resource(doc, &own, &resources);
         if let Some(kept) = &kept
-            && texts.iter().all(|t| kept.can_show(t) && !needs_bidi(t))
+            && texts.iter().all(|t| kept.can_show(t) && !needs_shaping(t))
         {
             return Some(kept.clone());
         }

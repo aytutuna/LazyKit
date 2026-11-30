@@ -1,5 +1,5 @@
 // Text no font can be had for is refused with the file as it was: nothing written, not even a font the text before it
-// needed. Arabic is refused until letters are joined: isolated forms would be broken Arabic.
+// needed. Arabic is refused when the font has no Arabic substitution tables: unjoined letters would be broken Arabic.
 
 mod common;
 
@@ -30,7 +30,7 @@ fn blank() -> Document {
 const ARABIC: &str = "\u{645}\u{631}\u{62D}\u{628}\u{627}";
 
 fn source() -> OneFont {
-    // A font that has the Arabic letters would still not be used.
+    // A font that has the Arabic letters but no tables to join them is not used.
     OneFont(common::golden_bytes("shaping/script.ttf"))
 }
 

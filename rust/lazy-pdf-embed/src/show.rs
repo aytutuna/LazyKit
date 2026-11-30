@@ -43,7 +43,8 @@ fn show_line(
         writer.show(&font.encode(text));
         return;
     };
-    if line.needs_actual_text {
+    let actual = line.needs_actual_text || !font.maps_back(&line);
+    if actual {
         let mut bytes = vec![0xFE, 0xFF];
         for unit in line.actual_text().encode_utf16() {
             bytes.extend_from_slice(&unit.to_be_bytes());
@@ -78,7 +79,7 @@ fn show_line(
     if rise != 0.0 {
         writer.numbers("Ts", &[0.0]);
     }
-    if line.needs_actual_text {
+    if actual {
         writer.end_marked();
     }
 }

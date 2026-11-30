@@ -12,8 +12,11 @@ use lazy_pdf_fonts::{
 use lazy_pdf_syntax::{Dict, Document, Object, PdfString, Ref, Stream};
 
 use crate::draw::DrawFont;
-use crate::line::{BaseLevel, LineShaper, ShapedLine};
-use crate::scripts::{has_arabic, has_hebrew, has_joining, is_invisible, needs_bidi};
+use crate::line::{BaseLevel, LineGlyph, LineShaper, ShapedLine};
+use crate::scripts::{
+    has_arabic, has_hebrew, is_complex, is_invisible, needs_joining, needs_shaping,
+};
+use crate::shaper::HarfShaper;
 use crate::source::{FontFile, FontSource, FontStyles};
 use crate::text::replace_line_endings;
 
@@ -34,6 +37,20 @@ const HEBREW_FAMILIES: [&str; 6] = [
     "Tahoma",
     "Times New Roman",
     "Arial Hebrew",
+    "Arial Unicode MS",
+];
+const COMPLEX_FAMILIES: [&str; 12] = [
+    "Nirmala UI",
+    "Leelawadee UI",
+    "Ebrima",
+    "Segoe UI Historic",
+    "Mongolian Baiti",
+    "Estrangelo Edessa",
+    "Tahoma",
+    "Kohinoor Devanagari",
+    "Kohinoor Bangla",
+    "Tamil Sangam MN",
+    "Thonburi",
     "Arial Unicode MS",
 ];
 const ARABIC_FAMILIES: [&str; 6] = [
@@ -158,11 +175,6 @@ impl<'a> Embedder<'a> {
     }
 
     fn pick(&self, families: &[String], style: FontStyles, texts: &[String]) -> Option<Prepared> {
-        // Arabic letters join, and nothing here joins them yet: isolated forms would be broken Arabic, so the text is
-        // refused until the shaper lands.
-        if has_joining(texts) {
-            return None;
-        }
         let source = self.source?;
         let mut best: Option<(EmbeddedFont, LineShaper)> = None;
         for name in families {
@@ -196,6 +208,12 @@ fn script_candidates(family: &str, texts: &[String]) -> Vec<String> {
     if has_arabic(texts) {
         names.extend(ARABIC_FAMILIES.iter().map(|s| s.to_string()));
     }
+    if texts.iter().any(|t| {
+        t.chars()
+            .any(|c| is_complex(c as i32) || needs_joining(c as i32))
+    }) {
+        names.extend(COMPLEX_FAMILIES.iter().map(|s| s.to_string()));
+    }
     if has_hebrew(texts) {
         names.extend(HEBREW_FAMILIES.iter().map(|s| s.to_string()));
     }
@@ -212,18 +230,44 @@ fn dedup_ignoring_case(names: &mut Vec<String>) {
 // font this layer can embed.
 fn try_font(file: &FontFile, texts: &[String]) -> Option<(EmbeddedFont, LineShaper)> {
     let measure = TrueTypeFont::parse(&file.data, file.collection_index)?;
-    let lines = LineShaper::new(measure);
+    let lines = match if file.trusted {
+        HarfShaper::trusted(&file.data, file.collection_index)
+    } else {
+        HarfShaper::new(&file.data, file.collection_index)
+    } {
+        Some(shaper) => LineShaper::with_shaper(measure, Box::new(shaper)),
+        None => LineShaper::new(measure),
+    };
+    // A font without the tables its script needs would draw broken letters.
+    if !texts.iter().all(|t| lines.supports(t)) {
+        return None;
+    }
     let measure = lines.font();
     let mut unicode_of: BTreeMap<i64, String> = BTreeMap::new();
     let mut missing: BTreeSet<i64> = BTreeSet::new();
     for text in texts {
         for paragraph in replace_line_endings(text, "\n").split('\n') {
-            if !needs_bidi(paragraph) {
+            if !needs_shaping(paragraph) {
                 collect_plain(paragraph, measure, &mut unicode_of, &mut missing);
-            } else {
-                // The base direction may be set later, which changes which glyphs are mirrored.
-                for base in [BaseLevel::Auto, BaseLevel::Ltr, BaseLevel::Rtl] {
-                    collect(&lines.shape(paragraph, base), &mut unicode_of, &mut missing);
+                continue;
+            }
+            // The base direction may be set later, which changes which glyphs are mirrored.
+            for base in [BaseLevel::Auto, BaseLevel::Ltr, BaseLevel::Rtl] {
+                let line = lines.shape(paragraph, base);
+                collect(&line, measure, &mut unicode_of, &mut missing);
+            }
+            // A word wider than its box is broken at a character, and the pieces are shaped with other forms of the
+            // letters at their ends than the whole word was.
+            for piece in word_pieces(paragraph) {
+                let line = lines.shape(piece, BaseLevel::Auto);
+                collect(&line, measure, &mut unicode_of, &mut missing);
+            }
+            // A longer word cannot be shaped in every piece. Where it has to be broken the ends of the pieces are drawn
+            // with the isolated letters, which the font keeps for that, rather than with boxes.
+            for word in paragraph.split(' ') {
+                if word.chars().count() > MAX_WORD && word.chars().any(|c| needs_joining(c as i32))
+                {
+                    collect_plain(word, measure, &mut unicode_of, &mut missing);
                 }
             }
         }
@@ -273,29 +317,100 @@ fn units_less(a: &str, b: &str) -> bool {
     a.encode_utf16().lt(b.encode_utf16())
 }
 
-// The first glyph of a cluster gets the cluster's text; the others of a one-to-many cluster stand for nothing of
-// their own, and a mirrored glyph depicts the mirror character.
-fn collect(line: &ShapedLine, unicode_of: &mut BTreeMap<i64, String>, missing: &mut BTreeSet<i64>) {
-    let units: Vec<u16> = line.text.encode_utf16().collect();
-    let mut seen = BTreeSet::new();
-    for glyph in &line.glyphs {
-        let slice = String::from_utf16_lossy(
-            &units[glyph.start.min(units.len())..glyph.end.min(units.len())],
-        );
-        let mut text: String = slice.chars().filter(|&c| !is_invisible(c as i32)).collect();
-        if glyph.shaped.glyph <= 0 {
-            missing.extend(text.chars().map(|c| i64::from(c as u32)));
+// The prefixes and suffixes of each word of joining letters, which is every piece a break inside the word can leave. A
+// word of more than MAX_WORD characters is left out: shaping its pieces would take quadratic time, and such a word
+// does not occur in text. Where one is broken anyway, its pieces end in isolated letters (see `try_font`).
+const MAX_WORD: usize = 64;
+
+fn word_pieces(paragraph: &str) -> Vec<&str> {
+    let mut pieces = Vec::new();
+    for word in paragraph.split(' ') {
+        let marks: Vec<usize> = word.char_indices().map(|(at, _)| at).collect();
+        if marks.len() < 2
+            || marks.len() > MAX_WORD
+            || !word.chars().any(|c| needs_joining(c as i32))
+        {
             continue;
         }
-        if !seen.insert((glyph.start, glyph.end)) {
-            text.clear();
-        } else if glyph.mirrored {
-            text = text
-                .chars()
-                .map(|c| char::from_u32(lazy_pdf_text::bidi_mirror(c as i32) as u32).unwrap_or(c))
-                .collect();
+        for &at in &marks[1..] {
+            pieces.push(&word[..at]);
+            pieces.push(&word[at..]);
         }
-        keep(unicode_of, glyph.shaped.glyph, text);
+    }
+    pieces
+}
+
+// What each glyph of the line stands for. A glyph that alone stands for a cluster gets its text, a ligature all the
+// letters it joins. When a cluster has several glyphs (a letter and its mark that the shaper moved, a vowel sign drawn
+// before its consonant), a glyph that is the cmap's own glyph for one of the cluster's letters stands for that letter,
+// and the rest of the text goes to the first glyph left; the others stand for nothing of their own. A mirrored glyph
+// depicts the mirror character.
+fn collect(
+    line: &ShapedLine,
+    measure: &TrueTypeFont,
+    unicode_of: &mut BTreeMap<i64, String>,
+    missing: &mut BTreeSet<i64>,
+) {
+    let units: Vec<u16> = line.text.encode_utf16().collect();
+    let mut clusters: Vec<((usize, usize), Vec<&LineGlyph>)> = Vec::new();
+    let mut index: HashMap<(usize, usize), usize> = HashMap::new();
+    for glyph in &line.glyphs {
+        let key = (glyph.start, glyph.end);
+        let at = *index.entry(key).or_insert_with(|| {
+            clusters.push((key, Vec::new()));
+            clusters.len() - 1
+        });
+        clusters[at].1.push(glyph);
+    }
+    for ((start, end), glyphs) in clusters {
+        let slice = String::from_utf16_lossy(&units[start.min(units.len())..end.min(units.len())]);
+        let mut letters: Vec<char> = slice.chars().filter(|&c| !is_invisible(c as i32)).collect();
+        if glyphs[0].mirrored {
+            for c in &mut letters {
+                *c = char::from_u32(lazy_pdf_text::bidi_mirror(*c as i32) as u32).unwrap_or(*c);
+            }
+        }
+        if let [only] = glyphs[..] {
+            if only.shaped.glyph <= 0 {
+                missing.extend(letters.iter().map(|&c| i64::from(c as u32)));
+            } else {
+                keep(unicode_of, only.shaped.glyph, letters.into_iter().collect());
+            }
+            continue;
+        }
+        let mut stands_for: Vec<Option<String>> = vec![None; glyphs.len()];
+        for (i, glyph) in glyphs.iter().enumerate() {
+            let gid = glyph.shaped.glyph;
+            if gid > 0
+                && let Some(at) = letters
+                    .iter()
+                    .position(|&c| measure.glyph_for_code_point(i64::from(c as u32)) == gid)
+            {
+                stands_for[i] = Some(letters.remove(at).to_string());
+            }
+        }
+        if glyphs.iter().any(|g| g.shaped.glyph <= 0) {
+            missing.extend(letters.drain(..).map(|c| i64::from(c as u32)));
+        }
+        // The letters left over belong to the glyph that takes space, not to a mark that sits on it.
+        let carrier = (0..glyphs.len())
+            .filter(|&i| stands_for[i].is_none() && glyphs[i].shaped.glyph > 0)
+            .find(|&i| glyphs[i].shaped.advance > 0.0)
+            .or_else(|| {
+                (0..glyphs.len()).find(|&i| stands_for[i].is_none() && glyphs[i].shaped.glyph > 0)
+            });
+        if let Some(at) = carrier {
+            stands_for[at] = Some(letters.into_iter().collect());
+        }
+        for (i, glyph) in glyphs.iter().enumerate() {
+            if glyph.shaped.glyph > 0 {
+                keep(
+                    unicode_of,
+                    glyph.shaped.glyph,
+                    stands_for[i].take().unwrap_or_default(),
+                );
+            }
+        }
     }
 }
 
