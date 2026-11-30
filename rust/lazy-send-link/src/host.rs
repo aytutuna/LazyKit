@@ -44,7 +44,7 @@ impl HostConfig {
             receive_root: Arc::new(move || receive_root.clone()),
             name: name.into(),
             options: ServerOptions {
-                allow_peer: Some(Arc::new(is_private_peer)),
+                allow_peer: Some(Arc::new(|peer, _local| is_private_peer(peer))),
                 ..Default::default()
             },
             clock: system_clock(),

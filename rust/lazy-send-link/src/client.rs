@@ -39,6 +39,9 @@ pub enum LinkError {
     /// The network failed: no answer, a reset, a timeout.
     #[error("{0}")]
     Io(String),
+    /// A file of this device could not be read (gone, changed, not allowed). Asking again will not help.
+    #[error("{0}")]
+    Local(String),
     /// This device is out of room for what the host sent. The item stays queued.
     #[error("{0}")]
     DiskFull(String),
@@ -72,14 +75,14 @@ impl LinkError {
     pub fn code(&self) -> Option<&str> {
         match self {
             Self::Refused { code, .. } => Some(code),
-            Self::Io(_) | Self::DiskFull(_) | Self::FolderUnusable(_) => None,
+            Self::Io(_) | Self::Local(_) | Self::DiskFull(_) | Self::FolderUnusable(_) => None,
         }
     }
 
     pub fn status(&self) -> Option<u16> {
         match self {
             Self::Refused { status, .. } => Some(*status),
-            Self::Io(_) | Self::DiskFull(_) | Self::FolderUnusable(_) => None,
+            Self::Io(_) | Self::Local(_) | Self::DiskFull(_) | Self::FolderUnusable(_) => None,
         }
     }
 
