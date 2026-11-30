@@ -75,6 +75,7 @@ struct Checker<'a, 'o> {
     dss: ValidationData,
     signatures: HashSet<usize>,
     fetched: HashMap<Vec<u8>, Option<Certificate>>,
+    budget: usize,
     field_names: Option<HashMap<u32, String>>,
 }
 
@@ -109,6 +110,7 @@ impl<'a, 'o> Checker<'a, 'o> {
             dss,
             signatures,
             fetched: HashMap::new(),
+            budget: trust::MAX_TOTAL_CHECKS,
             field_names: None,
         }
     }
@@ -325,6 +327,7 @@ impl<'a, 'o> Checker<'a, 'o> {
             purpose,
             fetcher,
             &mut self.fetched,
+            &mut self.budget,
         )
     }
 

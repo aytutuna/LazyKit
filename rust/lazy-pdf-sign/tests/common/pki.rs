@@ -234,3 +234,62 @@ pub fn self_signed(name: &str, key: PrivateKey) -> Identity {
         },
     )
 }
+
+/// An extension, critical or not.
+pub fn ext(oid: &str, critical: bool, value: &[u8]) -> Vec<u8> {
+    let flag = if critical {
+        asn1::tlv(asn1::BOOLEAN, &[0xFF])
+    } else {
+        Vec::new()
+    };
+    asn1::seq(&[&asn1::oid(oid), &flag, &asn1::octet_string(value)])
+}
+
+/// A certificate with exactly the extensions given, signed by `signer` under `issuer_name`.
+pub fn raw_cert(
+    issuer_name: &[u8],
+    signer: &dyn HashSigner,
+    subject: &str,
+    spki: &[u8],
+    exts: Vec<Vec<u8>>,
+    serial: i64,
+) -> Certificate {
+    let sig_alg = asn1::seq(&[&asn1::oid("1.2.840.113549.1.1.11"), &asn1::null()]);
+    let list = asn1::seq(&exts.iter().map(Vec::as_slice).collect::<Vec<_>>());
+    let tbs = asn1::seq(&[
+        &asn1::explicit(0, &asn1::int(2)),
+        &asn1::int(serial),
+        &sig_alg,
+        issuer_name,
+        &asn1::seq(&[
+            &lazy_pdf_sign::time::asn1_time(super::SIGNING - 300 * super::DAY),
+            &lazy_pdf_sign::time::asn1_time(super::SIGNING + 300 * super::DAY),
+        ]),
+        &name_of(subject, None),
+        spki,
+        &asn1::explicit(3, &list),
+    ]);
+    let raw = signer
+        .sign_hash(&Hash::Sha256.digest(&tbs), Hash::Sha256)
+        .unwrap();
+    Certificate::from_der(&asn1::seq(&[&tbs, &sig_alg, &asn1::bit_string(&raw)])).unwrap()
+}
+
+/// The extensions of a plain signing leaf and of an authority.
+pub fn leaf_exts() -> Vec<Vec<u8>> {
+    vec![
+        ext("2.5.29.19", true, &asn1::seq(&[])),
+        ext("2.5.29.15", true, &asn1::tlv(asn1::BIT_STRING, &[6, 0xC0])),
+    ]
+}
+
+pub fn authority_exts() -> Vec<Vec<u8>> {
+    vec![
+        ext(
+            "2.5.29.19",
+            true,
+            &asn1::seq(&[&asn1::tlv(asn1::BOOLEAN, &[0xFF])]),
+        ),
+        ext("2.5.29.15", true, &asn1::tlv(asn1::BIT_STRING, &[1, 0x06])),
+    ]
+}

@@ -216,20 +216,17 @@ impl Certificate {
 
     /// Critical extensions this reader does not understand.
     pub fn has_unknown_critical(&self) -> bool {
-        const KNOWN: [&str; 14] = [
+        // Name constraints, policy constraints and mappings, inhibit-any-policy and certificate policies are not applied
+        // here, so a certificate that marks one critical is refused rather than trusted without it (RFC 5280 4.2).
+        const KNOWN: [&str; 9] = [
             "2.5.29.15",
             "2.5.29.19",
             "2.5.29.37",
             "2.5.29.14",
             "2.5.29.35",
             "2.5.29.17",
-            "2.5.29.32",
             "2.5.29.31",
             "1.3.6.1.5.5.7.1.1",
-            "2.5.29.30",
-            "2.5.29.36",
-            "2.5.29.33",
-            "2.5.29.54",
             "2.5.29.46",
         ];
         self.parts
