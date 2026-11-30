@@ -84,14 +84,17 @@ fn streams(doc: &mut Document, dss: &Dict, key: &str) -> Vec<Vec<u8>> {
     out
 }
 
+// Read by the parser the transport fetches with, so the list a person is shown is the list of hosts that can be reached.
 fn host_of(url: &str) -> Option<String> {
-    let rest = url
-        .strip_prefix("http://")
-        .or_else(|| url.strip_prefix("https://"))?;
-    let authority = rest.split(['/', '?', '#']).next()?;
-    let host = authority.rsplit('@').next()?;
-    let host = host.split(':').next()?;
-    (!host.is_empty()).then(|| host.to_ascii_lowercase())
+    crate::url::Url::parse(url).map(|u| u.host)
+}
+
+/// The object numbers of the signatures and document time stamps in the file, to choose from for `servers` and `add`.
+pub fn signature_numbers(doc: &mut Document) -> Vec<u32> {
+    scan::find_signatures(doc.source())
+        .iter()
+        .map(|f| f.number)
+        .collect()
 }
 
 /// The certificates that vouch for a signature: its signer, and the authority of an embedded time stamp or a document
@@ -165,6 +168,13 @@ fn build_chain(
     chain
 }
 
+fn chosen(doc: &mut Document, selected: &[u32]) -> Vec<scan::Found> {
+    scan::find_signatures(doc.source())
+        .into_iter()
+        .filter(|f| selected.contains(&f.number))
+        .collect()
+}
+
 /// The servers `add` would contact for the file's signatures, without contacting any: OCSP responders and CRL points of
 /// each certificate the file's own certificates chain through, and the issuer links of a chain that stops short of a root.
 /// Issuers fetched from those links may name more servers; data already in /DSS is not subtracted. Each URL once, in order
@@ -172,8 +182,9 @@ fn build_chain(
 pub fn servers(
     doc: &mut Document,
     anchors: &[Certificate],
+    selected: &[u32],
 ) -> Result<Vec<ValidationServer>, SignError> {
-    let signatures = scan::find_signatures(doc.source());
+    let signatures = chosen(doc, selected);
     if signatures.is_empty() {
         return Err(SignError::NotSigned);
     }
@@ -257,8 +268,9 @@ pub fn add(
     transport: &dyn Transport,
     at: i64,
     anchors: &[Certificate],
+    selected: &[u32],
 ) -> Result<(), SignError> {
-    let signatures = scan::find_signatures(doc.source());
+    let signatures = chosen(doc, selected);
     if signatures.is_empty() {
         return Err(SignError::NotSigned);
     }
@@ -458,8 +470,9 @@ pub fn add_validation_data(
     transport: &dyn Transport,
     at: i64,
     anchors: &[Certificate],
+    selected: &[u32],
 ) -> Result<Vec<u8>, SignError> {
-    add(doc, transport, at, anchors)?;
+    add(doc, transport, at, anchors, selected)?;
     doc.save_incremental()
         .map_err(|e| SignError::Document(e.to_string()))
 }

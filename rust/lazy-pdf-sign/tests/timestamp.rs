@@ -283,7 +283,13 @@ fn level_lta_adds_a_document_time_stamp_after_the_validation_data() {
 fn the_servers_validation_data_would_ask_are_listed_without_asking() {
     let long = long_term(false);
     let mut doc = open(long.signed);
-    let servers = dss::servers(&mut doc, std::slice::from_ref(&long.pki.root.certificate)).unwrap();
+    let numbers = dss::signature_numbers(&mut doc);
+    let servers = dss::servers(
+        &mut doc,
+        std::slice::from_ref(&long.pki.root.certificate),
+        &numbers,
+    )
+    .unwrap();
     assert!(
         servers
             .iter()

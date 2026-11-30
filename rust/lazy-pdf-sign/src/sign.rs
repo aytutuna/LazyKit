@@ -120,6 +120,8 @@ pub(crate) struct Job<'a> {
     pub level: PadesLevel,
     pub timestamp_url: Option<String>,
     pub name: String,
+    /// The object number of the signature this job made.
+    pub made: u32,
 }
 
 pub fn certificate_name(certificate: &Certificate) -> String {
@@ -143,6 +145,7 @@ impl<'a> Job<'a> {
                 request.level
             },
             timestamp_url: request.timestamp.as_ref().map(|t| t.url.clone()),
+            made: 0,
             name: request
                 .name
                 .clone()
@@ -178,6 +181,7 @@ pub fn sign(
             settings.transport,
             request.time,
             request.anchors,
+            &[job.made],
         )?;
         file = again.save_incremental().map_err(document_error)?;
     }
@@ -246,6 +250,7 @@ fn sign_once(doc: &mut Document, job: &mut Job<'_>) -> Result<Vec<u8>, SignError
     };
     let signature = signature_dictionary(doc, job, reserve, sub_filter)?;
     let signature_ref = doc.add(Object::Dict(signature)).map_err(document_error)?;
+    job.made = signature_ref.number;
     attach(
         doc,
         &target,

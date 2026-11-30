@@ -48,4 +48,5 @@ pub mod time;
 pub mod trust;
 pub mod tsa;
 pub mod types;
+pub mod url;
 pub mod verify;

@@ -74,10 +74,13 @@ fn ok(body: &[u8]) -> Vec<u8> {
 }
 
 fn transport() -> HttpTransport {
-    HttpTransport::system().unwrap().with_limits(Limits {
-        timeout: Duration::from_secs(3),
-        max_body: 1 << 20,
-    })
+    HttpTransport::system()
+        .unwrap()
+        .allow_private_addresses()
+        .with_limits(Limits {
+            timeout: Duration::from_secs(3),
+            max_body: 1 << 20,
+        })
 }
 
 #[test]
@@ -175,10 +178,13 @@ fn a_server_that_never_answers_is_given_up_on() {
         thread::sleep(Duration::from_secs(3));
         drop(stream);
     });
-    let t = HttpTransport::system().unwrap().with_limits(Limits {
-        timeout: Duration::from_millis(600),
-        max_body: 1 << 20,
-    });
+    let t = HttpTransport::system()
+        .unwrap()
+        .allow_private_addresses()
+        .with_limits(Limits {
+            timeout: Duration::from_millis(600),
+            max_body: 1 << 20,
+        });
     let started = std::time::Instant::now();
     assert_eq!(t.get(&format!("http://127.0.0.1:{port}/")), None);
     assert!(started.elapsed() < Duration::from_secs(2));
@@ -227,6 +233,7 @@ fn https_works_with_a_root_the_app_names_and_fails_without_it() {
     let url = format!("https://localhost:{port}/x");
     let with_root = HttpTransport::with_roots(vec![cert_der])
         .unwrap()
+        .allow_private_addresses()
         .with_limits(Limits {
             timeout: Duration::from_secs(5),
             max_body: 1 << 20,

@@ -94,7 +94,13 @@ fn adding_validation_data_asks_only_the_servers_the_certificates_name() {
 
     // The list comes first, from the file alone.
     let mut doc = open(signed.clone());
-    let listed = dss::servers(&mut doc, std::slice::from_ref(&s.pki.root.certificate)).unwrap();
+    let numbers = dss::signature_numbers(&mut doc);
+    let listed = dss::servers(
+        &mut doc,
+        std::slice::from_ref(&s.pki.root.certificate),
+        &numbers,
+    )
+    .unwrap();
     let urls: Vec<&str> = listed.iter().map(|x| x.url.as_str()).collect();
     assert!(
         urls.contains(&"http://ocsp.test/inter") && urls.contains(&"http://ocsp.test/root"),
@@ -103,11 +109,13 @@ fn adding_validation_data_asks_only_the_servers_the_certificates_name() {
     assert!(net.log().is_empty());
 
     let mut doc = open(signed.clone());
+    let numbers = dss::signature_numbers(&mut doc);
     let updated = dss::add_validation_data(
         &mut doc,
         &net,
         SIGNING + 20,
         std::slice::from_ref(&s.pki.root.certificate),
+        &numbers,
     )
     .unwrap();
     assert!(updated.starts_with(&signed));
@@ -138,7 +146,69 @@ fn adding_validation_data_asks_only_the_servers_the_certificates_name() {
 fn a_file_without_a_signature_has_no_validation_data_to_add() {
     let net = Network::default();
     let mut doc = open(plain());
-    assert!(dss::add_validation_data(&mut doc, &net, SIGNING, &[]).is_err());
-    assert!(dss::servers(&mut open(plain()), &[]).is_err());
+    assert!(dss::add_validation_data(&mut doc, &net, SIGNING, &[], &[1]).is_err());
+    assert!(dss::servers(&mut open(plain()), &[], &[1]).is_err());
     assert!(net.log().is_empty());
+}
+
+#[test]
+fn validation_data_is_fetched_only_for_the_signature_chosen() {
+    let s = setup();
+    let mut first = SignRequest::new(&s.pki.leaf.certificate, &s.pki.leaf.key, SIGNING);
+    first.chain = std::slice::from_ref(&s.pki.intermediate.certificate);
+    let once = sign(plain(), &first);
+    // A second signer whose certificate names a responder of its own.
+    let other = pki::issue(
+        Some(&s.pki.intermediate),
+        pki::rsa_key(3),
+        &pki::Spec {
+            serial: 7,
+            ocsp: Some("http://ocsp.test/other"),
+            ..pki::Spec::leaf("Grace Hopper")
+        },
+    );
+    let mut second = SignRequest::new(&other.certificate, &other.key, SIGNING + 60);
+    second.chain = std::slice::from_ref(&s.pki.intermediate.certificate);
+    let twice = sign(once, &second);
+
+    let other_ocsp = ocsp_response(
+        &other.certificate,
+        &s.pki.intermediate,
+        None,
+        SIGNING + 70,
+        SIGNING + 70,
+        Some(SIGNING + 7 * DAY),
+    );
+    let inter_ocsp = ocsp_response(
+        &s.pki.intermediate.certificate,
+        &s.pki.root,
+        None,
+        SIGNING + 70,
+        SIGNING + 70,
+        Some(SIGNING + 7 * DAY),
+    );
+    let net = Network::default()
+        .on_post("http://ocsp.test/other", move |_| Some(other_ocsp.clone()))
+        .on_post("http://ocsp.test/root", move |_| Some(inter_ocsp.clone()));
+    let mut doc = open(twice);
+    let numbers = dss::signature_numbers(&mut doc);
+    assert_eq!(numbers.len(), 2);
+    let anchors = std::slice::from_ref(&s.pki.root.certificate);
+    let listed = dss::servers(&mut doc, anchors, &numbers[1..]).unwrap();
+    assert!(
+        listed.iter().all(|x| x.url != "http://ocsp.test/inter"),
+        "{listed:?}"
+    );
+    dss::add_validation_data(&mut doc, &net, SIGNING + 80, anchors, &numbers[1..]).unwrap();
+    let mut log = net.log();
+    log.sort();
+    log.dedup();
+    assert_eq!(
+        log,
+        vec![
+            "POST http://ocsp.test/other".to_string(),
+            "POST http://ocsp.test/root".to_string()
+        ],
+        "the first signer's responder was not asked"
+    );
 }

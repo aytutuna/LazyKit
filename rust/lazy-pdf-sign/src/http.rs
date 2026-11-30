@@ -4,7 +4,7 @@
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use std::io::{Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::{IpAddr, TcpStream, ToSocketAddrs};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -12,6 +12,7 @@ use rustls::pki_types::{CertificateDer, ServerName};
 use rustls::{ClientConfig, ClientConnection, StreamOwned};
 
 use crate::types::Transport;
+use crate::url::Url;
 
 const MAX_REDIRECTS: usize = 3;
 const MAX_HEAD: usize = 64 << 10;
@@ -35,6 +36,8 @@ impl Default for Limits {
 pub struct HttpTransport {
     config: Arc<ClientConfig>,
     limits: Limits,
+    allow_private: bool,
+    hosts: Option<Vec<String>>,
 }
 
 fn provider() -> Arc<rustls::crypto::CryptoProvider> {
@@ -57,11 +60,26 @@ impl HttpTransport {
         Ok(HttpTransport {
             config: Arc::new(verified(builder, extra)?),
             limits: Limits::default(),
+            allow_private: false,
+            hosts: None,
         })
     }
 
     pub fn with_limits(mut self, limits: Limits) -> HttpTransport {
         self.limits = limits;
+        self
+    }
+
+    /// Lets requests reach this machine and private networks, which they never do otherwise (for a server of the app's own).
+    pub fn allow_private_addresses(mut self) -> HttpTransport {
+        self.allow_private = true;
+        self
+    }
+
+    /// Restricts requests, and every redirect, to these hosts (as `dss::servers` lists them). Without a list a redirect may go
+    /// only to the host that was asked.
+    pub fn only_hosts(mut self, hosts: Vec<String>) -> HttpTransport {
+        self.hosts = Some(hosts.into_iter().map(|h| h.to_ascii_lowercase()).collect());
         self
     }
 
@@ -73,13 +91,22 @@ impl HttpTransport {
         body: &[u8],
     ) -> Option<Vec<u8>> {
         let deadline = Instant::now() + self.limits.timeout;
-        let mut url = url.to_string();
+        let first = Url::parse(url)?;
+        let mut current = first.clone();
         for _ in 0..=MAX_REDIRECTS {
-            let response = self.once(method, &url, content_type, body, deadline)?;
+            if !self.host_allowed(&current, &first) {
+                return None;
+            }
+            let response = self.once(method, &current, content_type, body, deadline)?;
             match response.status {
                 200 => return Some(response.body),
                 301 | 302 | 303 | 307 | 308 if method == "GET" => {
-                    url = absolute(&url, response.location?)?
+                    let next = Url::parse(&absolute(&current, &response.location?)?)?;
+                    // Never from https to http, and the address is read by the same rules as the first.
+                    if current.tls && !next.tls {
+                        return None;
+                    }
+                    current = next;
                 }
                 _ => return None,
             }
@@ -87,24 +114,34 @@ impl HttpTransport {
         None
     }
 
+    fn host_allowed(&self, url: &Url, first: &Url) -> bool {
+        match &self.hosts {
+            Some(list) => list.contains(&url.host),
+            None => url.host == first.host,
+        }
+    }
+
     fn once(
         &self,
         method: &str,
-        url: &str,
+        parsed: &Url,
         content_type: Option<&str>,
         body: &[u8],
         deadline: Instant,
     ) -> Option<Response> {
-        let parsed = Url::parse(url)?;
         let remaining = || {
             deadline
                 .checked_duration_since(Instant::now())
                 .filter(|d| !d.is_zero())
         };
-        let addrs: Vec<_> = (parsed.host.as_str(), parsed.port)
+        // Only the addresses that pass are connected to, so a name that resolves to somewhere private is not followed there.
+        let mut addrs: Vec<_> = (parsed.host.as_str(), parsed.port)
             .to_socket_addrs()
             .ok()?
+            .filter(|a| self.allow_private || !is_private(a.ip()))
             .collect();
+        // A refused IPv6 connection can take seconds on some systems; IPv4 first leaves the time for it.
+        addrs.sort_by_key(|a| a.is_ipv6());
         let mut tcp = None;
         for addr in addrs {
             if let Ok(s) = TcpStream::connect_timeout(&addr, remaining()?) {
@@ -185,54 +222,6 @@ fn verified(
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(verifier))
         .with_no_client_auth())
-}
-
-struct Url {
-    tls: bool,
-    host: String,
-    port: u16,
-    authority: String,
-    path: String,
-}
-
-impl Url {
-    fn parse(url: &str) -> Option<Url> {
-        let (tls, rest) = if let Some(r) = url.strip_prefix("https://") {
-            (true, r)
-        } else {
-            (false, url.strip_prefix("http://")?)
-        };
-        let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-        let (authority, tail) = rest.split_at(end);
-        if authority.is_empty() || authority.contains('@') {
-            return None;
-        }
-        let (host, port) = match authority.rsplit_once(':') {
-            Some((h, p)) if !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()) => {
-                (h, p.parse().ok()?)
-            }
-            _ => (authority, if tls { 443 } else { 80 }),
-        };
-        let host = host.trim_start_matches('[').trim_end_matches(']');
-        if host.is_empty() {
-            return None;
-        }
-        let path = tail.split('#').next().unwrap_or("");
-        let path = if path.is_empty() {
-            "/".to_string()
-        } else if path.starts_with('/') {
-            path.to_string()
-        } else {
-            format!("/{path}")
-        };
-        Some(Url {
-            tls,
-            host: host.to_string(),
-            port,
-            authority: authority.to_string(),
-            path,
-        })
-    }
 }
 
 struct Response {
@@ -326,14 +315,48 @@ fn dechunk(mut rest: &[u8], max: usize) -> Option<Vec<u8>> {
 }
 
 // A redirect to another place on the same server, or to a full address.
-fn absolute(base: &str, location: String) -> Option<String> {
+fn absolute(base: &Url, location: &str) -> Option<String> {
     if location.starts_with("http://") || location.starts_with("https://") {
-        return Some(location);
+        return Some(location.to_string());
     }
-    let parsed = Url::parse(base)?;
-    let scheme = if parsed.tls { "https" } else { "http" };
-    if location.starts_with('/') {
-        return Some(format!("{scheme}://{}{location}", parsed.authority));
+    if location.starts_with('/') && !location.starts_with("//") {
+        return Some(format!("{}://{}{location}", base.scheme(), base.authority));
     }
     None
+}
+
+/// Addresses a request for validation data has no business reaching: this machine, the local network and the ranges set aside
+/// for special uses. A certificate could otherwise point the app at a router or a service on the same machine.
+pub fn is_private(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => {
+            let [a, b, ..] = v4.octets();
+            v4.is_loopback()
+                || v4.is_private()
+                || v4.is_link_local()
+                || v4.is_unspecified()
+                || v4.is_broadcast()
+                || v4.is_multicast()
+                || v4.is_documentation()
+                || a == 0
+                || (a == 100 && (64..128).contains(&b))
+                || (a == 192 && b == 0)
+                || (a == 198 && (18..20).contains(&b))
+                || a >= 240
+        }
+        IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return is_private(IpAddr::V4(v4));
+            }
+            let first = v6.segments()[0];
+            v6.is_loopback()
+                || v6.is_unspecified()
+                || v6.is_multicast()
+                || (first & 0xFE00) == 0xFC00
+                || (first & 0xFFC0) == 0xFE80
+                || (first & 0xFFC0) == 0xFEC0
+                || (first == 0x2001 && v6.segments()[1] == 0x0db8)
+                || (first == 0x0064 && v6.segments()[1] == 0xff9b)
+        }
+    }
 }
