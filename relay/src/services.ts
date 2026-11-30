@@ -3,21 +3,14 @@ import type { IntegrityPayload } from "./integrity";
 import type { KeySource, PublishedKey, Mailer } from "@sharedkit/kit/auth";
 import type { Turnstile } from "./account/turnstile";
 import { stripeApi } from "./stripe";
+import { NotConfiguredError, ReceiptRejectedError, TokenGoneError } from "./errors";
+import { APPLE_ROOT_G3 } from "./applecert";
+import { storeVerifier } from "./stores";
+
+export { NotConfiguredError, ReceiptRejectedError, TokenGoneError };
 
 export type Store = "apple" | "google" | "microsoft";
 export type Platform = "apns" | "fcm";
-
-export class NotConfiguredError extends Error {
-  name = "NotConfiguredError";
-}
-
-export class ReceiptRejectedError extends Error {
-  name = "ReceiptRejectedError";
-}
-
-export class TokenGoneError extends Error {
-  name = "TokenGoneError";
-}
 
 // What a receipt bought: the relay add-on or one of the Alazy plan's two billing periods.
 export type Product = "relay" | "alazy-monthly" | "alazy-yearly";
@@ -28,6 +21,8 @@ export interface StoreEvent {
   kind: "revoked" | "renewed";
   // The new paid-until time of a renewal.
   until?: number;
+  // The store's id for the notice, so one that is sent again is applied once.
+  id?: string;
 }
 
 // The parts of a Stripe subscription the service reads.
@@ -72,10 +67,16 @@ export interface PurchaseVerifier {
   // is set to the relay's account token at purchase time.
   // `product` is which product the receipt is for, from productOf over the store's own product id;
   // a receipt that does not say is the relay add-on.
-  verify(store: Store, receipt: string, accountToken: string): Promise<{ until: number; purchase: string; product?: Product }>;
-  // Checks a store's signed server notification (Apple's, Google's) and says what it reports.
+  // A purchase that is expired, refunded, revoked or made for another account is a ReceiptRejectedError.
+  verify(store: Store, receipt: string, accountToken: string, env: Cloudflare.Env): Promise<{ until: number; purchase: string; product?: Product }>;
+  // Checks a store's signed server notification (Apple's, Google's) and says what it reports; `authorization`
+  // is the request's Authorization header (Google's push carries its proof there).
   // Throws ReceiptRejectedError when the signature or the body is wrong, and NotConfiguredError when unset.
-  notification?(store: Store, body: string): Promise<StoreEvent>;
+  // A notice that needs no action comes back as "renewed" without a time.
+  notification?(store: Store, body: string, env: Cloudflare.Env, authorization?: string | null): Promise<StoreEvent>;
+  // Called once the purchase is bound to the account and granted, for a store that wants each purchase
+  // acknowledged (Google refunds an unacknowledged one after three days).
+  acknowledge?(store: Store, receipt: string, env: Cloudflare.Env): Promise<void>;
 }
 
 export interface PushSender {
@@ -94,6 +95,8 @@ export interface Services {
   stripe: StripeApi;
   // The roots App Attest chains must lead to; only tests use another.
   appleRoots: Uint8Array[];
+  // The roots the App Store's signed transactions must chain to; only tests use another.
+  appleStoreRoots: Uint8Array[];
   keys: KeySource;
   // Left unset, the account service sends through Resend with its own environment.
   mailer?: Mailer;
@@ -104,11 +107,7 @@ export interface Services {
 // The stores' receipt checks and the APNs and FCM clients need keys that are
 // not set up yet; until they are, every call says so.
 const notConfigured: Services = {
-  verifier: {
-    async verify(store) {
-      throw new NotConfiguredError(`${store} receipts are not configured`);
-    },
-  },
+  verifier: storeVerifier,
   push: {
     async send(platform) {
       throw new NotConfiguredError(`${platform} is not configured`);
@@ -131,6 +130,7 @@ const notConfigured: Services = {
     invoicePaid: (env, invoice) => stripeApi.invoicePaid(env, invoice),
   },
   appleRoots: [fromBase64(APPLE_ROOT)],
+  appleStoreRoots: [fromBase64(APPLE_ROOT_G3)],
   keys: publishedKeys(),
 };
 

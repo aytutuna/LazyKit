@@ -36,6 +36,19 @@ declare namespace Cloudflare {
     ALAZY_MONTHLY_ID?: string;
     ALAZY_YEARLY_ID?: string;
     RELAY_PRODUCT_ID?: string;
+    // The App Store Server API key (the shared In-App Purchase key, a .p8), its id and the issuer id; Worker secrets.
+    // APPLE_IAP_SANDBOX=1 accepts sandbox purchases, for App Review and TestFlight.
+    APPLE_IAP_KEY?: string;
+    APPLE_IAP_KEY_ID?: string;
+    APPLE_ISSUER_ID?: string;
+    APPLE_IAP_SANDBOX?: string;
+    // Google Play: the service account key (JSON, a Worker secret) that reads purchases, and what the Pub/Sub push
+    // must carry: the audience of its OIDC token and the service account it pushes as.
+    GOOGLE_PLAY_SA_JSON?: string;
+    PLAY_PUSH_AUDIENCE?: string;
+    PLAY_PUSH_SA?: string;
+    // PLAY_TEST_PURCHASES=1 accepts purchases licence testers made, for App Review and internal testing.
+    PLAY_TEST_PURCHASES?: string;
     // Stripe, test mode until Aytu says otherwise: the Lazy account's keys, the two prices and the page the buyer returns to.
     STRIPE_SECRET_KEY?: string;
     STRIPE_WEBHOOK_SECRET?: string;
