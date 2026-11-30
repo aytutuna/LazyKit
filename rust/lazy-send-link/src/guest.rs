@@ -166,7 +166,10 @@ impl Connector {
             .chain(&self.host.addresses)
             .cloned()
             .collect();
+        // Every address is asked at once, so a stale one that never answers does not hold up the live one;
+        // the first host that answers as the right one wins. A 401 from any address ends the search.
         let mut tried = Vec::new();
+        let mut asking = tokio::task::JoinSet::new();
         for address in known.into_iter().filter(|a| !a.contains('%')) {
             let key = (address.clone(), self.host.port);
             if tried.contains(&key) {
@@ -179,7 +182,16 @@ impl Connector {
                 Some(self.host.fingerprint),
                 Some(credentials.clone()),
             )?;
-            match client.hello().await {
+            asking.spawn(async move {
+                let hello = client.hello().await;
+                (address, client, hello)
+            });
+        }
+        while let Some(done) = asking.join_next().await {
+            let Ok((address, client, hello)) = done else {
+                continue;
+            };
+            match hello {
                 Ok(hello) => {
                     if hello.desktop_id != self.host.id {
                         continue;
@@ -193,7 +205,7 @@ impl Connector {
                     return Ok(client);
                 }
                 Err(e) if e.status() == Some(401) => return Err(e),
-                // Another refusal (a rate limit, say) or a silent address: the next one may still answer.
+                // Another refusal (a rate limit, say) or a silent address: another may still answer.
                 Err(_) => {}
             }
         }

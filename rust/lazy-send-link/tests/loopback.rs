@@ -914,3 +914,17 @@ async fn the_host_names_the_gallery_ids_it_does_not_have() {
         vec!["asset-2".to_string()]
     );
 }
+
+#[tokio::test]
+async fn a_stale_last_address_does_not_hold_up_the_live_one() {
+    let rig = Rig::start().await;
+    let phone = guest("Test iPhone");
+    let mut record = pair(&rig, &phone).await;
+    // Nothing answers on a documentation address, so asking it one after another would cost its whole timeout.
+    record.last_address = Some("192.0.2.1".into());
+    let mut connector = Connector::new(record, &phone.id);
+    let started = std::time::Instant::now();
+    connector.connect().await.unwrap();
+    assert!(started.elapsed() < Duration::from_secs(2));
+    assert_eq!(connector.host.last_address.as_deref(), Some("127.0.0.1"));
+}
