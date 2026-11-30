@@ -13,7 +13,7 @@
     "PLAY_PACKAGES": "com.lazyscan.lazyscan,com.lazyprint.lazyprint,com.lazypdf.lazypdf,com.lazysend.lazysend,com.lazymail.lazymail,com.alazy.alazy",
     // Apps that may start a session. Sign in with Apple takes bundle ids (and a Services id for the web); Google client ids are not set up yet.
     "ACCOUNT_APPS": "lazyscan,lazyprint,lazypdf,lazysend,lazymail,alazy",
-    "APPLE_SIGNIN_IDS": "com.lazyscan.lazyscan,com.lazyprint.lazyprint,com.lazypdf.lazypdf,com.lazysend.lazysend,com.lazymail.lazymail,com.alazy.alazy",
+    "APPLE_SIGNIN_IDS": "com.lazyscan.lazyscan,com.lazyprint.lazyprint,com.lazypdf.lazypdf,com.lazysend.lazysend,com.lazymail.lazymail",
     "GOOGLE_CLIENT_IDS": "",
     "MAIL_DAILY_CAP": "1000",
     "MAIL_FROM": "Lazy <accounts@alazy.app>",
