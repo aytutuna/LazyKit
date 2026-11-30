@@ -219,3 +219,36 @@ fn adding_a_field_needs_both_the_modify_and_the_annotate_bit() {
         }
     }
 }
+
+#[test]
+fn a_parent_with_no_kids_still_holds_its_name() {
+    let mut pdf = common::pdf::TestPdf::new();
+    pdf.obj(
+        1,
+        "<</Type /Catalog /Pages 2 0 R /AcroForm <</Fields [4 0 R 5 0 R]>>>>",
+    );
+    pdf.obj(
+        2,
+        "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>",
+    );
+    pdf.obj(3, "<</Type /Page /Parent 2 0 R>>");
+    pdf.obj(4, "<</T (empty) /Kids []>>");
+    pdf.obj(5, "<</T (group) /Kids [6 0 R]>>");
+    pdf.obj(6, "<</T (inner) /Kids []/Parent 5 0 R>>");
+    let mut doc = fixtures::open(pdf.finish());
+    let mut form = Form::read(&mut doc);
+    assert!(form.fields.is_empty());
+    for name in ["empty", "group", "group.inner"] {
+        let spec = FieldSpec::new(FieldKind::Text, name, 0, rect());
+        assert_eq!(
+            form.add_field(&mut doc, &spec),
+            Err(AuthorError::NameTaken(name.into())),
+            "{name}"
+        );
+    }
+    // Under a parent is fine.
+    let spec = FieldSpec::new(FieldKind::Text, "group.inner.leaf", 0, rect());
+    assert!(form.add_field(&mut doc, &spec).is_ok());
+    let spec = FieldSpec::new(FieldKind::Text, "empty.leaf", 0, rect());
+    assert!(form.add_field(&mut doc, &spec).is_ok());
+}

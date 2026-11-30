@@ -274,11 +274,17 @@ impl Form {
         Ok(reference.number)
     }
 
-    fn ensure_free(&self, name: &str) -> Result<(), AuthorError> {
-        let taken = self.fields.iter().any(|f| {
-            f.name == name
-                || f.name.starts_with(&format!("{name}."))
-                || name.starts_with(&format!("{}.", f.name))
+    // Every node of the field tree counts, the ones with no field of their own (a parent with /Kids [] included), so
+    // that fully qualified names stay unique. A parent only stands in the way of the same name; a field also of the names
+    // below it and above it.
+    fn ensure_free(&self, doc: &mut Document, name: &str) -> Result<(), AuthorError> {
+        let mut nodes: Vec<(String, bool)> =
+            self.fields.iter().map(|f| (f.name.clone(), true)).collect();
+        tree_names(doc, &mut nodes);
+        let taken = nodes.iter().any(|(n, field)| {
+            n == name
+                || (*field
+                    && (n.starts_with(&format!("{name}.")) || name.starts_with(&format!("{n}."))))
         });
         if taken {
             return Err(AuthorError::NameTaken(name.to_string()));
@@ -409,7 +415,7 @@ impl Form {
     ) -> Result<usize, AuthorError> {
         self.require_authoring(doc)?;
         let path = split_name(&spec.name)?;
-        self.ensure_free(&spec.name)?;
+        self.ensure_free(doc, &spec.name)?;
         let page = self.page_at(doc, spec.page_index)?;
         if spec.rect.is_empty() {
             return Err(AuthorError::BadRect);
@@ -660,6 +666,55 @@ impl Form {
         }
         self.refresh(doc);
         Ok(())
+    }
+}
+
+// The full name of every node under /AcroForm /Fields and whether it is a field (has an /FT), however deep, once each.
+fn tree_names(doc: &mut Document, out: &mut Vec<(String, bool)>) {
+    let Some(root) = catalog_number(doc) else {
+        return;
+    };
+    let Some(catalog) = util::resolve_dict(
+        doc,
+        &Object::Ref(Ref {
+            number: root,
+            generation: 0,
+        }),
+    ) else {
+        return;
+    };
+    let Some(acro) = util::dict(doc, &catalog, "AcroForm") else {
+        return;
+    };
+    let mut stack: Vec<(Object, String, usize)> = util::array(doc, &acro, "Fields")
+        .unwrap_or_default()
+        .into_iter()
+        .map(|i| (i, String::new(), 0))
+        .collect();
+    let mut seen = std::collections::HashSet::new();
+    while let Some((item, prefix, depth)) = stack.pop() {
+        if out.len() >= crate::model::MAX_FIELDS || depth > 64 {
+            break;
+        }
+        if let Object::Ref(r) = &item
+            && !seen.insert(r.number)
+        {
+            continue;
+        }
+        let Some(node) = util::resolve_dict(doc, &item) else {
+            continue;
+        };
+        let name = match util::text(doc, &node, "T") {
+            Some(t) if prefix.is_empty() => t,
+            Some(t) => format!("{prefix}.{t}"),
+            None => prefix.clone(),
+        };
+        if node.contains_key("T") {
+            out.push((name.clone(), node.contains_key("FT")));
+        }
+        for kid in util::array(doc, &node, "Kids").unwrap_or_default() {
+            stack.push((kid, name.clone(), depth + 1));
+        }
     }
 }
 
