@@ -5,7 +5,8 @@ use harfrust::{
     Buffer, BufferFlags, ClusterLevel, Direction, Font, Script as HarfScript, ShapeOptions,
     ShaperFont, Tag,
 };
-use ttf_parser::{Face, Tag as TtfTag};
+use read_fonts::types::Tag as TtfTag;
+use read_fonts::{FontRef, TableProvider};
 use unicode_script::{Script, UnicodeScript};
 
 use crate::line::ShapedGlyph;
@@ -68,8 +69,8 @@ impl HarfShaper {
         })
     }
 
-    fn face(&self) -> Option<Face<'_>> {
-        Face::parse(&self.data, self.index).ok()
+    fn face(&self) -> Option<FontRef<'_>> {
+        FontRef::from_index(&self.data, self.index).ok()
     }
 
     fn shape_run(&self, text: &str, right_to_left: bool) -> Option<Vec<ShapedGlyph>> {
@@ -229,38 +230,38 @@ fn needed_tags(script: Script) -> Option<&'static [&'static [u8; 4]]> {
 // Whether the font can set the script: its substitution tables list the script (or DFLT, which is what HarfRust falls
 // back to) with the features that do the work, or it is an Apple font with a morx table. A joining script needs its
 // final form and an initial or medial one; the others need any of the features that build a syllable.
-fn has_tables(face: &Face, script: Script) -> bool {
+fn has_tables(face: &FontRef, script: Script) -> bool {
     let Some(tags) = needed_tags(script) else {
         return true;
     };
-    if face.tables().morx.is_some() {
+    if face.morx().is_ok() {
         return true;
     }
-    let Some(gsub) = face.tables().gsub else {
+    let Ok(gsub) = face.gsub() else {
+        return false;
+    };
+    let (Ok(scripts), Ok(features)) = (gsub.script_list(), gsub.feature_list()) else {
         return false;
     };
     let found = tags
         .iter()
-        .find_map(|tag| gsub.scripts.index(TtfTag::from_bytes(tag)))
-        .or_else(|| gsub.scripts.index(TtfTag::from_bytes(b"DFLT")));
-    let Some(system) = found
-        .and_then(|i| gsub.scripts.get(i))
-        .and_then(|s| s.default_language)
+        .find_map(|tag| scripts.index_for_tag(TtfTag::new(tag)))
+        .or_else(|| scripts.index_for_tag(TtfTag::new(b"DFLT")));
+    let Some(Ok(system)) = found
+        .and_then(|i| scripts.get(i).ok())
+        .and_then(|s| s.default_lang_sys())
     else {
         return false;
     };
-    let listed: Vec<TtfTag> = system
-        .required_feature
+    let required = system.required_feature_index();
+    let listed: Vec<TtfTag> = (required != 0xFFFF)
+        .then_some(required)
         .into_iter()
-        .chain(system.feature_indices)
-        .filter_map(|i| gsub.features.get(i))
+        .chain(system.feature_indices().iter().map(|i| i.get()))
+        .filter_map(|i| features.get(i).ok())
         .map(|f| f.tag)
         .collect();
-    let has = |names: &[&[u8; 4]]| {
-        names
-            .iter()
-            .any(|n| listed.contains(&TtfTag::from_bytes(n)))
-    };
+    let has = |names: &[&[u8; 4]]| names.iter().any(|n| listed.contains(&TtfTag::new(n)));
     if is_joining_script(script) {
         has(&[b"fina", b"fin2", b"fin3"]) && has(&[b"init", b"medi", b"med2"])
     } else {

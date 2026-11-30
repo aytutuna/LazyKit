@@ -9,7 +9,7 @@ publish.workspace = true
 [dependencies]
 miniz_oxide = "0.9"
 harfrust = "0.16.2"
-ttf-parser = { version = "0.25", default-features = false, features = ["std", "opentype-layout", "apple-layout"] }
+read-fonts = { version = "0.47.0", default-features = false, features = ["std"] }
 unicode-script = "0.5"
 unicode-segmentation = "1"
 lazy-pdf-fonts = { path = "../lazy-pdf-fonts" }
