@@ -38,33 +38,26 @@ fn guarded<T>(work: impl FnOnce() -> Option<T>) -> Option<T> {
 }
 
 // Where a panic aborts (wasm32) it cannot be caught, and a damaged font can make the parsers panic, so there only fonts
-// the app ships and knows are shaped: the SHA-256 of each file is on this list. The Noto fonts of the tests are the
-// starting entries; an app adds the fonts it bundles.
-const KNOWN_FONTS: &[&str] = &[
-    "bdff3e5659d67e67def05b33f749683b9376ae819d65d3dd62ac4640b3aaef48",
-    "b55c62ee531e3214da6c0701daecea89a52ba42db7d8206b92e6b51f397a3193",
-    "4e3c66638958c3e2ab5d37f47a8deb89fffeb7be9985c665a519bbc7ba762313",
-    "cdefaf8efd47045f6820928eba84db5bed7557539328952b5f828315485e02ee",
-    "10f9066fe5cedcaa41c17d471bcadc7fb22880ce81ff2c06578671768ff44fbb",
-    "c756efb2c40f754107d76fa4e401fc3b8b7edec5cc65db549d3d0236ac6d08a1",
-    "4440929bf1a47bb50179e8d8495641d208c63d607355e451f29ea2d3e5343290",
-    "3c0a186feb3c63c7f6d63e1511dcdc144e745ae09b98e217c83f3e317974f6f9",
-    "61cf814eec46b294d6ea4401ac295d0cecd5207bd2331dcc5a15e7301d30ee44",
-];
-
-fn is_known(data: &[u8]) -> bool {
-    use sha2::{Digest, Sha256};
-    let digest: String = Sha256::digest(data)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    KNOWN_FONTS.contains(&digest.as_str())
+// the app marks as trusted (the ones it ships) are shaped.
+fn allowed(trusted: bool, aborts_on_panic: bool) -> bool {
+    trusted || !aborts_on_panic
 }
+
 impl HarfShaper {
-    /// None when the file is not a font HarfRust reads.
+    /// None when the file is not a font HarfRust reads, and on wasm32 for any font: see `trusted`.
     pub fn new(data: &[u8], collection_index: i64) -> Option<HarfShaper> {
+        Self::open(data, collection_index, false)
+    }
+
+    /// Like `new` for a font the app ships and knows to be sound, which is the only kind shaped on wasm32 (where a panic
+    /// from a damaged font cannot be caught).
+    pub fn trusted(data: &[u8], collection_index: i64) -> Option<HarfShaper> {
+        Self::open(data, collection_index, true)
+    }
+
+    fn open(data: &[u8], collection_index: i64, trusted: bool) -> Option<HarfShaper> {
         let index = u32::try_from(collection_index).ok()?;
-        if cfg!(target_arch = "wasm32") && !is_known(data) {
+        if !allowed(trusted, cfg!(target_arch = "wasm32")) {
             return None;
         }
         let font = guarded(|| Font::new(data.to_vec(), index))?;
@@ -317,18 +310,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_known_fonts_are_the_noto_files_of_the_test_data() {
-        let dir =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/pdf/fonts/noto");
-        let mut found = 0;
-        for entry in std::fs::read_dir(dir).unwrap() {
-            let path = entry.unwrap().path();
-            if path.extension().is_some_and(|e| e == "ttf") {
-                assert!(is_known(&std::fs::read(&path).unwrap()), "{path:?}");
-                found += 1;
-            }
-        }
-        assert_eq!(found, KNOWN_FONTS.len());
-        assert!(!is_known(b"not a listed font"));
+    fn only_trusted_fonts_are_shaped_where_a_panic_aborts() {
+        assert!(allowed(true, true) && allowed(true, false) && allowed(false, false));
+        assert!(!allowed(false, true));
     }
 }

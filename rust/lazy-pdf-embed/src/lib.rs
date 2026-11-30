@@ -5,8 +5,8 @@
 //! hold it.
 //!
 //! Differences from the reference engine:
-//! - On wasm32 a panic aborts, so the shaper there reads only the fonts on the list in `shaper.rs` (by SHA-256) and
-//!   refuses any other file; the rest of the targets catch a panic from a damaged font and treat the file as unshapable.
+//! - On wasm32 a panic aborts, so the shaper there reads only fonts the app marks `FontFile::trusted` (the ones it ships);
+//!   any other file is refused. The other targets catch a panic from a damaged font and treat the file as unshapable.
 //! - The reference has no shaper of its own: its Core shapes through the cmap and takes the apps' platform shaper
 //!   (WPF's) for the rest. Here HarfRust is the shaper on every platform, so glyph choices and positions can differ
 //!   from WPF's in the last unit.

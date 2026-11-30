@@ -230,7 +230,11 @@ fn dedup_ignoring_case(names: &mut Vec<String>) {
 // font this layer can embed.
 fn try_font(file: &FontFile, texts: &[String]) -> Option<(EmbeddedFont, LineShaper)> {
     let measure = TrueTypeFont::parse(&file.data, file.collection_index)?;
-    let lines = match HarfShaper::new(&file.data, file.collection_index) {
+    let lines = match if file.trusted {
+        HarfShaper::trusted(&file.data, file.collection_index)
+    } else {
+        HarfShaper::new(&file.data, file.collection_index)
+    } {
         Some(shaper) => LineShaper::with_shaper(measure, Box::new(shaper)),
         None => LineShaper::new(measure),
     };

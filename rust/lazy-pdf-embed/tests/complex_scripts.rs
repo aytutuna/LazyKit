@@ -380,3 +380,26 @@ fn a_piece_of_a_very_long_joining_word_is_never_drawn_as_a_box() {
         assert!(codes.chunks(2).all(|c| c != [0, 0]), "{line:?}");
     }
 }
+
+#[test]
+fn a_trusted_font_file_is_shaped_like_any_other() {
+    struct Trusted(Vec<u8>);
+    impl FontSource for Trusted {
+        fn find(&self, _family: &str, _style: FontStyles) -> Option<FontFile> {
+            Some(FontFile::trusted(self.0.clone()))
+        }
+    }
+    let text = "\u{644}\u{627}".to_string();
+    let mut doc = blank();
+    let source = Trusted(noto("SansArabic"));
+    let draw = Embedder::new(Some(&source))
+        .add(
+            &mut doc,
+            "Noto",
+            FontStyles::REGULAR,
+            std::slice::from_ref(&text),
+            true,
+        )
+        .unwrap();
+    assert_eq!(draw.encode(&text).len(), 4);
+}
