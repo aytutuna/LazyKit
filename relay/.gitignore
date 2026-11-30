@@ -1,2 +1,4 @@
 .wrangler/
 .dev-tls/
+*.srl
+wrangler-tls.log

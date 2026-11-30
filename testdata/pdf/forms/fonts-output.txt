@@ -1,0 +1,230 @@
+> fill name=İzmir
+result filled=1 undrawn=
+1: <</Type /Catalog /Pages 2 0 R /AcroForm 10 0 R>>
+2: <</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>
+3: <</Type /Page /Parent 2 0 R /Annots [20 0 R 21 0 R 22 0 R 24 0 R 25 0 R 26 0 R 27 0 R 28 0 R 29 0 R 33 0 R]>>
+10: <</Fields [20 0 R 21 0 R 22 0 R 23 0 R 26 0 R 27 0 R 28 0 R 29 0 R 33 0 R] /DA (/Helv 0 Tf 0 g) /DR <</Font <</Helv 11 0 R /LzF1 38 0 R>>>>>>
+11: <</Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding>>
+20: <</Type /Annot /Subtype /Widget /FT /Tx /T (name) /Rect [50 700 250 720] /F 4 /P 3 0 R /MK <</BC [0] /BG [1 1 0.8]>> /DA (/LzF1 12 Tf 0 0 1 rg) /V <FEFF0130007A006D00690072> /AP <</N 39 0 R>>>>
+21: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 4096 /T (bio) /Rect [50 600 250 680] /F 4 /P 3 0 R /MK <</BC [0]>>>>
+22: <</Type /Annot /Subtype /Widget /FT /Btn /T (agree) /Rect [50 560 64 574] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (4)>> /AP <</N <</Yes 30 0 R /Off 31 0 R>>>>>>
+23: <</FT /Btn /Ff 49152 /T (choice) /V /Off /Kids [24 0 R 25 0 R]>>
+24: <</Type /Annot /Subtype /Widget /Parent 23 0 R /Rect [50 520 64 534] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (l)>> /AP <</N <</a 30 0 R /Off 31 0 R>>>>>>
+25: <</Type /Annot /Subtype /Widget /Parent 23 0 R /Rect [100 520 114 534] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (l)>> /AP <</N <</b 30 0 R /Off 31 0 R>>>>>>
+26: <</Type /Annot /Subtype /Widget /FT /Ch /Ff 131072 /T (city) /Rect [50 480 200 498] /F 4 /P 3 0 R /Opt [(Ankara) [(IZ) (Izmir)] (Bursa)] /MK <</BC [0]>>>>
+27: <</Type /Annot /Subtype /Widget /FT /Ch /Ff 2097152 /T (langs) /Rect [50 380 200 460] /F 4 /P 3 0 R /Opt [(Turkish) (English) (German) (French) (Dutch) (Greek) (Latin)] /MK <</BC [0]>>>>
+28: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 16777216 /MaxLen 6 /T (code) /Rect [50 340 170 360] /F 4 /P 3 0 R /MK <</BC [0]>>>>
+29: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 8192 /T (secret) /Rect [50 300 200 320] /F 4 /P 3 0 R /MK <</BC [0]>>>>
+30: stream <</Type /XObject /Subtype /Form /BBox [0 0 14 14]>> | 0 0 14 14 re f
+31: stream <</Type /XObject /Subtype /Form /BBox [0 0 14 14]>> | 
+33: <</Type /Annot /Subtype /Widget /FT /Sig /T (sig) /Rect [300 300 450 340] /F 4 /P 3 0 R>>
+34: stream font program
+35: <</Type /FontDescriptor /FontName /AAAAAA+Carlito-Regular /Flags 32 /FontBBox [-489 -258 1148 1015] /ItalicAngle 0 /Ascent 952 /Descent -269 /CapHeight 642 /StemV 87 /FontFile2 34 0 R>>
+36: stream <<>> | /CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo <</Registry (Adobe) /Ordering (UCS) /Supplement 0>> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n5 beginbfchar\n<0001> <0069>\n<0003> <006D>\n<0004> <0072>\n<0005> <007A>\n<0007> <0130>\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n
+37: <</Type /Font /Subtype /CIDFontType2 /BaseFont /AAAAAA+Carlito-Regular /CIDSystemInfo <</Registry (Adobe) /Ordering (Identity) /Supplement 0>> /FontDescriptor 35 0 R /DW 1000 /W [1 [229] 3 [799 349 395] 7 [252]] /CIDToGIDMap /Identity>>
+38: <</Type /Font /Subtype /Type0 /BaseFont /AAAAAA+Carlito-Regular /Encoding /Identity-H /DescendantFonts [37 0 R] /ToUnicode 36 0 R>>
+39: stream <</Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 200 20] /Matrix [1 0 0 1 0 0] /Resources <</Font <</F1 38 0 R>>>>>> | 1 1 0.8 rg\n0 0 200 20 re\nf\n0 G\n1 w\n0.5 0.5 199 19 re\nS\n/Tx BMC\nq\n1 1 198 18 re\nW\nn\n0 0 1 rg\nBT\n/F1 12 Tf\n1 0 0 1 2 5.902 Tm\n<00070005000300010004> Tj\nET\nQ\nEMC\n
+> fill name=Şişli
+result filled=1 undrawn=
+1: <</Type /Catalog /Pages 2 0 R /AcroForm 10 0 R>>
+2: <</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>
+3: <</Type /Page /Parent 2 0 R /Annots [20 0 R 21 0 R 22 0 R 24 0 R 25 0 R 26 0 R 27 0 R 28 0 R 29 0 R 33 0 R]>>
+10: <</Fields [20 0 R 21 0 R 22 0 R 23 0 R 26 0 R 27 0 R 28 0 R 29 0 R 33 0 R] /DA (/Helv 0 Tf 0 g) /DR <</Font <</Helv 11 0 R /LzF1 38 0 R>>>>>>
+11: <</Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding>>
+20: <</Type /Annot /Subtype /Widget /FT /Tx /T (name) /Rect [50 700 250 720] /F 4 /P 3 0 R /MK <</BC [0] /BG [1 1 0.8]>> /DA (/LzF1 12 Tf 0 0 1 rg) /V <FEFF015E0069015F006C0069> /AP <</N 39 0 R>>>>
+21: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 4096 /T (bio) /Rect [50 600 250 680] /F 4 /P 3 0 R /MK <</BC [0]>>>>
+22: <</Type /Annot /Subtype /Widget /FT /Btn /T (agree) /Rect [50 560 64 574] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (4)>> /AP <</N <</Yes 30 0 R /Off 31 0 R>>>>>>
+23: <</FT /Btn /Ff 49152 /T (choice) /V /Off /Kids [24 0 R 25 0 R]>>
+24: <</Type /Annot /Subtype /Widget /Parent 23 0 R /Rect [50 520 64 534] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (l)>> /AP <</N <</a 30 0 R /Off 31 0 R>>>>>>
+25: <</Type /Annot /Subtype /Widget /Parent 23 0 R /Rect [100 520 114 534] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (l)>> /AP <</N <</b 30 0 R /Off 31 0 R>>>>>>
+26: <</Type /Annot /Subtype /Widget /FT /Ch /Ff 131072 /T (city) /Rect [50 480 200 498] /F 4 /P 3 0 R /Opt [(Ankara) [(IZ) (Izmir)] (Bursa)] /MK <</BC [0]>>>>
+27: <</Type /Annot /Subtype /Widget /FT /Ch /Ff 2097152 /T (langs) /Rect [50 380 200 460] /F 4 /P 3 0 R /Opt [(Turkish) (English) (German) (French) (Dutch) (Greek) (Latin)] /MK <</BC [0]>>>>
+28: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 16777216 /MaxLen 6 /T (code) /Rect [50 340 170 360] /F 4 /P 3 0 R /MK <</BC [0]>>>>
+29: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 8192 /T (secret) /Rect [50 300 200 320] /F 4 /P 3 0 R /MK <</BC [0]>>>>
+30: stream <</Type /XObject /Subtype /Form /BBox [0 0 14 14]>> | 0 0 14 14 re f
+31: stream <</Type /XObject /Subtype /Form /BBox [0 0 14 14]>> | 
+33: <</Type /Annot /Subtype /Widget /FT /Sig /T (sig) /Rect [300 300 450 340] /F 4 /P 3 0 R>>
+34: stream font program
+35: <</Type /FontDescriptor /FontName /AAAAAA+Carlito-Regular /Flags 32 /FontBBox [-489 -258 1148 1015] /ItalicAngle 0 /Ascent 952 /Descent -269 /CapHeight 642 /StemV 87 /FontFile2 34 0 R>>
+36: stream <<>> | /CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo <</Registry (Adobe) /Ordering (UCS) /Supplement 0>> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n4 beginbfchar\n<0001> <015E>\n<0002> <0069>\n<0004> <015F>\n<0006> <006C>\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n
+37: <</Type /Font /Subtype /CIDFontType2 /BaseFont /AAAAAA+Carlito-Regular /CIDSystemInfo <</Registry (Adobe) /Ordering (Identity) /Supplement 0>> /FontDescriptor 35 0 R /DW 1000 /W [1 [459 229] 4 [391] 6 [229]] /CIDToGIDMap /Identity>>
+38: <</Type /Font /Subtype /Type0 /BaseFont /AAAAAA+Carlito-Regular /Encoding /Identity-H /DescendantFonts [37 0 R] /ToUnicode 36 0 R>>
+39: stream <</Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 200 20] /Matrix [1 0 0 1 0 0] /Resources <</Font <</F1 38 0 R>>>>>> | 1 1 0.8 rg\n0 0 200 20 re\nf\n0 G\n1 w\n0.5 0.5 199 19 re\nS\n/Tx BMC\nq\n1 1 198 18 re\nW\nn\n0 0 1 rg\nBT\n/F1 12 Tf\n1 0 0 1 2 5.902 Tm\n<00010002000400060002> Tj\nET\nQ\nEMC\n
+> fill name=İzmir ğı	bio=Şişli İstanbul Ğ ş ı ok	code=Şğ	city=Izmir
+result filled=4 undrawn=
+1: <</Type /Catalog /Pages 2 0 R /AcroForm 10 0 R>>
+2: <</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>
+3: <</Type /Page /Parent 2 0 R /Annots [20 0 R 21 0 R 22 0 R 24 0 R 25 0 R 26 0 R 27 0 R 28 0 R 29 0 R 33 0 R]>>
+10: <</Fields [20 0 R 21 0 R 22 0 R 23 0 R 26 0 R 27 0 R 28 0 R 29 0 R 33 0 R] /DA (/Helv 0 Tf 0 g) /DR <</Font <</Helv 11 0 R /LzF1 38 0 R>>>>>>
+11: <</Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding>>
+20: <</Type /Annot /Subtype /Widget /FT /Tx /T (name) /Rect [50 700 250 720] /F 4 /P 3 0 R /MK <</BC [0] /BG [1 1 0.8]>> /DA (/LzF1 12 Tf 0 0 1 rg) /V <FEFF0130007A006D006900720020011F0131> /AP <</N 39 0 R>>>>
+21: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 4096 /T (bio) /Rect [50 600 250 680] /F 4 /P 3 0 R /MK <</BC [0]>> /V <FEFF015E0069015F006C006900200130007300740061006E00620075006C0020011E0020015F002001310020006F006B> /DA (/LzF1 0 Tf 0 g) /AP <</N 40 0 R>>>>
+22: <</Type /Annot /Subtype /Widget /FT /Btn /T (agree) /Rect [50 560 64 574] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (4)>> /AP <</N <</Yes 30 0 R /Off 31 0 R>>>>>>
+23: <</FT /Btn /Ff 49152 /T (choice) /V /Off /Kids [24 0 R 25 0 R]>>
+24: <</Type /Annot /Subtype /Widget /Parent 23 0 R /Rect [50 520 64 534] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (l)>> /AP <</N <</a 30 0 R /Off 31 0 R>>>>>>
+25: <</Type /Annot /Subtype /Widget /Parent 23 0 R /Rect [100 520 114 534] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (l)>> /AP <</N <</b 30 0 R /Off 31 0 R>>>>>>
+26: <</Type /Annot /Subtype /Widget /FT /Ch /Ff 131072 /T (city) /Rect [50 480 200 498] /F 4 /P 3 0 R /Opt [(Ankara) [(IZ) (Izmir)] (Bursa)] /MK <</BC [0]>> /V (IZ) /DA (/LzF1 0 Tf 0 g) /AP <</N 42 0 R>>>>
+27: <</Type /Annot /Subtype /Widget /FT /Ch /Ff 2097152 /T (langs) /Rect [50 380 200 460] /F 4 /P 3 0 R /Opt [(Turkish) (English) (German) (French) (Dutch) (Greek) (Latin)] /MK <</BC [0]>>>>
+28: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 16777216 /MaxLen 6 /T (code) /Rect [50 340 170 360] /F 4 /P 3 0 R /MK <</BC [0]>> /V <FEFF015E011F> /DA (/LzF1 0 Tf 0 g) /AP <</N 41 0 R>>>>
+29: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 8192 /T (secret) /Rect [50 300 200 320] /F 4 /P 3 0 R /MK <</BC [0]>>>>
+30: stream <</Type /XObject /Subtype /Form /BBox [0 0 14 14]>> | 0 0 14 14 re f
+31: stream <</Type /XObject /Subtype /Form /BBox [0 0 14 14]>> | 
+33: <</Type /Annot /Subtype /Widget /FT /Sig /T (sig) /Rect [300 300 450 340] /F 4 /P 3 0 R>>
+34: stream font program
+35: <</Type /FontDescriptor /FontName /AAAAAA+Carlito-Regular /Flags 32 /FontBBox [-489 -258 1148 1015] /ItalicAngle 0 /Ascent 952 /Descent -269 /CapHeight 642 /StemV 87 /FontFile2 34 0 R>>
+36: stream <<>> | /CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo <</Registry (Adobe) /Ordering (UCS) /Supplement 0>> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n4 beginbfrange\n<0005> <0006> <0061>\n<000B> <000D> <006D>\n<000E> <000F> <0072>\n<0011> <0012> <0074>\nendbfrange\n12 beginbfchar\n<0001> <0020>\n<0003> <0049>\n<0004> <015E>\n<0008> <0069>\n<0009> <0131>\n<000A> <006B>\n<0010> <015F>\n<0013> <007A>\n<0017> <006C>\n<0018> <011E>\n<0019> <0130>\n<001A> <011F>\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n
+37: <</Type /Font /Subtype /CIDFontType2 /BaseFont /AAAAAA+Carlito-Regular /CIDSystemInfo <</Registry (Adobe) /Ordering (Identity) /Supplement 0>> /FontDescriptor 35 0 R /DW 1000 /W [1 [226] 3 [252 459 479 525] 8 [229 229 455 799 525 527 349 391 391 335 525 395] 23 [229 631 252 471]] /CIDToGIDMap /Identity>>
+38: <</Type /Font /Subtype /Type0 /BaseFont /AAAAAA+Carlito-Regular /Encoding /Identity-H /DescendantFonts [37 0 R] /ToUnicode 36 0 R>>
+39: stream <</Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 200 20] /Matrix [1 0 0 1 0 0] /Resources <</Font <</F1 38 0 R>>>>>> | 1 1 0.8 rg\n0 0 200 20 re\nf\n0 G\n1 w\n0.5 0.5 199 19 re\nS\n/Tx BMC\nq\n1 1 198 18 re\nW\nn\n0 0 1 rg\nBT\n/F1 12 Tf\n1 0 0 1 2 5.902 Tm\n<00190013000B0008000E0001001A0009> Tj\nET\nQ\nEMC\n
+40: stream <</Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 200 80] /Matrix [1 0 0 1 0 0] /Resources <</Font <</F1 38 0 R>>>>>> | 0 G\n1 w\n0.5 0.5 199 79 re\nS\n/Tx BMC\nq\n1 1 198 78 re\nW\nn\n0 g\nBT\n/F1 12 Tf\n1 0 0 1 2 66.576 Tm\n<0004000800100017000800010019000F00110005000C0006001200170001001800010010000100090001000D000A> Tj\nET\nQ\nEMC\n
+41: stream <</Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 120 20] /Matrix [1 0 0 1 0 0] /Resources <</Font <</F1 38 0 R>>>>>> | 0 G\n1 w\n0.5 0.5 119 19 re\nS\n0 G\n1 w\n20.666667 0 m\n20.666667 20 l\n40.333333 0 m\n40.333333 20 l\n60 0 m\n60 20 l\n79.666667 0 m\n79.666667 20 l\n99.333333 0 m\n99.333333 20 l\nS\n/Tx BMC\nq\n1 1 118 18 re\nW\nn\n0 g\nBT\n/F1 13.104013 Tf\n1 0 0 1 7.822865 5.52498 Tm\n<0004> Tj\n1 0 0 1 27.41595 5.52498 Tm\n<001A> Tj\nET\nQ\nEMC\n
+42: stream <</Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 150 18] /Matrix [1 0 0 1 0 0] /Resources <</Font <</F1 38 0 R>>>>>> | 0 G\n1 w\n0.5 0.5 149 17 re\nS\n/Tx BMC\nq\n1 1 148 16 re\nW\nn\n0 g\nBT\n/F1 11.466011 Tf\n1 0 0 1 2 5.084357 Tm\n<00030013000B0008000E> Tj\nET\nQ\nEMC\n
+> fill bio=İstanbul Şehri Çankaya Öğretmen Üç ışık ğağa şaşırdı İyi günler
+result filled=1 undrawn=
+1: <</Type /Catalog /Pages 2 0 R /AcroForm 10 0 R>>
+2: <</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>
+3: <</Type /Page /Parent 2 0 R /Annots [20 0 R 21 0 R 22 0 R 24 0 R 25 0 R 26 0 R 27 0 R 28 0 R 29 0 R 33 0 R]>>
+10: <</Fields [20 0 R 21 0 R 22 0 R 23 0 R 26 0 R 27 0 R 28 0 R 29 0 R 33 0 R] /DA (/Helv 0 Tf 0 g) /DR <</Font <</Helv 11 0 R /LzF1 38 0 R>>>>>>
+11: <</Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding>>
+20: <</Type /Annot /Subtype /Widget /FT /Tx /T (name) /Rect [50 700 250 720] /F 4 /P 3 0 R /MK <</BC [0] /BG [1 1 0.8]>> /DA (/Helv 12 Tf 0 0 1 rg)>>
+21: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 4096 /T (bio) /Rect [50 600 250 680] /F 4 /P 3 0 R /MK <</BC [0]>> /V <FEFF0130007300740061006E00620075006C0020015E0065006800720069002000C70061006E006B006100790061002000D6011F007200650074006D0065006E002000DC00E700200131015F0131006B0020011F0061011F00610020015F0061015F013100720064013100200130007900690020006700FC006E006C00650072> /DA (/LzF1 0 Tf 0 g) /AP <</N 39 0 R>>>>
+22: <</Type /Annot /Subtype /Widget /FT /Btn /T (agree) /Rect [50 560 64 574] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (4)>> /AP <</N <</Yes 30 0 R /Off 31 0 R>>>>>>
+23: <</FT /Btn /Ff 49152 /T (choice) /V /Off /Kids [24 0 R 25 0 R]>>
+24: <</Type /Annot /Subtype /Widget /Parent 23 0 R /Rect [50 520 64 534] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (l)>> /AP <</N <</a 30 0 R /Off 31 0 R>>>>>>
+25: <</Type /Annot /Subtype /Widget /Parent 23 0 R /Rect [100 520 114 534] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (l)>> /AP <</N <</b 30 0 R /Off 31 0 R>>>>>>
+26: <</Type /Annot /Subtype /Widget /FT /Ch /Ff 131072 /T (city) /Rect [50 480 200 498] /F 4 /P 3 0 R /Opt [(Ankara) [(IZ) (Izmir)] (Bursa)] /MK <</BC [0]>>>>
+27: <</Type /Annot /Subtype /Widget /FT /Ch /Ff 2097152 /T (langs) /Rect [50 380 200 460] /F 4 /P 3 0 R /Opt [(Turkish) (English) (German) (French) (Dutch) (Greek) (Latin)] /MK <</BC [0]>>>>
+28: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 16777216 /MaxLen 6 /T (code) /Rect [50 340 170 360] /F 4 /P 3 0 R /MK <</BC [0]>>>>
+29: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 8192 /T (secret) /Rect [50 300 200 320] /F 4 /P 3 0 R /MK <</BC [0]>>>>
+30: stream <</Type /XObject /Subtype /Form /BBox [0 0 14 14]>> | 0 0 14 14 re f
+31: stream <</Type /XObject /Subtype /Form /BBox [0 0 14 14]>> | 
+33: <</Type /Annot /Subtype /Widget /FT /Sig /T (sig) /Rect [300 300 450 340] /F 4 /P 3 0 R>>
+34: stream font program
+35: <</Type /FontDescriptor /FontName /AAAAAA+Carlito-Regular /Flags 32 /FontBBox [-489 -258 1148 1015] /ItalicAngle 0 /Ascent 952 /Descent -269 /CapHeight 642 /StemV 87 /FontFile2 34 0 R>>
+36: stream <<>> | /CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo <</Registry (Adobe) /Ordering (UCS) /Supplement 0>> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n6 beginbfrange\n<0006> <0007> <0061>\n<0009> <000A> <0064>\n<000B> <000D> <0067>\n<0010> <0011> <006D>\n<0012> <0013> <0072>\n<0015> <0016> <0074>\nendbfrange\n14 beginbfchar\n<0001> <0020>\n<0002> <00C7>\n<0004> <015E>\n<0008> <00E7>\n<000E> <0131>\n<000F> <006B>\n<0014> <015F>\n<0017> <0079>\n<001B> <006C>\n<001C> <0130>\n<001D> <00D6>\n<001E> <00DC>\n<001F> <011F>\n<0020> <00FC>\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n
+37: <</Type /Font /Subtype /CIDFontType2 /BaseFont /AAAAAA+Carlito-Regular /CIDSystemInfo <</Registry (Adobe) /Ordering (Identity) /Supplement 0>> /FontDescriptor 35 0 R /DW 1000 /W [1 [226 533] 4 [459] 6 [479 525 423 525 498 471 525 229 229 455 799 525 349 391 391 335 525 453] 27 [229 252 662 642 471 525]] /CIDToGIDMap /Identity>>
+38: <</Type /Font /Subtype /Type0 /BaseFont /AAAAAA+Carlito-Regular /Encoding /Identity-H /DescendantFonts [37 0 R] /ToUnicode 36 0 R>>
+39: stream <</Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 200 80] /Matrix [1 0 0 1 0 0] /Resources <</Font <</F1 38 0 R>>>>>> | 0 G\n1 w\n0.5 0.5 199 79 re\nS\n/Tx BMC\nq\n1 1 198 78 re\nW\nn\n0 g\nBT\n/F1 12 Tf\n1 0 0 1 2 66.576 Tm\n<001C001300150006001100070016001B00010004000A000C0012000D0001000200060011000F0006001700060001001D001F0012000A00150010000A00110001001E0008> Tj\n1 0 0 1 2 51.924 Tm\n<000E0014000E000F0001001F0006001F00060001001400060014000E00120009000E0001001C0017000D0001000B00200011001B000A0012> Tj\nET\nQ\nEMC\n
+> fill code=İŞĞı
+result filled=1 undrawn=
+1: <</Type /Catalog /Pages 2 0 R /AcroForm 10 0 R>>
+2: <</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>
+3: <</Type /Page /Parent 2 0 R /Annots [20 0 R 21 0 R 22 0 R 24 0 R 25 0 R 26 0 R 27 0 R 28 0 R 29 0 R 33 0 R]>>
+10: <</Fields [20 0 R 21 0 R 22 0 R 23 0 R 26 0 R 27 0 R 28 0 R 29 0 R 33 0 R] /DA (/Helv 0 Tf 0 g) /DR <</Font <</Helv 11 0 R /LzF1 38 0 R>>>>>>
+11: <</Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding>>
+20: <</Type /Annot /Subtype /Widget /FT /Tx /T (name) /Rect [50 700 250 720] /F 4 /P 3 0 R /MK <</BC [0] /BG [1 1 0.8]>> /DA (/Helv 12 Tf 0 0 1 rg)>>
+21: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 4096 /T (bio) /Rect [50 600 250 680] /F 4 /P 3 0 R /MK <</BC [0]>>>>
+22: <</Type /Annot /Subtype /Widget /FT /Btn /T (agree) /Rect [50 560 64 574] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (4)>> /AP <</N <</Yes 30 0 R /Off 31 0 R>>>>>>
+23: <</FT /Btn /Ff 49152 /T (choice) /V /Off /Kids [24 0 R 25 0 R]>>
+24: <</Type /Annot /Subtype /Widget /Parent 23 0 R /Rect [50 520 64 534] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (l)>> /AP <</N <</a 30 0 R /Off 31 0 R>>>>>>
+25: <</Type /Annot /Subtype /Widget /Parent 23 0 R /Rect [100 520 114 534] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (l)>> /AP <</N <</b 30 0 R /Off 31 0 R>>>>>>
+26: <</Type /Annot /Subtype /Widget /FT /Ch /Ff 131072 /T (city) /Rect [50 480 200 498] /F 4 /P 3 0 R /Opt [(Ankara) [(IZ) (Izmir)] (Bursa)] /MK <</BC [0]>>>>
+27: <</Type /Annot /Subtype /Widget /FT /Ch /Ff 2097152 /T (langs) /Rect [50 380 200 460] /F 4 /P 3 0 R /Opt [(Turkish) (English) (German) (French) (Dutch) (Greek) (Latin)] /MK <</BC [0]>>>>
+28: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 16777216 /MaxLen 6 /T (code) /Rect [50 340 170 360] /F 4 /P 3 0 R /MK <</BC [0]>> /V <FEFF0130015E011E0131> /DA (/LzF1 0 Tf 0 g) /AP <</N 39 0 R>>>>
+29: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 8192 /T (secret) /Rect [50 300 200 320] /F 4 /P 3 0 R /MK <</BC [0]>>>>
+30: stream <</Type /XObject /Subtype /Form /BBox [0 0 14 14]>> | 0 0 14 14 re f
+31: stream <</Type /XObject /Subtype /Form /BBox [0 0 14 14]>> | 
+33: <</Type /Annot /Subtype /Widget /FT /Sig /T (sig) /Rect [300 300 450 340] /F 4 /P 3 0 R>>
+34: stream font program
+35: <</Type /FontDescriptor /FontName /AAAAAA+Carlito-Regular /Flags 32 /FontBBox [-489 -258 1148 1015] /ItalicAngle 0 /Ascent 952 /Descent -269 /CapHeight 642 /StemV 87 /FontFile2 34 0 R>>
+36: stream <<>> | /CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo <</Registry (Adobe) /Ordering (UCS) /Supplement 0>> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n4 beginbfchar\n<0002> <015E>\n<0003> <0131>\n<0005> <011E>\n<0006> <0130>\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n
+37: <</Type /Font /Subtype /CIDFontType2 /BaseFont /AAAAAA+Carlito-Regular /CIDSystemInfo <</Registry (Adobe) /Ordering (Identity) /Supplement 0>> /FontDescriptor 35 0 R /DW 1000 /W [2 [459 229] 5 [631 252]] /CIDToGIDMap /Identity>>
+38: <</Type /Font /Subtype /Type0 /BaseFont /AAAAAA+Carlito-Regular /Encoding /Identity-H /DescendantFonts [37 0 R] /ToUnicode 36 0 R>>
+39: stream <</Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 120 20] /Matrix [1 0 0 1 0 0] /Resources <</Font <</F1 38 0 R>>>>>> | 0 G\n1 w\n0.5 0.5 119 19 re\nS\n0 G\n1 w\n20.666667 0 m\n20.666667 20 l\n40.333333 0 m\n40.333333 20 l\n60 0 m\n60 20 l\n79.666667 0 m\n79.666667 20 l\n99.333333 0 m\n99.333333 20 l\nS\n/Tx BMC\nq\n1 1 118 18 re\nW\nn\n0 g\nBT\n/F1 13.104013 Tf\n1 0 0 1 9.182535 5.52498 Tm\n<0006> Tj\n1 0 0 1 27.489532 5.52498 Tm\n<0002> Tj\n1 0 0 1 46.033272 5.52498 Tm\n<0005> Tj\n1 0 0 1 68.329699 5.52498 Tm\n<0003> Tj\nET\nQ\nEMC\n
+> flatten name=İzmir	bio=şşş
+result filled=2 undrawn=
+burned 9
+1: <</Type /Catalog /Pages 2 0 R>>
+2: <</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>
+3: <</Type /Page /Parent 2 0 R /Annots [] /Resources <</XObject <</Fm1 39 0 R /Fm2 40 0 R /Fm3 31 0 R /Fm4 31 0 R /Fm5 31 0 R /Fm6 41 0 R /Fm7 42 0 R /Fm8 43 0 R /Fm9 44 0 R>>>> /Contents [45 0 R 46 0 R]>>
+10: <</Fields [] /DA (/Helv 0 Tf 0 g) /DR <</Font <</Helv 11 0 R /LzF1 38 0 R>>>>>>
+11: <</Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding>>
+30: stream <</Type /XObject /Subtype /Form /BBox [0 0 14 14]>> | 0 0 14 14 re f
+31: stream <</Type /XObject /Subtype /Form /BBox [0 0 14 14]>> | 
+34: stream font program
+35: <</Type /FontDescriptor /FontName /AAAAAA+Carlito-Regular /Flags 32 /FontBBox [-489 -258 1148 1015] /ItalicAngle 0 /Ascent 952 /Descent -269 /CapHeight 642 /StemV 87 /FontFile2 34 0 R>>
+36: stream <<>> | /CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo <</Registry (Adobe) /Ordering (UCS) /Supplement 0>> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n6 beginbfchar\n<0001> <0069>\n<0003> <006D>\n<0004> <0072>\n<0005> <015F>\n<0006> <007A>\n<0008> <0130>\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n
+37: <</Type /Font /Subtype /CIDFontType2 /BaseFont /AAAAAA+Carlito-Regular /CIDSystemInfo <</Registry (Adobe) /Ordering (Identity) /Supplement 0>> /FontDescriptor 35 0 R /DW 1000 /W [1 [229] 3 [799 349 391 395] 8 [252]] /CIDToGIDMap /Identity>>
+38: <</Type /Font /Subtype /Type0 /BaseFont /AAAAAA+Carlito-Regular /Encoding /Identity-H /DescendantFonts [37 0 R] /ToUnicode 36 0 R>>
+39: stream <</Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 200 20] /Matrix [1 0 0 1 0 0] /Resources <</Font <</F1 38 0 R>>>>>> | 1 1 0.8 rg\n0 0 200 20 re\nf\n0 G\n1 w\n0.5 0.5 199 19 re\nS\n/Tx BMC\nq\n1 1 198 18 re\nW\nn\n0 0 1 rg\nBT\n/F1 12 Tf\n1 0 0 1 2 5.902 Tm\n<00080006000300010004> Tj\nET\nQ\nEMC\n
+40: stream <</Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 200 80] /Matrix [1 0 0 1 0 0] /Resources <</Font <</F1 38 0 R>>>>>> | 0 G\n1 w\n0.5 0.5 199 79 re\nS\n/Tx BMC\nq\n1 1 198 78 re\nW\nn\n0 g\nBT\n/F1 12 Tf\n1 0 0 1 2 66.576 Tm\n<000500050005> Tj\nET\nQ\nEMC\n
+41: stream <</Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 150 18] /Matrix [1 0 0 1 0 0] /Resources <<>>>> | 0 G\n1 w\n0.5 0.5 149 17 re\nS\n
+42: stream <</Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 150 80] /Matrix [1 0 0 1 0 0] /Resources <</Font <</F1 11 0 R>>>>>> | 0 G\n1 w\n0.5 0.5 149 79 re\nS\n/Tx BMC\nq\n1 1 148 78 re\nW\nn\n0 g\nBT\n/F1 12 Tf\n1 0 0 1 2 69.384 Tm\n<5475726B697368> Tj\n1 0 0 1 2 58.284 Tm\n<456E676C697368> Tj\n1 0 0 1 2 47.184 Tm\n<4765726D616E> Tj\n1 0 0 1 2 36.084 Tm\n<4672656E6368> Tj\n1 0 0 1 2 24.984 Tm\n<4475746368> Tj\n1 0 0 1 2 13.884 Tm\n<477265656B> Tj\n1 0 0 1 2 2.784 Tm\n<4C6174696E> Tj\nET\nQ\nEMC\n
+43: stream <</Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 120 20] /Matrix [1 0 0 1 0 0] /Resources <<>>>> | 0 G\n1 w\n0.5 0.5 119 19 re\nS\n
+44: stream <</Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 150 20] /Matrix [1 0 0 1 0 0] /Resources <<>>>> | 0 G\n1 w\n0.5 0.5 149 19 re\nS\n
+45: stream <<>> | q\n
+46: stream <<>> | Q\nq\n1 0 0 1 50 700 cm\n/Fm1 Do\nQ\nq\n1 0 0 1 50 600 cm\n/Fm2 Do\nQ\nq\n1 0 0 1 50 560 cm\n/Fm3 Do\nQ\nq\n1 0 0 1 50 520 cm\n/Fm4 Do\nQ\nq\n1 0 0 1 100 520 cm\n/Fm5 Do\nQ\nq\n1 0 0 1 50 480 cm\n/Fm6 Do\nQ\nq\n1 0 0 1 50 380 cm\n/Fm7 Do\nQ\nq\n1 0 0 1 50 340 cm\n/Fm8 Do\nQ\nq\n1 0 0 1 50 300 cm\n/Fm9 Do\nQ\n
+> fill name=אבג abc	bio=אב גד abc 12
+result filled=2 undrawn=\xd0\xd1\xd2\xd3
+1: <</Type /Catalog /Pages 2 0 R /AcroForm 10 0 R>>
+2: <</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>
+3: <</Type /Page /Parent 2 0 R /Annots [20 0 R 21 0 R 22 0 R 24 0 R 25 0 R 26 0 R 27 0 R 28 0 R 29 0 R 33 0 R]>>
+10: <</Fields [20 0 R 21 0 R 22 0 R 23 0 R 26 0 R 27 0 R 28 0 R 29 0 R 33 0 R] /DA (/Helv 0 Tf 0 g) /DR <</Font <</Helv 11 0 R /LzF1 38 0 R>>>>>>
+11: <</Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding>>
+20: <</Type /Annot /Subtype /Widget /FT /Tx /T (name) /Rect [50 700 250 720] /F 4 /P 3 0 R /MK <</BC [0] /BG [1 1 0.8]>> /DA (/LzF1 12 Tf 0 0 1 rg) /V <FEFF05D005D105D20020006100620063> /AP <</N 39 0 R>>>>
+21: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 4096 /T (bio) /Rect [50 600 250 680] /F 4 /P 3 0 R /MK <</BC [0]>> /V <FEFF05D005D1002005D205D30020006100620063002000310032> /DA (/LzF1 0 Tf 0 g) /AP <</N 40 0 R>>>>
+22: <</Type /Annot /Subtype /Widget /FT /Btn /T (agree) /Rect [50 560 64 574] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (4)>> /AP <</N <</Yes 30 0 R /Off 31 0 R>>>>>>
+23: <</FT /Btn /Ff 49152 /T (choice) /V /Off /Kids [24 0 R 25 0 R]>>
+24: <</Type /Annot /Subtype /Widget /Parent 23 0 R /Rect [50 520 64 534] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (l)>> /AP <</N <</a 30 0 R /Off 31 0 R>>>>>>
+25: <</Type /Annot /Subtype /Widget /Parent 23 0 R /Rect [100 520 114 534] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (l)>> /AP <</N <</b 30 0 R /Off 31 0 R>>>>>>
+26: <</Type /Annot /Subtype /Widget /FT /Ch /Ff 131072 /T (city) /Rect [50 480 200 498] /F 4 /P 3 0 R /Opt [(Ankara) [(IZ) (Izmir)] (Bursa)] /MK <</BC [0]>>>>
+27: <</Type /Annot /Subtype /Widget /FT /Ch /Ff 2097152 /T (langs) /Rect [50 380 200 460] /F 4 /P 3 0 R /Opt [(Turkish) (English) (German) (French) (Dutch) (Greek) (Latin)] /MK <</BC [0]>>>>
+28: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 16777216 /MaxLen 6 /T (code) /Rect [50 340 170 360] /F 4 /P 3 0 R /MK <</BC [0]>>>>
+29: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 8192 /T (secret) /Rect [50 300 200 320] /F 4 /P 3 0 R /MK <</BC [0]>>>>
+30: stream <</Type /XObject /Subtype /Form /BBox [0 0 14 14]>> | 0 0 14 14 re f
+31: stream <</Type /XObject /Subtype /Form /BBox [0 0 14 14]>> | 
+33: <</Type /Annot /Subtype /Widget /FT /Sig /T (sig) /Rect [300 300 450 340] /F 4 /P 3 0 R>>
+34: stream font program
+35: <</Type /FontDescriptor /FontName /AAAAAA+Carlito-Regular /Flags 32 /FontBBox [-489 -258 1148 1015] /ItalicAngle 0 /Ascent 952 /Descent -269 /CapHeight 642 /StemV 87 /FontFile2 34 0 R>>
+36: stream <<>> | /CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo <</Registry (Adobe) /Ordering (UCS) /Supplement 0>> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n2 beginbfrange\n<0002> <0004> <0061>\n<0006> <0007> <0031>\nendbfrange\n1 beginbfchar\n<0001> <0020>\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n
+37: <</Type /Font /Subtype /CIDFontType2 /BaseFont /AAAAAA+Carlito-Regular /CIDSystemInfo <</Registry (Adobe) /Ordering (Identity) /Supplement 0>> /FontDescriptor 35 0 R /DW 1000 /W [0 [507 226 479 525 423] 6 [507 507]] /CIDToGIDMap /Identity>>
+38: <</Type /Font /Subtype /Type0 /BaseFont /AAAAAA+Carlito-Regular /Encoding /Identity-H /DescendantFonts [37 0 R] /ToUnicode 36 0 R>>
+39: stream <</Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 200 20] /Matrix [1 0 0 1 0 0] /Resources <</Font <</F1 38 0 R>>>>>> | 1 1 0.8 rg\n0 0 200 20 re\nf\n0 G\n1 w\n0.5 0.5 199 19 re\nS\n/Tx BMC\nq\n1 1 198 18 re\nW\nn\n0 0 1 rg\nBT\n/F1 12 Tf\n1 0 0 1 159.914062 5.902 Tm\n<0002000300040001000000000000> Tj\nET\nQ\nEMC\n
+40: stream <</Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 200 80] /Matrix [1 0 0 1 0 0] /Resources <</Font <</F1 38 0 R>>>>>> | 0 G\n1 w\n0.5 0.5 199 79 re\nS\n/Tx BMC\nq\n1 1 198 78 re\nW\nn\n0 g\nBT\n/F1 12 Tf\n1 0 0 1 136.242188 66.576 Tm\n<000200030004000100060007000100000000000100000000> Tj\nET\nQ\nEMC\n
+> fill name=Ωμέγα Ж
+result filled=1 undrawn=
+1: <</Type /Catalog /Pages 2 0 R /AcroForm 10 0 R>>
+2: <</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>
+3: <</Type /Page /Parent 2 0 R /Annots [20 0 R 21 0 R 22 0 R 24 0 R 25 0 R 26 0 R 27 0 R 28 0 R 29 0 R 33 0 R]>>
+10: <</Fields [20 0 R 21 0 R 22 0 R 23 0 R 26 0 R 27 0 R 28 0 R 29 0 R 33 0 R] /DA (/Helv 0 Tf 0 g) /DR <</Font <</Helv 11 0 R /LzF1 38 0 R>>>>>>
+11: <</Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding>>
+20: <</Type /Annot /Subtype /Widget /FT /Tx /T (name) /Rect [50 700 250 720] /F 4 /P 3 0 R /MK <</BC [0] /BG [1 1 0.8]>> /DA (/LzF1 12 Tf 0 0 1 rg) /V <FEFF03A903BC03AD03B303B100200416> /AP <</N 39 0 R>>>>
+21: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 4096 /T (bio) /Rect [50 600 250 680] /F 4 /P 3 0 R /MK <</BC [0]>>>>
+22: <</Type /Annot /Subtype /Widget /FT /Btn /T (agree) /Rect [50 560 64 574] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (4)>> /AP <</N <</Yes 30 0 R /Off 31 0 R>>>>>>
+23: <</FT /Btn /Ff 49152 /T (choice) /V /Off /Kids [24 0 R 25 0 R]>>
+24: <</Type /Annot /Subtype /Widget /Parent 23 0 R /Rect [50 520 64 534] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (l)>> /AP <</N <</a 30 0 R /Off 31 0 R>>>>>>
+25: <</Type /Annot /Subtype /Widget /Parent 23 0 R /Rect [100 520 114 534] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (l)>> /AP <</N <</b 30 0 R /Off 31 0 R>>>>>>
+26: <</Type /Annot /Subtype /Widget /FT /Ch /Ff 131072 /T (city) /Rect [50 480 200 498] /F 4 /P 3 0 R /Opt [(Ankara) [(IZ) (Izmir)] (Bursa)] /MK <</BC [0]>>>>
+27: <</Type /Annot /Subtype /Widget /FT /Ch /Ff 2097152 /T (langs) /Rect [50 380 200 460] /F 4 /P 3 0 R /Opt [(Turkish) (English) (German) (French) (Dutch) (Greek) (Latin)] /MK <</BC [0]>>>>
+28: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 16777216 /MaxLen 6 /T (code) /Rect [50 340 170 360] /F 4 /P 3 0 R /MK <</BC [0]>>>>
+29: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 8192 /T (secret) /Rect [50 300 200 320] /F 4 /P 3 0 R /MK <</BC [0]>>>>
+30: stream <</Type /XObject /Subtype /Form /BBox [0 0 14 14]>> | 0 0 14 14 re f
+31: stream <</Type /XObject /Subtype /Form /BBox [0 0 14 14]>> | 
+33: <</Type /Annot /Subtype /Widget /FT /Sig /T (sig) /Rect [300 300 450 340] /F 4 /P 3 0 R>>
+34: stream font program
+35: <</Type /FontDescriptor /FontName /AAAAAA+Carlito-Regular /Flags 32 /FontBBox [-489 -258 1148 1015] /ItalicAngle 0 /Ascent 952 /Descent -269 /CapHeight 642 /StemV 87 /FontFile2 34 0 R>>
+36: stream <<>> | /CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo <</Registry (Adobe) /Ordering (UCS) /Supplement 0>> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n7 beginbfchar\n<0001> <0020>\n<0002> <03A9>\n<0003> <03B1>\n<0004> <03B3>\n<0006> <03BC>\n<0008> <0416>\n<0009> <03AD>\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n
+37: <</Type /Font /Subtype /CIDFontType2 /BaseFont /AAAAAA+Carlito-Regular /CIDSystemInfo <</Registry (Adobe) /Ordering (Identity) /Supplement 0>> /FontDescriptor 35 0 R /DW 1000 /W [1 [226 664 567 446] 6 [550] 8 [801 456]] /CIDToGIDMap /Identity>>
+38: <</Type /Font /Subtype /Type0 /BaseFont /AAAAAA+Carlito-Regular /Encoding /Identity-H /DescendantFonts [37 0 R] /ToUnicode 36 0 R>>
+39: stream <</Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 200 20] /Matrix [1 0 0 1 0 0] /Resources <</Font <</F1 38 0 R>>>>>> | 1 1 0.8 rg\n0 0 200 20 re\nf\n0 G\n1 w\n0.5 0.5 199 19 re\nS\n/Tx BMC\nq\n1 1 198 18 re\nW\nn\n0 0 1 rg\nBT\n/F1 12 Tf\n1 0 0 1 2 5.902 Tm\n<0002000600090004000300010008> Tj\nET\nQ\nEMC\n
+> fill name=Ada Lovelace
+result filled=1 undrawn=
+1: <</Type /Catalog /Pages 2 0 R /AcroForm 10 0 R>>
+2: <</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>
+3: <</Type /Page /Parent 2 0 R /Annots [20 0 R 21 0 R 22 0 R 24 0 R 25 0 R 26 0 R 27 0 R 28 0 R 29 0 R 33 0 R]>>
+10: <</Fields [20 0 R 21 0 R 22 0 R 23 0 R 26 0 R 27 0 R 28 0 R 29 0 R 33 0 R] /DA (/Helv 0 Tf 0 g) /DR <</Font <</Helv 11 0 R>>>>>>
+11: <</Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding>>
+20: <</Type /Annot /Subtype /Widget /FT /Tx /T (name) /Rect [50 700 250 720] /F 4 /P 3 0 R /MK <</BC [0] /BG [1 1 0.8]>> /DA (/Helv 12 Tf 0 0 1 rg) /V (Ada Lovelace) /AP <</N 34 0 R>>>>
+21: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 4096 /T (bio) /Rect [50 600 250 680] /F 4 /P 3 0 R /MK <</BC [0]>>>>
+22: <</Type /Annot /Subtype /Widget /FT /Btn /T (agree) /Rect [50 560 64 574] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (4)>> /AP <</N <</Yes 30 0 R /Off 31 0 R>>>>>>
+23: <</FT /Btn /Ff 49152 /T (choice) /V /Off /Kids [24 0 R 25 0 R]>>
+24: <</Type /Annot /Subtype /Widget /Parent 23 0 R /Rect [50 520 64 534] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (l)>> /AP <</N <</a 30 0 R /Off 31 0 R>>>>>>
+25: <</Type /Annot /Subtype /Widget /Parent 23 0 R /Rect [100 520 114 534] /F 4 /P 3 0 R /AS /Off /MK <</BC [0] /CA (l)>> /AP <</N <</b 30 0 R /Off 31 0 R>>>>>>
+26: <</Type /Annot /Subtype /Widget /FT /Ch /Ff 131072 /T (city) /Rect [50 480 200 498] /F 4 /P 3 0 R /Opt [(Ankara) [(IZ) (Izmir)] (Bursa)] /MK <</BC [0]>>>>
+27: <</Type /Annot /Subtype /Widget /FT /Ch /Ff 2097152 /T (langs) /Rect [50 380 200 460] /F 4 /P 3 0 R /Opt [(Turkish) (English) (German) (French) (Dutch) (Greek) (Latin)] /MK <</BC [0]>>>>
+28: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 16777216 /MaxLen 6 /T (code) /Rect [50 340 170 360] /F 4 /P 3 0 R /MK <</BC [0]>>>>
+29: <</Type /Annot /Subtype /Widget /FT /Tx /Ff 8192 /T (secret) /Rect [50 300 200 320] /F 4 /P 3 0 R /MK <</BC [0]>>>>
+30: stream <</Type /XObject /Subtype /Form /BBox [0 0 14 14]>> | 0 0 14 14 re f
+31: stream <</Type /XObject /Subtype /Form /BBox [0 0 14 14]>> | 
+33: <</Type /Annot /Subtype /Widget /FT /Sig /T (sig) /Rect [300 300 450 340] /F 4 /P 3 0 R>>
+34: stream <</Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 200 20] /Matrix [1 0 0 1 0 0] /Resources <</Font <</F1 11 0 R>>>>>> | 1 1 0.8 rg\n0 0 200 20 re\nf\n0 G\n1 w\n0.5 0.5 199 19 re\nS\n/Tx BMC\nq\n1 1 198 18 re\nW\nn\n0 0 1 rg\nBT\n/F1 12 Tf\n1 0 0 1 2 6.934 Tm\n<416461204C6F76656C616365> Tj\nET\nQ\nEMC\n

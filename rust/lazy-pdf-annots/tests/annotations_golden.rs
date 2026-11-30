@@ -1,0 +1,502 @@
+// The annotations golden of the reference engines (testdata/pdf/annotations): one line of input is "<op> <words>", the
+// output the lines the reference wrote for it. Ops that need more of the engine are in `PENDING` and skipped.
+
+mod common;
+
+use common::{blocks, golden, show, unescape};
+use lazy_pdf_annots::annotation::{AnnotationType, LineEnding};
+use lazy_pdf_annots::default_appearance as da;
+use lazy_pdf_annots::pdf_date::PdfDate;
+use lazy_pdf_annots::rich::{self, TextFormat};
+use lazy_pdf_annots::text_box::Fonts;
+use lazy_pdf_annots::writer::{self, FreeTextStyle, Info, Style};
+use lazy_pdf_syntax::{Document, Number, Object};
+
+const PENDING: [&str; 9] = [
+    "edit", "comments", "flatten", "fdf", "export", "xfdf", "attach", "layers", "facts",
+];
+
+// The appearances that need file specifications.
+const PENDING_AP: [&str; 1] = ["attachments"];
+
+fn n(value: Option<f64>) -> String {
+    value.map_or("-".into(), |v| Number::from_f64(v).text().to_string())
+}
+
+fn numbers(values: Option<&[f64]>) -> String {
+    values.map_or("-".into(), |v| {
+        format!(
+            "[{}]",
+            v.iter()
+                .map(|x| Number::from_f64(*x).text().to_string())
+                .collect::<Vec<_>>()
+                .join(",")
+        )
+    })
+}
+
+fn py(b: bool) -> &'static str {
+    if b { "True" } else { "False" }
+}
+
+fn format_lines(f: &TextFormat) -> Vec<String> {
+    vec![
+        format!(
+            "format {}|{}|{}|{}|{}|{}",
+            show(&f.family),
+            n(Some(f.size)),
+            py(f.bold),
+            py(f.italic),
+            py(f.underline),
+            numbers(Some(&f.color))
+        ),
+        format!("build {}", show(&da::build(f))),
+        format!("style {}", show(&da::build_style(f, 1))),
+    ]
+}
+
+fn utf8(rest: &str) -> String {
+    String::from_utf8_lossy(&unescape(rest)).into_owned()
+}
+
+fn latin(rest: &str) -> String {
+    unescape(rest).iter().map(|&b| b as char).collect()
+}
+
+fn blank() -> Document {
+    let mut pdf = common::pdf::TestPdf::new();
+    pdf.obj(1, "<</Type /Catalog /Pages 2 0 R>>");
+    pdf.obj(
+        2,
+        "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>",
+    );
+    pdf.obj(3, "<</Type /Page /Parent 2 0 R >>");
+    Document::open(pdf.finish(), Box::new(lazy_pdf_fonts::StandardFilters)).unwrap()
+}
+
+fn info() -> Info {
+    Info {
+        author: Some("Ay\u{15f}e".into()),
+        contents: Some("check this".into()),
+        subject: Some("Review".into()),
+        date: Some(PdfDate {
+            year: 2026,
+            month: 3,
+            day: 4,
+            hour: 10,
+            minute: 0,
+            second: 0,
+            offset_minutes: 0,
+        }),
+        flags: None,
+    }
+}
+
+fn quad(l: f64, b: f64, r: f64, t: f64) -> [f64; 8] {
+    [l, t, r, t, l, b, r, b]
+}
+
+fn dump(doc: &mut Document, from: u32) -> Vec<String> {
+    let mut out = Vec::new();
+    for number in doc.object_numbers().into_iter().filter(|n| *n >= from) {
+        let value = doc.get(number);
+        let text = match value.as_deref() {
+            Some(Object::Stream(s)) => {
+                let data = doc.stream_data(s).unwrap();
+                let latin: String = data.iter().map(|&b| b as char).collect();
+                format!("stream {} | {}", Object::Stream(s.clone()), show(&latin))
+            }
+            None => "null".to_string(),
+            Some(Object::Dict(d)) => {
+                let mut copy = d.clone();
+                if copy.contains_key("NM") && copy.contains_key("Subtype") {
+                    copy.insert(
+                        "NM",
+                        Object::String(lazy_pdf_annots::pdf_text::to_object("nm")),
+                    );
+                }
+                Object::Dict(copy).to_string()
+            }
+            Some(other) => other.to_string(),
+        };
+        out.push(format!("{number}: {text}"));
+    }
+    out
+}
+
+fn styled(f: impl FnOnce(&mut Style)) -> Style {
+    let mut s = Style::default();
+    f(&mut s);
+    s
+}
+
+fn ap(name: &str) -> Option<Vec<String>> {
+    let mut doc = blank();
+    let pages = doc.pages();
+    let page = &pages[0];
+    let quads = [
+        quad(100.0, 500.0, 300.0, 514.0),
+        quad(100.0, 480.0, 200.0, 494.0),
+    ];
+    let points = [
+        (100.0, 600.0),
+        (150.0, 650.0),
+        (200.0, 600.0),
+        (250.0, 650.0),
+    ];
+    let r = lazy_pdf_syntax::Rect::new;
+    let none = LineEnding::None;
+    let mut fonts = Fonts::new(None);
+    let result = match name {
+        "highlight" => writer::add_text_markup(
+            &mut doc,
+            page,
+            AnnotationType::Highlight,
+            &quads,
+            Some(&info()),
+            Some(&styled(|s| s.opacity = 0.5)),
+        ),
+        "underline" => writer::add_text_markup(
+            &mut doc,
+            page,
+            AnnotationType::Underline,
+            &quads,
+            Some(&info()),
+            Some(&styled(|s| s.color = Some(vec![0.0, 0.5, 1.0]))),
+        ),
+        "strikeout" => writer::add_text_markup(
+            &mut doc,
+            page,
+            AnnotationType::StrikeOut,
+            &quads,
+            Some(&info()),
+            None,
+        ),
+        "squiggly" => writer::add_text_markup(
+            &mut doc,
+            page,
+            AnnotationType::Squiggly,
+            &quads,
+            Some(&info()),
+            None,
+        ),
+        "square" => writer::add_square(
+            &mut doc,
+            page,
+            r(100.0, 600.0, 200.0, 650.0),
+            Some(&styled(|s| {
+                s.color = Some(vec![0.0, 0.0, 1.0]);
+                s.width = 4.0;
+                s.fill = Some(vec![1.0, 1.0, 0.0]);
+            })),
+            Some(&info()),
+        ),
+        "square-dash" => writer::add_square(
+            &mut doc,
+            page,
+            r(100.0, 600.0, 200.0, 650.0),
+            Some(&styled(|s| {
+                s.dash = Some(vec![4.0, 2.0]);
+                s.opacity = 0.5;
+            })),
+            None,
+        ),
+        "square-cloud" => writer::add_square(
+            &mut doc,
+            page,
+            r(100.0, 600.0, 260.0, 700.0),
+            Some(&styled(|s| s.cloud = 2)),
+            None,
+        ),
+        "circle" => writer::add_circle(
+            &mut doc,
+            page,
+            r(100.0, 600.0, 160.0, 660.0),
+            Some(&styled(|s| {
+                s.color = Some(vec![1.0, 0.0, 0.0]);
+                s.width = 2.0;
+                s.fill = Some(vec![0.0, 1.0, 0.0]);
+            })),
+            None,
+        ),
+        "circle-cloud" => writer::add_circle(
+            &mut doc,
+            page,
+            r(100.0, 600.0, 260.0, 700.0),
+            Some(&styled(|s| s.cloud = 1)),
+            None,
+        ),
+        "line" => writer::add_line(
+            &mut doc,
+            page,
+            (100.0, 600.0),
+            (300.0, 650.0),
+            Some(&styled(|s| s.width = 2.0)),
+            Some(&info()),
+            none,
+            none,
+        ),
+        "endings" => {
+            let mut last = Ok(0);
+            for ending in [
+                LineEnding::Square,
+                LineEnding::Circle,
+                LineEnding::Diamond,
+                LineEnding::OpenArrow,
+                LineEnding::ClosedArrow,
+                LineEnding::Butt,
+                LineEnding::ROpenArrow,
+                LineEnding::RClosedArrow,
+                LineEnding::Slash,
+            ] {
+                last = writer::add_line(
+                    &mut doc,
+                    page,
+                    (100.0, 600.0),
+                    (300.0, 650.0),
+                    Some(&styled(|s| {
+                        s.color = Some(vec![1.0, 0.0, 0.0]);
+                        s.width = 2.0;
+                        s.fill = Some(vec![0.0, 1.0, 0.0]);
+                    })),
+                    None,
+                    ending,
+                    ending,
+                );
+            }
+            last
+        }
+        "arrow" => writer::add_arrow(
+            &mut doc,
+            page,
+            (100.0, 600.0),
+            (300.0, 600.0),
+            Some(&styled(|s| s.width = 2.0)),
+            None,
+        ),
+        "polyline" => writer::add_poly_line(
+            &mut doc,
+            page,
+            &points,
+            Some(&styled(|s| s.color = Some(vec![0.0, 0.0, 1.0]))),
+            Some(&info()),
+            none,
+            LineEnding::ClosedArrow,
+        ),
+        "polygon" => writer::add_polygon(
+            &mut doc,
+            page,
+            &points,
+            Some(&styled(|s| {
+                s.color = Some(vec![0.0, 0.0, 1.0]);
+                s.fill = Some(vec![1.0, 0.8, 0.8]);
+            })),
+            None,
+        ),
+        "cloud" => writer::add_cloud(
+            &mut doc,
+            page,
+            &[
+                (100.0, 600.0),
+                (200.0, 600.0),
+                (200.0, 700.0),
+                (100.0, 700.0),
+            ],
+            None,
+            None,
+        ),
+        "ink" => writer::add_ink(
+            &mut doc,
+            page,
+            &[
+                vec![
+                    (100.0, 600.0),
+                    (110.0, 620.0),
+                    (130.0, 625.0),
+                    (150.0, 610.0),
+                    (170.0, 640.0),
+                ],
+                vec![(300.0, 600.0)],
+            ],
+            Some(&styled(|s| {
+                s.color = Some(vec![0.0, 0.0, 0.0]);
+                s.width = 3.0;
+                s.opacity = 0.4;
+            })),
+            None,
+        ),
+        "freetext" => writer::add_free_text(
+            &mut doc,
+            page,
+            r(100.0, 600.0, 300.0, 640.0),
+            "Hello, World (caf\u{e9})",
+            Some(&FreeTextStyle {
+                family: "Times New Roman".into(),
+                size: 14.0,
+                bold: true,
+                text_color: Some(vec![0.0, 0.0, 1.0]),
+                alignment: 1,
+                ..FreeTextStyle::default()
+            }),
+            Some(&styled(|s| {
+                s.color = Some(vec![1.0, 0.0, 0.0]);
+                s.width = 2.0;
+                s.fill = Some(vec![1.0, 1.0, 0.8]);
+            })),
+            Some(&info()),
+            None,
+            &mut fonts,
+        ),
+        "freetext-wrap" => writer::add_free_text(
+            &mut doc,
+            page,
+            r(100.0, 500.0, 220.0, 600.0),
+            "The quick brown fox jumps over the lazy dog and keeps running\nSupercalifragilisticexpialidocious end",
+            Some(&FreeTextStyle::default()),
+            None,
+            None,
+            None,
+            &mut fonts,
+        ),
+        "freetext-rich" => writer::add_free_text(
+            &mut doc,
+            page,
+            r(100.0, 600.0, 400.0, 660.0),
+            "",
+            Some(&FreeTextStyle {
+                rich_text: Some("<body xmlns=\"http://www.w3.org/1999/xhtml\" style=\"font-size:12pt;font-family:Helvetica\"><p>plain <span style=\"font-weight:bold;color:#FF0000\">loud</span> <i>slanted</i> <u>under</u></p><p>second<br/>third</p></body>".into()),
+                ..FreeTextStyle::default()
+            }),
+            None,
+            None,
+            None,
+            &mut fonts,
+        ),
+        "freetext-callout" => writer::add_free_text(
+            &mut doc,
+            page,
+            r(300.0, 600.0, 400.0, 640.0),
+            "see here",
+            None,
+            Some(&styled(|s| {
+                s.color = Some(vec![0.0, 0.0, 0.0]);
+                s.width = 1.0;
+            })),
+            None,
+            Some(&[(100.0, 500.0), (200.0, 500.0), (300.0, 620.0)]),
+            &mut fonts,
+        ),
+        "stamp" => writer::add_stamp(
+            &mut doc,
+            page,
+            r(100.0, 600.0, 300.0, 660.0),
+            "Approved",
+            Some(&info()),
+            None,
+            &mut fonts,
+        ),
+        "stamp-custom" => writer::add_stamp(
+            &mut doc,
+            page,
+            r(100.0, 600.0, 300.0, 660.0),
+            "Review me",
+            None,
+            Some(&[0.0, 0.4, 0.0]),
+            &mut fonts,
+        ),
+        "note" => writer::add_note(
+            &mut doc,
+            page,
+            r(100.0, 700.0, 120.0, 720.0),
+            &info(),
+            "Note",
+            None,
+        ),
+        "note-comment" => writer::add_note(
+            &mut doc,
+            page,
+            r(100.0, 700.0, 120.0, 720.0),
+            &info(),
+            "Comment",
+            Some(&[1.0, 0.5, 0.0]),
+        ),
+        "caret" => writer::add_caret(
+            &mut doc,
+            page,
+            r(100.0, 600.0, 116.0, 616.0),
+            Some(&info()),
+            None,
+        ),
+        "redact" => writer::add_redact(
+            &mut doc,
+            page,
+            &quads,
+            Some(&info()),
+            Some(&[0.0, 0.0, 0.0]),
+            Some("REDACTED"),
+        ),
+        "link" => {
+            let first = writer::add_link_uri(
+                &mut doc,
+                page,
+                r(100.0, 600.0, 200.0, 620.0),
+                "https://example.com",
+                Some(&styled(|s| {
+                    s.color = Some(vec![0.0, 0.0, 1.0]);
+                    s.width = 2.0;
+                })),
+            );
+            first.unwrap();
+            writer::add_link_page(&mut doc, page, r(100.0, 500.0, 200.0, 520.0), page, None)
+        }
+        _ => return None,
+    };
+    result.unwrap();
+    Some(dump(&mut doc, 4))
+}
+
+fn run(op: &str, rest: &str) -> Vec<String> {
+    match op {
+        "ap" => ap(rest).unwrap_or_default(),
+        "rich" => vec![show(&rich::to_plain(&utf8(rest)))],
+        "css" => format_lines(&TextFormat::default().with_css(Some(&utf8(rest)))),
+        "da" => {
+            let text = latin(rest);
+            let parsed = da::parse(Some(&text));
+            let mut f = TextFormat::default();
+            if let Some(font) = &parsed.font {
+                f = da::format_of(font, &f);
+            }
+            if let Some(size) = parsed.size.filter(|s| *s > 0.0) {
+                f.size = size;
+            }
+            if let Some(color) = &parsed.color {
+                f.color = color.clone();
+            }
+            let mut lines = vec![format!(
+                "parsed {} {} {} standard={}",
+                parsed.font.as_deref().map_or("-".to_string(), show),
+                n(parsed.size),
+                numbers(parsed.color.as_deref()),
+                py(parsed.font.as_deref().is_some_and(da::is_standard))
+            )];
+            lines.extend(format_lines(&f));
+            lines
+        }
+        other => vec![format!("unknown op {other}")],
+    }
+}
+
+#[test]
+fn the_text_ops_are_the_golden_file() {
+    let mut checked = 0;
+    for (command, expected) in blocks(&golden("annotations/annotations-output.txt")) {
+        let (op, rest) = command.split_once(' ').unwrap_or((&command, ""));
+        if PENDING.contains(&op) || (op == "ap" && PENDING_AP.contains(&rest)) {
+            continue;
+        }
+        assert_eq!(run(op, rest), expected, "{command}");
+        checked += 1;
+    }
+    assert_eq!(checked, 82);
+}

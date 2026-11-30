@@ -1,4 +1,5 @@
 import { accountApi, accountService } from "./account/api";
+import { planApi } from "./plan";
 import { MAX_TOKEN } from "./group";
 import { parseAttestation, verifyAttestation } from "./attest";
 import { readJson, text } from "./http";
@@ -11,6 +12,8 @@ export { Quota } from "./quota";
 export { Purchase } from "./purchase";
 export { Account, Address, Budget, Spent } from "./account/account";
 export { Identity } from "./account/identity";
+export { Entitlement } from "./account/entitlements";
+export { AccountRpc } from "./account/rpc";
 
 const sessionOf = (req: Request, env: Cloudflare.Env) => accountService(env).session(req.headers.get("Authorization"));
 
@@ -18,6 +21,8 @@ const ROOM_ID = /^[0-9a-f]{64}$/;
 const ID = /^[0-9a-f]{32}$/;
 const ROOM_PATH = /^\/relay\/v1\/([^/]+)$/;
 const ACCOUNT_PATH = /^\/account\/v1\/(.+)$/;
+
+const PLAN_PATH = /^(plan(\/(receipt|checkout|portal))?|store\/(apple|google)|stripe\/webhook)$/;
 
 const limiter = new RateLimiter(1200, 60_000);
 
@@ -40,6 +45,7 @@ export default {
     }
 
     const a = ACCOUNT_PATH.exec(url.pathname);
+    if (a && PLAN_PATH.test(a[1])) return planApi(req, env, a[1]);
     if (a) return accountApi(req, env, a[1], ip);
 
     const g = /^\/relay\/v1\/group\/([^/]+)(?:\/(push|paid|challenge|attest)(?:\/([^/]+))?)?$/.exec(url.pathname);
@@ -133,7 +139,7 @@ async function groupApi(req: Request, env: Cloudflare.Env, group: string, what?:
   const { store, receipt } = body;
   if (store !== "apple" && store !== "google" && store !== "microsoft") return text("bad store", 400);
   if (typeof receipt !== "string" || receipt.length === 0) return text("bad receipt", 400);
-  const result = await quota.buy(store as Store, receipt, s.account);
+  const result = await quota.buy(store as Store, receipt);
   if (result === "not-configured") return text("not configured", 501);
   if (result === "rejected") return text("receipt rejected", 422);
   if (result === "bound") return text("purchase belongs to another account", 409);

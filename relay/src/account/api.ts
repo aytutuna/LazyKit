@@ -2,13 +2,13 @@ import { readJson } from "../http";
 import { RateLimiter, networkOf } from "../ratelimit";
 import { services } from "../services";
 import { relayData } from "../relay-data";
-import type { Sent } from "./core/address";
-import { AccountService, type AccountPort, type AddressPort, type Directory, type Entered, type IdentityPort, type OncePort } from "./core/service";
+import { type AppData, type Sent, AccountService, type AccountPort, type AddressPort, type Directory, type Entered, type IdentityPort, type OncePort } from "@sharedkit/kit/auth";
 import { parseAttestation, verifyAttestation } from "../attest";
 import { NotConfiguredError } from "../services";
 import { stagesOf } from "./deps";
 import { devMode, devTurnstile } from "./dev";
 import { cloudflareTurnstile } from "./turnstile";
+import { entitlementOf } from "./entitlements";
 
 const startLimit = new RateLimiter(10, 3_600_000);
 const signinLimit = new RateLimiter(30, 600_000);
@@ -25,6 +25,31 @@ const directory = (env: Cloudflare.Env): Directory => ({
   once: (name) => env.SPENT.get(env.SPENT.idFromName(name)) as unknown as OncePort,
 });
 
+// What another Worker's app exposes to a service binding for account export and deletion.
+// erase is retried after a failed delete, so it has to succeed for an account it already
+// erased or never knew; a throw there blocks the delete for good.
+export interface BoundAppData {
+  export(account: string): Promise<unknown>;
+  erase(account: string): Promise<unknown>;
+}
+
+const BOUND = /^APPDATA_([A-Z][A-Z0-9_]*)$/;
+
+// Every app bound as APPDATA_<APP> (named by the lower-cased app), then the relay's data, then the
+// account's entitlements. Deletion runs in this order, so an app that fails leaves the relay and the
+// entitlements as they were and a second try reports the same things; the relay reads the paid time
+// the entitlements still hold. A failing call rejects, so a deletion that an app could not finish is not reported as done.
+export function appData(env: Cloudflare.Env): Record<string, AppData> {
+  const data: Record<string, AppData> = {};
+  for (const [name, binding] of Object.entries(env)) {
+    const app = BOUND.exec(name)?.[1].toLowerCase();
+    if (app && app !== "relay" && app !== "entitlements" && binding) data[app] = { erase: (a) => (binding as BoundAppData).erase(a), export: (a) => (binding as BoundAppData).export(a) };
+  }
+  data.relay = relayData(env);
+  data.entitlements = { erase: (a) => entitlementOf(env, a).erase(), export: (a) => entitlementOf(env, a).export() };
+  return data;
+}
+
 // The account service on this Worker's Durable Objects. Other Lazy services in the Worker call
 // `session` to learn who a request is from.
 export const accountService = (env: Cloudflare.Env) =>
@@ -39,8 +64,18 @@ export const accountService = (env: Cloudflare.Env) =>
       nonceKey: env.ACCOUNT_KEY,
       stages: stagesOf(env),
     },
-    { relay: relayData(env) },
+    appData(env),
   );
+
+// An app that cannot answer export or erase right now is a reason to try again, not a finished request.
+async function retry(run: () => Promise<Response>): Promise<Response> {
+  try {
+    return await run();
+  } catch (e) {
+    console.error("app data call failed", e);
+    return fail("retry", 503, { "Retry-After": "60" });
+  }
+}
 
 const sentStatus = (sent: Sent | "bad-email"): Response =>
   sent === "sent" ? json({ sent: true }, 202)
@@ -115,12 +150,14 @@ export async function accountApi(req: Request, env: Cloudflare.Env, path: string
     if (!s) return fail("sign in", 401);
     if (route === "GET me") return json(await svc.me(s));
     if (route === "GET sessions") return json(await svc.sessions(s));
-    if (route === "GET export") return json(await svc.export(s));
+    if (route === "GET export") return retry(async () => json(await svc.export(s)));
     if (one) return (await svc.revoke(s, one[1])) ? new Response(null, { status: 204 }) : fail("no such session", 404);
     const body = await readJson(req);
     if (body?.confirm !== "delete") return fail('send {"confirm":"delete"}', 400);
-    const r = await svc.delete(s, body.password);
-    return r.ok ? json({ deleted: r.deleted }) : reauth(r.why);
+    return retry(async () => {
+      const r = await svc.delete(s, body.password);
+      return r.ok ? json({ deleted: r.deleted }) : reauth(r.why);
+    });
   }
   if (req.method !== "POST") return fail("method not allowed", 405);
 

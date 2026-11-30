@@ -7,8 +7,13 @@ pub enum Problem {
     NotPdf,
     /// The cross-reference data or an object is not where or what it should be.
     Damaged,
-    /// The file is encrypted; opening those is the crypt layer's job.
+    /// The file is encrypted and the reader was given no way to open it.
     Encrypted,
+    /// The file is encrypted and the password does not open it.
+    PasswordRequired,
+    /// The file's permissions bind the reader, and the password it was opened with does not give the right to change
+    /// its encryption.
+    PermissionDenied,
     /// The file uses something this reader does not handle.
     Unsupported,
 }
@@ -58,6 +63,8 @@ impl fmt::Display for Problem {
             Problem::NotPdf => "NotPdf",
             Problem::Damaged => "Damaged",
             Problem::Encrypted => "Encrypted",
+            Problem::PasswordRequired => "PasswordRequired",
+            Problem::PermissionDenied => "PermissionDenied",
             Problem::Unsupported => "Unsupported",
         })
     }

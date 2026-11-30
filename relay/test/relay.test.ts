@@ -520,7 +520,7 @@ describe("relay", () => {
     await groupStub(group).record(WEEKLY_CAP);
     expect((await ask(h.room, "role=guest", group)).status).toBe(402);
     useServices({ verifier: { verify: async () => ({ until: Date.now() + 86_400_000, purchase: "p" }) } });
-    await (await quotaOf(group)).buy("apple", "receipt", "account");
+    await (await quotaOf(group)).buy("apple", "receipt");
     const [guest, side] = await stream(h);
     guest.ws.send(new Uint8Array(100));
     await side.until(100);

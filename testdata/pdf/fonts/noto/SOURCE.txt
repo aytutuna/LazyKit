@@ -1,0 +1,14 @@
+Fetched on 2026-11-29 from the main branch of https://github.com/notofonts/notofonts.github.io at commit
+e785e59e4275d8f69cdb745a2c45a1d02fd50414 (2026-11-29), fonts/<Name>/hinted/ttf/<Name>-Regular.ttf, unmodified; each OFL
+file is the OFL.txt of the font's own repository (github.com/notofonts/<script>) on that date.
+
+Font versions (name table):
+NotoSansArabic     2.013
+NotoSansBengali    3.011
+NotoSansDevanagari 2.007
+NotoSansHebrew     3.001
+NotoSansMongolian  3.103
+NotoSansNKo        2.004
+NotoSansSyriac     3.000
+NotoSansTamil      2.004
+NotoSansThai       2.002

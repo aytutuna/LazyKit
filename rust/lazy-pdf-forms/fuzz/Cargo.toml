@@ -1,0 +1,47 @@
+[package]
+name = "lazy-pdf-forms-fuzz"
+version = "0.0.0"
+edition = "2024"
+license-file = "../../../LICENSE"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+
+[dependencies.lazy-pdf-annots]
+path = "../../lazy-pdf-annots"
+
+[dependencies.lazy-pdf-fonts]
+path = "../../lazy-pdf-fonts"
+
+[dependencies.lazy-pdf-forms]
+path = ".."
+
+[dependencies.lazy-pdf-syntax]
+path = "../../lazy-pdf-syntax"
+
+[[bin]]
+name = "form"
+path = "fuzz_targets/form.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "xml"
+path = "fuzz_targets/xml.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "script"
+path = "fuzz_targets/script.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

@@ -1,6 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { AccountCore, type AccountState, type Store } from "./core/account";
-import { AddressCore, type AddressState } from "./core/address";
+import { AccountCore, type AccountState, type Store, AddressCore, type AddressState } from "@sharedkit/kit/auth";
 import { depsOf } from "./deps";
 
 export const durableStore = <T>(ctx: DurableObjectState): Store<T> => ({
@@ -87,6 +86,10 @@ export class Account extends DurableObject<Cloudflare.Env> {
 
   setEmail(...a: Parameters<AccountCore["setEmail"]>) {
     return this.core.setEmail(...a);
+  }
+
+  revokeAll() {
+    return this.core.revokeAll();
   }
 
   me() {
@@ -219,6 +222,10 @@ export class Budget extends DurableObject<Cloudflare.Env> {
 
 // A value that may be used once, until the time it would have lapsed anyway.
 export class Spent extends DurableObject<Cloudflare.Env> {
+  async has(): Promise<boolean> {
+    return (await this.ctx.storage.get("s")) !== undefined;
+  }
+
   async take(until: number): Promise<boolean> {
     if ((await this.ctx.storage.get("s")) !== undefined) return false;
     await this.ctx.storage.put("s", until);

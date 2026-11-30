@@ -1,27 +1,18 @@
 mod common;
 
 use common::fixtures::{edit, make_save_fixture};
-use common::open;
 use common::pdf::{TestPdf, object_stream_file};
-use common::{escape, golden, latin};
-use lazy_pdf_syntax::{Dict, Document, Number, Object, ReadError, Rect, SaveOptions};
+use common::{escape, golden, latin, open_encrypted};
+use lazy_pdf_syntax::{Dict, Number, Object, ReadError, Rect, SaveOptions};
 
-// The reference engines' document golden file, minus the files they encrypt: those need the crypt layer, and their
-// blocks are left out of the comparison. One line of input is "<op> <name> [<how>]": a file built by both sides
+// The reference engines' document golden file. One line of input is "<op> <name> [<how>]": a file built by both sides
 // (the names in make), read, repaired, updated or rewritten, and what came of it, in text.
 const EXACT: [&str; 3] = ["table", "stream", "hybrid"];
-
-// A line whose file is one of the encrypted ones (aes128, aes256, aes256objects).
-fn encrypted(line: &str) -> bool {
-    line.split(' ')
-        .nth(1)
-        .is_some_and(|name| name.starts_with("aes"))
-}
 
 fn run(input: &str) -> String {
     let mut output = String::new();
     for line in input.split('\n') {
-        if line.is_empty() || line.starts_with("# ") || encrypted(line) {
+        if line.is_empty() || line.starts_with("# ") {
             continue;
         }
         let words: Vec<&str> = line.split(' ').collect();
@@ -38,7 +29,7 @@ fn op(op: &str, name: &str, how: Option<&str>) -> Vec<String> {
         "open" => describe(make(name), !packed(name)),
         "incremental" => {
             let original = make(name);
-            let mut document = open(original.clone());
+            let mut document = open_encrypted(original.clone()).unwrap();
             edit(&mut document);
             let saved = document.save_incremental().unwrap();
             if EXACT.contains(&name) {
@@ -48,12 +39,14 @@ fn op(op: &str, name: &str, how: Option<&str>) -> Vec<String> {
             }
         }
         "rewrite" => {
-            let mut document = open(make(name));
+            let mut document = open_encrypted(make(name)).unwrap();
             let saved = document
                 .save_rewrite(&SaveOptions {
                     use_object_streams: how == Some("packed"),
                     document_id: None,
+                    security: document.security().cloned(),
                 })
+                .unwrap()
                 .bytes;
             if EXACT.contains(&name) && how == Some("plain") {
                 lines(&saved)
@@ -111,7 +104,7 @@ fn yes(value: bool) -> &'static str {
 }
 
 fn describe(file: Vec<u8>, layout: bool) -> Vec<String> {
-    let mut document = match Document::open(file, Box::new(common::TestFilters)) {
+    let mut document = match open_encrypted(file) {
         Ok(document) => document,
         Err(e) => return vec![error(&e)],
     };
@@ -121,9 +114,15 @@ fn describe(file: Vec<u8>, layout: bool) -> Vec<String> {
     });
     let version = document.version();
     lines.push(if layout {
-        format!("version {version} encrypted no id {id}")
+        format!(
+            "version {version} encrypted {} id {id}",
+            yes(document.is_encrypted())
+        )
     } else {
-        format!("version {version} encrypted no")
+        format!(
+            "version {version} encrypted {}",
+            yes(document.is_encrypted())
+        )
     });
     let pdfa = match document.pdfa_part() {
         Some(part) => format!("{part}{}", document.pdfa_conformance().unwrap_or_default()),
@@ -187,6 +186,13 @@ fn describe(file: Vec<u8>, layout: bool) -> Vec<String> {
         };
         let generation = document.generation_of(number);
         let value = document.get(number).unwrap();
+        // The salts and keys of a new handler are random.
+        if number == document.encrypt_number() {
+            lines.push(format!(
+                "obj {number} gen {generation}{entry} encryption dictionary"
+            ));
+            continue;
+        }
         match &*value {
             Object::Stream(stream) => {
                 let xref = document.name_of(&stream.dict, "Type").as_deref() == Some(b"XRef");
@@ -232,7 +238,9 @@ fn boxed(rect: &Rect) -> String {
 /// The file a name stands for.
 fn make(name: &str) -> Vec<u8> {
     match name {
-        "table" | "stream" | "hybrid" | "objects" => make_save_fixture(name),
+        "table" | "stream" | "hybrid" | "objects" | "aes128" | "aes256" | "aes256objects" => {
+            make_save_fixture(name)
+        }
         "simple2" => TestPdf::simple(2),
         "junk-before" => [latin("junk before\r\n"), TestPdf::simple(2)].concat(),
         "header-late" => [vec![0; 2000], TestPdf::simple(2)].concat(),
@@ -359,19 +367,7 @@ fn make(name: &str) -> Vec<u8> {
 #[test]
 fn document_output_is_the_golden_file() {
     let actual = run(&golden("document/document-input.txt"));
-    let expected: String = golden("document/document-output.txt")
-        .split_inclusive('\n')
-        .fold((String::new(), true), |(mut kept, keep), line| {
-            let keep = match line.strip_prefix("> ") {
-                Some(command) => !encrypted(command),
-                None => keep,
-            };
-            if keep {
-                kept.push_str(line);
-            }
-            (kept, keep)
-        })
-        .0;
+    let expected = golden("document/document-output.txt");
     for (n, (a, e)) in actual.lines().zip(expected.lines()).enumerate() {
         assert_eq!(a, e, "line {}", n + 1);
     }
@@ -389,7 +385,7 @@ fn write_fuzz_seeds() {
     let input = golden("document/document-input.txt");
     let mut names: Vec<&str> = input
         .lines()
-        .filter(|l| !l.is_empty() && !l.starts_with("# ") && !encrypted(l))
+        .filter(|l| !l.is_empty() && !l.starts_with("# "))
         .filter_map(|l| l.split(' ').nth(1))
         .collect();
     names.sort();

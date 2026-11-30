@@ -1,0 +1,18 @@
+[package]
+name = "lazy-pdf-forms"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+lazy-pdf-syntax = { path = "../lazy-pdf-syntax" }
+lazy-pdf-fonts = { path = "../lazy-pdf-fonts" }
+lazy-pdf-annots = { path = "../lazy-pdf-annots" }
+lazy-pdf-embed = { path = "../lazy-pdf-embed" }
+
+[dev-dependencies]
+lazy-pdf-filters = { path = "../lazy-pdf-filters" }
+lazy-pdf-crypt = { path = "../lazy-pdf-crypt" }
+lazy-pdf-text = { path = "../lazy-pdf-text" }
