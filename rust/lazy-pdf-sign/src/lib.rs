@@ -10,6 +10,8 @@ pub mod cms;
 pub mod dss;
 pub mod error;
 pub mod gate;
+#[cfg(feature = "http")]
+pub mod http;
 pub mod jobs;
 pub mod keys;
 pub mod perms;

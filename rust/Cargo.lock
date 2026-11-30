@@ -1402,6 +1402,7 @@ dependencies = [
  "ecdsa",
  "getrandom 0.4.3",
  "hmac",
+ "httparse",
  "lazy-pdf-annots",
  "lazy-pdf-crypt",
  "lazy-pdf-embed",
@@ -1413,10 +1414,14 @@ dependencies = [
  "p384",
  "pbkdf2",
  "rand_core 0.6.4",
+ "rcgen",
  "rsa",
+ "rustls",
+ "rustls-platform-verifier",
  "sha1 0.10.7",
  "sha2 0.10.9",
  "subtle",
+ "webpki-roots",
 ]
 
 [[package]]

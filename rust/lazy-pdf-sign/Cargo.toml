@@ -32,4 +32,23 @@ cbc01 = { package = "cbc", version = "0.1", features = ["alloc", "block-padding"
 rand_core = { version = "0.6", features = ["getrandom", "std"] }
 subtle = "2"
 
+httparse = { version = "1", optional = true }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std", "tls12"], optional = true }
+
+# Apple and Windows judge a server's certificate through the system. Android does not: its user-installed certificate
+# authorities (device management, interception tools) would be trusted, so Mozilla's roots, bundled at a pinned version,
+# judge it there.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+rustls-platform-verifier = { version = "0.7", optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+webpki-roots = { version = "=1.0.12", optional = true }
+
+[features]
+default = ["http"]
+# A transport for time stamps, OCSP, CRLs and issuer certificates over HTTP and HTTPS (rustls on aws-lc-rs). The app passes it
+# to the calls that may contact a server; nothing here ever uses it on its own.
+http = ["dep:httparse", "dep:rustls", "dep:rustls-platform-verifier", "dep:webpki-roots"]
+
 [dev-dependencies]
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
