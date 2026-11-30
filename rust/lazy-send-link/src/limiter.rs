@@ -1,5 +1,5 @@
 //! Per-address limits on requests and on failed secrets or tokens.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use std::collections::{HashMap, VecDeque};
 use std::net::IpAddr;

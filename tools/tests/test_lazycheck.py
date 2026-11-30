@@ -38,7 +38,7 @@ class RuleTests(unittest.TestCase):
         self.red({"LICENSE": "Copyright (c) 2026 Aytu. All rights reserved.\n"}, "licence")
         self.red({}, "licence")
         self.green({"LICENSE": GOOD_LICENSE}, "licence")
-        self.red({"LICENSE": "Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)\nPolyForm Noncommercial License 1.0.0"}, "licence")
+        self.red({"LICENSE": "Copyright (c) 2026 Alazy Inc. All rights reserved.\nPolyForm Noncommercial License 1.0.0"}, "licence")
         self.red({"LICENSE": GOOD_LICENSE + "PolyForm Noncommercial License 1.0.0\n"}, "licence")
         self.red({"LICENSE": "Copyright (c) 2026 ALAZY INC. All rights reserved.\n"}, "licence")
         self.red({"LICENSE": GOOD_LICENSE.replace("Alazy Inc.", "Alazy Corp")}, "licence")

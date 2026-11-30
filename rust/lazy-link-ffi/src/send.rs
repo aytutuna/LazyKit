@@ -1,7 +1,7 @@
 //! Lazy Send's link for Swift, Kotlin and C#: the host a computer or a phone runs while its app is
 //! open, and the guest side that pairs, sends and collects. The app brings what only the platform
 //! knows through [`SendPlatform`] and hears what happens through [`SendHostEvents`].
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use async_trait::async_trait;
 use lazy_send_link::client::LinkError as InnerError;

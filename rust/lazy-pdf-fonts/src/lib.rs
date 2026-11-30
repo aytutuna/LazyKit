@@ -1,5 +1,5 @@
 //! PDF fonts: font programs (TrueType, CFF, Type 1), their tables and CMaps, and the subsetter.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 mod bytes;
 mod cff;

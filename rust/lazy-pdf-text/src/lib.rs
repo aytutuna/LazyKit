@@ -13,7 +13,7 @@
 //! - `is_right_to_left` looks at the first 256 characters, where the reference takes 256 grapheme clusters.
 //! - A bidi line cut inside a surrogate pair takes the whole pair.
 //!
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 mod bidi;
 mod bidi_tables;

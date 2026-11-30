@@ -9,7 +9,7 @@
 //! - An indirect /ID in an encrypted file reads back garbled through `Document::id()`; saves use the string the key
 //!   was made with.
 //!
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 mod ciphers;
 /// The password and key algorithms. They expect the lengths [`Standard::open`] has checked (/O and /U of 32 bytes, 48 for

@@ -2,7 +2,7 @@
 //! is a connection of its own, as the host closes after each answer. A client made without a pin
 //! trusts what it meets and keeps the fingerprint in `seen`; it is only for the first contact of a
 //! pairing by short code, and the fingerprint it saw becomes the pin of every client after it.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use crate::proto::{self, ErrorBody, ItemRequest, ItemState};
 use lazy_link::tls::{Seen, connect_tcp, first_contact_config, pinned_config};

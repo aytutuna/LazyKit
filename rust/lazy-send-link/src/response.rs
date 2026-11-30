@@ -1,5 +1,5 @@
 //! What the router answers with: a status, headers and a body held in memory or read from a file.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use crate::proto::{ErrorBody, JSON_CONTENT_TYPE};
 use serde::Serialize;

@@ -17,7 +17,7 @@
 //!   reference breaks between any two characters. Thai is broken at spaces and clusters only, with no dictionary.
 //! - An OpenType font with CFF outlines is embedded whole; there is no CFF subsetter. TrueType fonts are cut down.
 //!
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 mod draw;
 mod embedder;

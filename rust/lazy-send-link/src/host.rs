@@ -1,6 +1,6 @@
 //! The host: the server, the pairing window and the stores behind them. A computer is a host
 //! for phones and for other computers; a phone hosts while its app is open.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use crate::identity::{Identity, IdentityError};
 use crate::inbox::{FreeSpace, Inbox, InboxConfig, LocalOffset, ReceivedFile};

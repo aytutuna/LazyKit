@@ -1,5 +1,5 @@
 //! File names that are safe on every platform, and the dates the link carries.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use sha2::{Digest, Sha256};
 use std::io::Read;

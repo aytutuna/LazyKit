@@ -1,6 +1,6 @@
 //! A request's body as the router reads it: after the head, with the bytes that came with it,
 //! idle limits between reads and `100 Continue` sent when the first byte is asked for.
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use crate::http::CONTINUE_RESPONSE;
 use std::io;
