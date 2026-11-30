@@ -480,3 +480,19 @@ fn a_time_stamp_answer_without_the_nonce_that_was_sent_is_refused() {
     let mut doc = open(common::plain());
     assert!(add_document_timestamp(&mut doc, &settings).is_err());
 }
+
+#[test]
+fn text_that_looks_like_the_placeholders_in_another_object_does_not_take_their_place() {
+    use lazy_pdf_sign::asn1;
+    let _ = asn1::null();
+    let decoy = format!("<</Type /Page /Parent 2 0 R /Decoy ({}) /Decoy2 <{}>>>", "[0 0000000000 0000000000 0000000000]", "0".repeat(2 * 4096 + 2 * 200));
+    let mut pdf = TestPdf::new();
+    pdf.obj(1, "<</Type /Catalog /Pages 2 0 R>>");
+    pdf.obj(2, "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>");
+    pdf.obj(3, &decoy);
+    let id = pki::self_signed("Ada", pki::rsa_key(1));
+    let signed = sign(pdf.finish(), &SignRequest::new(&id.certificate, &id.key, SIGNING));
+    let r = &verify(&signed, &options_for(&id.certificate)).unwrap()[0];
+    assert_eq!(r.verdict, Verdict::Valid, "{:?}", r.problems);
+    assert!(String::from_utf8_lossy(&signed).contains("/Decoy ([0 0000000000 0000000000 0000000000])"));
+}
