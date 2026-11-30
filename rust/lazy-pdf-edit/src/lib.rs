@@ -16,7 +16,7 @@
 //!   paths are not ported; a whole TrueType font in the file takes no characters it has not used (the new text goes in
 //!   a stand-in font instead). A page of more than 200,000 operations or 16 MB of content is not edited.
 //!
-//! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
+//! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 pub mod cover;
 pub mod editor;
