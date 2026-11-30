@@ -160,6 +160,48 @@ fn rotate(file: &[u8]) -> Vec<u8> {
     doc.save_incremental().unwrap()
 }
 
+fn add_info(file: &[u8], entries: &[(&str, &str)]) -> Vec<u8> {
+    let mut doc = open(file.to_vec());
+    let mut info = lazy_pdf_syntax::Dict::new();
+    for (k, v) in entries {
+        info.insert(
+            k,
+            Object::String(lazy_pdf_syntax::PdfString {
+                bytes: v.as_bytes().to_vec(),
+                hex: false,
+            }),
+        );
+    }
+    let reference = doc.add(Object::Dict(info)).unwrap();
+    doc.trailer_mut().insert("Info", Object::Ref(reference));
+    doc.save_incremental().unwrap()
+}
+
+fn drop_first_annotation(file: &[u8]) -> Vec<u8> {
+    let mut doc = open(file.to_vec());
+    let page = doc.pages()[0].reference.number;
+    lazy_pdf_annots::util::edit(&mut doc, page, |d| {
+        if let Some(Object::Array(items)) = d.get("Annots").cloned() {
+            d.insert("Annots", Object::Array(items[1..].to_vec()));
+        }
+    });
+    doc.save_incremental().unwrap()
+}
+
+fn add_contents(file: &[u8]) -> Vec<u8> {
+    let mut doc = open(file.to_vec());
+    let page = doc.pages()[0].reference.number;
+    let stream = lazy_pdf_syntax::Stream::in_memory(
+        lazy_pdf_syntax::Dict::new(),
+        b"q 0 0 10 10 re f Q".to_vec(),
+    );
+    let reference = doc.add(Object::Stream(stream)).unwrap();
+    lazy_pdf_annots::util::edit(&mut doc, page, |d| {
+        d.insert("Contents", Object::Ref(reference))
+    });
+    doc.save_incremental().unwrap()
+}
+
 /// Writes the files this engine makes into the directory: not part of the tests, run to make the vectors again.
 #[test]
 fn write_the_vectors_when_asked() {
@@ -343,6 +385,33 @@ fn write_the_changed_copies_when_asked() {
             &format!("{prefix}-formfill-then-rotate.pdf"),
             &rotate(&formfill),
         );
+        save(
+            &format!("{prefix}-formfill-then-info.pdf"),
+            &add_info(&formfill, &[("Title", "Changed")]),
+        );
+        save(
+            &format!("{prefix}-formfill-then-info-dates.pdf"),
+            &add_info(
+                &formfill,
+                &[("ModDate", "D:20260305000000Z"), ("Producer", "Other")],
+            ),
+        );
+        save(
+            &format!("{prefix}-formfill-then-drop-annotation.pdf"),
+            &drop_first_annotation(&formfill),
+        );
+        save(
+            &format!("{prefix}-formfill-then-contents.pdf"),
+            &add_contents(&formfill),
+        );
+        let rsa_id = rsa_identity();
+        save(
+            &format!("{prefix}-formfill-then-sign.pdf"),
+            &sign(
+                formfill.clone(),
+                &SignRequest::new(&rsa_id.certificate, &rsa_id.key, SIGNING + 600),
+            ),
+        );
         let annotate_level = read(&format!("{prefix}-form-certified-annotate.pdf"));
         save(
             &format!("{prefix}-annotate-then-annotate.pdf"),
@@ -353,6 +422,14 @@ fn write_the_changed_copies_when_asked() {
             &fill(&annotate_level, "city", "Rome"),
         );
         let none = read(&format!("{prefix}-form-certified-nochanges.pdf"));
+        save(
+            &format!("{prefix}-nochanges-then-info-dates.pdf"),
+            &add_info(&none, &[("ModDate", "D:20260305000000Z")]),
+        );
+        save(
+            &format!("{prefix}-nochanges-then-info.pdf"),
+            &add_info(&none, &[("Title", "Changed")]),
+        );
         save(
             &format!("{prefix}-nochanges-then-fill-city.pdf"),
             &fill(&none, "city", "Rome"),
@@ -367,6 +444,25 @@ fn write_the_changed_copies_when_asked() {
             &fill(&lock, "name", "Oslo"),
         );
         let field = read(&format!("{prefix}-form-field.pdf"));
+        save(
+            &format!("{prefix}-approval-then-info-dates.pdf"),
+            &add_info(
+                &field,
+                &[("ModDate", "D:20260305000000Z"), ("Producer", "x")],
+            ),
+        );
+        save(
+            &format!("{prefix}-approval-then-info.pdf"),
+            &add_info(&field, &[("Title", "Changed")]),
+        );
+        save(
+            &format!("{prefix}-approval-then-drop-annotation.pdf"),
+            &drop_first_annotation(&field),
+        );
+        save(
+            &format!("{prefix}-approval-then-contents.pdf"),
+            &add_contents(&field),
+        );
         save(
             &format!("{prefix}-approval-then-fill-city.pdf"),
             &fill(&field, "city", "Rome"),
