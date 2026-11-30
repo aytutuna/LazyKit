@@ -3,7 +3,6 @@
 //! security handler of an encrypted file through [`SecurityOpener`].
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
-
 mod bytes;
 mod document;
 mod error;
