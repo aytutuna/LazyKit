@@ -235,7 +235,12 @@ impl CmsSignature {
             s.take()?;
         }
         let signers = s.take_if(asn1::SET)?;
-        let signer = signers.children().take_if(asn1::SEQUENCE)?;
+        let mut list = signers.children();
+        let signer = list.take_if(asn1::SEQUENCE)?;
+        // One signer, never the first of several read as if it were the only one.
+        if !list.at_end() {
+            return None;
+        }
         result.read_signer(signer)?;
         Some(result)
     }
@@ -277,6 +282,22 @@ impl CmsSignature {
         Some(())
     }
 
+    /// The content is plain data both in the encapsulated content info and in the signed content-type attribute, as a PDF
+    /// signature's is (RFC 5652 11.1).
+    pub fn content_is_data(&self) -> bool {
+        if self.content_type != oids::DATA {
+            return false;
+        }
+        match self.attribute(oids::CONTENT_TYPE) {
+            Some(values) => {
+                values.len() == 1
+                    && asn1::parse_one(&values[0]).and_then(|t| t.oid()).as_deref()
+                        == Some(oids::DATA)
+            }
+            None => self.signed_attributes.is_none(),
+        }
+    }
+
     pub fn attribute(&self, oid: &str) -> Option<&Vec<Vec<u8>>> {
         self.attributes.iter().find(|a| a.0 == oid).map(|a| &a.1)
     }
@@ -311,8 +332,9 @@ impl CmsSignature {
             let Some(values) = self.attribute(oid) else {
                 continue;
             };
+            // The attribute binds the signature to one certificate: none or two of them bind it to nothing.
             if values.len() != 1 {
-                return true;
+                return false;
             }
             let ok = (|| {
                 let attr = asn1::parse_one(&values[0])?;

@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 
+pub mod forge;
 pub mod pdf;
 pub mod pki;
 pub mod services;

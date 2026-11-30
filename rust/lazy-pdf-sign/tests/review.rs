@@ -368,3 +368,98 @@ mod lta {
         );
     }
 }
+
+mod cms_shape {
+    use super::*;
+    use common::forge::{Forge, forge};
+    use lazy_pdf_sign::alg::oids;
+    use lazy_pdf_sign::types::Problem;
+
+    fn signed() -> (Vec<u8>, lazy_pdf_sign::keys::Identity) {
+        let id = pki::self_signed("Forger", pki::rsa_key(3));
+        (
+            sign(
+                common::plain(),
+                &SignRequest::new(&id.certificate, &id.key, SIGNING),
+            ),
+            id,
+        )
+    }
+
+    fn verdict(file: &[u8], id: &lazy_pdf_sign::keys::Identity) -> (Verdict, Vec<Problem>) {
+        let r = &verify(file, &options_for(&id.certificate)).unwrap()[0];
+        (r.verdict, r.problems.clone())
+    }
+
+    #[test]
+    fn a_forgery_with_nothing_wrong_checks_so_the_others_prove_something() {
+        let (file, id) = signed();
+        assert_eq!(
+            verdict(&forge(&file, &id, &Forge::default()), &id).0,
+            Verdict::Valid
+        );
+    }
+
+    #[test]
+    fn the_content_must_be_data_in_both_places() {
+        let (file, id) = signed();
+        let attribute = forge(
+            &file,
+            &id,
+            &Forge {
+                attribute_content_type: oids::SIGNED_DATA,
+                ..Forge::default()
+            },
+        );
+        assert_eq!(verdict(&attribute, &id).0, Verdict::Broken);
+        let encapsulated = forge(
+            &file,
+            &id,
+            &Forge {
+                econtent_type: oids::TST_INFO,
+                ..Forge::default()
+            },
+        );
+        assert_eq!(verdict(&encapsulated, &id).0, Verdict::Broken);
+    }
+
+    #[test]
+    fn a_signature_naming_its_certificate_twice_binds_to_none() {
+        let (file, id) = signed();
+        assert_eq!(
+            verdict(
+                &forge(
+                    &file,
+                    &id,
+                    &Forge {
+                        ess_values: 2,
+                        ..Forge::default()
+                    }
+                ),
+                &id
+            )
+            .0,
+            Verdict::Broken
+        );
+    }
+
+    #[test]
+    fn several_signers_are_refused_not_read_as_the_first() {
+        let (file, id) = signed();
+        assert_eq!(
+            verdict(
+                &forge(
+                    &file,
+                    &id,
+                    &Forge {
+                        signers: 2,
+                        ..Forge::default()
+                    }
+                ),
+                &id
+            )
+            .0,
+            Verdict::Broken
+        );
+    }
+}

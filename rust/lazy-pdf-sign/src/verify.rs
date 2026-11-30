@@ -178,7 +178,7 @@ impl<'a, 'o> Checker<'a, 'o> {
         let Some(signer) = cms.find_signer().cloned() else {
             return fail(report, Verdict::Unknown, Problem::NoCertificate);
         };
-        if !cms.signing_certificate_matches(&signer) {
+        if !cms.content_is_data() || !cms.signing_certificate_matches(&signer) {
             return fail(report, Verdict::Broken, Problem::BadSignature);
         }
 

@@ -207,7 +207,10 @@ fn seed_values_decide_the_reason_the_digest_and_the_certification() {
 
     let mdp = seeded("<</MDP <</P 2>>>>");
     // A hidden entry in the field does not make the signature certify the file unless the caller agrees.
-    assert_eq!(try_sign(mdp.clone(), &request).err(), Some(SignError::SeedCertifies(2)));
+    assert_eq!(
+        try_sign(mdp.clone(), &request).err(),
+        Some(SignError::SeedCertifies(2))
+    );
     request.accept_seed_certification = true;
     let signed = try_sign(mdp, &request).unwrap();
     request.accept_seed_certification = false;
