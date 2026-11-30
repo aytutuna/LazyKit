@@ -120,6 +120,16 @@ pub fn check(encoded: &[u8], extra: &[Certificate]) -> Option<Token> {
             false
         }
     })?;
+    // RFC 3161 2.3: the authority's certificate holds a critical extended key usage with the time stamping purpose alone,
+    // and is valid at the time of the token.
+    let purposes = signer.extended_key_usage().flatten()?;
+    if purposes != [oids::TIME_STAMPING]
+        || !signer.extended_key_usage_critical()
+        || time < signer.not_before()
+        || time > signer.not_after()
+    {
+        return None;
+    }
     // The signed content is the TSTInfo itself.
     let result = cms::check(&cms, signer, &|h| h.digest(&content));
     if result != CmsCheck::Ok || !cms.signing_certificate_matches(signer) {

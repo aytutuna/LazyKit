@@ -188,6 +188,11 @@ impl Certificate {
         Some(Some(out))
     }
 
+    /// Whether the extended key usage extension is marked critical.
+    pub fn extended_key_usage_critical(&self) -> bool {
+        self.extension("2.5.29.37").is_some_and(|e| e.1)
+    }
+
     /// (is a CA, path length limit); none when the extension is damaged.
     pub fn basic_constraints(&self) -> Option<(bool, Option<u32>)> {
         let Some(e) = self.extension("2.5.29.19") else {

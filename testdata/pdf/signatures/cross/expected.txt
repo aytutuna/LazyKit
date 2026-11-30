@@ -1,0 +1,230 @@
+cs-annotate-then-annotate.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=3 whole=False field=Approval name=Ada Lovelace reason= changes=[Comment:allowed]
+cs-annotate-then-annotate.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=3 whole=False field=Approval name=Ada Lovelace reason= changes=[Comment:allowed]
+cs-annotate-then-fill-city.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=3 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:allowed]
+cs-annotate-then-fill-city.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=3 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:allowed]
+cs-approval-then-annotate.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning,UntrustedSigner] level=B cert=0 whole=False field=Approval name=Ada Lovelace reason=I approve changes=[Comment:denied]
+cs-approval-then-annotate.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning] level=B cert=0 whole=False field=Approval name=Ada Lovelace reason=I approve changes=[Comment:denied]
+cs-approval-then-fill-city.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning,UntrustedSigner] level=B cert=0 whole=False field=Approval name=Ada Lovelace reason=I approve changes=[FormFill:denied]
+cs-approval-then-fill-city.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning] level=B cert=0 whole=False field=Approval name=Ada Lovelace reason=I approve changes=[FormFill:denied]
+cs-cut-short.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Broken problems=[BadByteRange] level=None cert=0 whole=False field= name=Ada Lovelace reason= changes=[]
+cs-cut-short.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Broken problems=[BadByteRange] level=None cert=0 whole=False field= name=Ada Lovelace reason= changes=[]
+cs-ec-cades-sha256.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=0 whole=True field=Signature1 name=Grace Hopper reason= changes=[]
+cs-ec-cades-sha256.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=0 whole=True field=Signature1 name=Grace Hopper reason= changes=[]
+cs-ec-pkcs7-sha512.pdf untrusted count=1
+  #0 kind=Approval sub=adbe.pkcs7.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=None cert=0 whole=True field=Signature1 name=Grace Hopper reason= changes=[]
+cs-ec-pkcs7-sha512.pdf trusted count=1
+  #0 kind=Approval sub=adbe.pkcs7.detached verdict=Valid problems=[] level=None cert=0 whole=True field=Signature1 name=Grace Hopper reason= changes=[]
+cs-flipped-byte.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Broken problems=[DigestMismatch] level=None cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+cs-flipped-byte.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Broken problems=[DigestMismatch] level=None cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+cs-form-certified-annotate.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=3 whole=True field=Approval name=Ada Lovelace reason= changes=[]
+cs-form-certified-annotate.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=3 whole=True field=Approval name=Ada Lovelace reason= changes=[]
+cs-form-certified-formfill.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=2 whole=True field=Approval name=Ada Lovelace reason=I approve changes=[]
+cs-form-certified-formfill.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=2 whole=True field=Approval name=Ada Lovelace reason=I approve changes=[]
+cs-form-certified-nochanges.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=1 whole=True field=Approval name=Ada Lovelace reason= changes=[]
+cs-form-certified-nochanges.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=1 whole=True field=Approval name=Ada Lovelace reason= changes=[]
+cs-form-field.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=0 whole=True field=Approval name=Ada Lovelace reason=I approve changes=[]
+cs-form-field.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=0 whole=True field=Approval name=Ada Lovelace reason=I approve changes=[]
+cs-form-lock-include-name.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=2 whole=True field=Approval name=Ada Lovelace reason= changes=[]
+cs-form-lock-include-name.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=2 whole=True field=Approval name=Ada Lovelace reason= changes=[]
+cs-formfill-then-annotate.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning,UntrustedSigner] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason=I approve changes=[Comment:denied]
+cs-formfill-then-annotate.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason=I approve changes=[Comment:denied]
+cs-formfill-then-fill-city.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason=I approve changes=[FormFill:allowed]
+cs-formfill-then-fill-city.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason=I approve changes=[FormFill:allowed]
+cs-formfill-then-fill-name.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason=I approve changes=[FormFill:allowed]
+cs-formfill-then-fill-name.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason=I approve changes=[FormFill:allowed]
+cs-formfill-then-rotate.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning,UntrustedSigner] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason=I approve changes=[PageStructure:denied]
+cs-formfill-then-rotate.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason=I approve changes=[PageStructure:denied]
+cs-junk-after.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning,UntrustedSigner] level=B cert=0 whole=False field=Signature1 name=Ada Lovelace reason= changes=[Unreadable:denied]
+cs-junk-after.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning] level=B cert=0 whole=False field=Signature1 name=Ada Lovelace reason= changes=[Unreadable:denied]
+cs-lock-then-fill-city.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:allowed]
+cs-lock-then-fill-city.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:allowed]
+cs-lock-then-fill-name.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning,UntrustedSigner] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:denied]
+cs-lock-then-fill-name.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:denied]
+cs-nochanges-then-fill-city.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning,UntrustedSigner] level=B cert=1 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:denied]
+cs-nochanges-then-fill-city.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning] level=B cert=1 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:denied]
+cs-rsa-cades-sha256.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+cs-rsa-cades-sha256.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+cs-rsa-cades-sha512.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+cs-rsa-cades-sha512.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+cs-rsa-pkcs7-sha384.pdf untrusted count=1
+  #0 kind=Approval sub=adbe.pkcs7.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=None cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+cs-rsa-pkcs7-sha384.pdf trusted count=1
+  #0 kind=Approval sub=adbe.pkcs7.detached verdict=Valid problems=[] level=None cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+cs-two-signatures.pdf untrusted count=2
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=0 whole=False field=Signature1 name=Ada Lovelace reason= changes=[Signature:allowed]
+  #1 kind=Approval sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=0 whole=True field=Signature2 name=Grace Hopper reason= changes=[]
+cs-two-signatures.pdf trusted count=2
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=0 whole=False field=Signature1 name=Ada Lovelace reason= changes=[Signature:allowed]
+  #1 kind=Approval sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=0 whole=True field=Signature2 name=Grace Hopper reason= changes=[]
+cs-visible.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=0 whole=True field=Signature1 name=Ada Lovelace reason=Checked changes=[]
+cs-visible.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=0 whole=True field=Signature1 name=Ada Lovelace reason=Checked changes=[]
+rs-annotate-then-annotate.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=3 whole=False field=Approval name=Ada Lovelace reason= changes=[Comment:allowed]
+rs-annotate-then-annotate.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=3 whole=False field=Approval name=Ada Lovelace reason= changes=[Comment:allowed]
+rs-annotate-then-fill-city.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=3 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:allowed]
+rs-annotate-then-fill-city.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=3 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:allowed]
+rs-approval-then-annotate.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning,UntrustedSigner] level=B cert=0 whole=False field=Approval name=Ada Lovelace reason=I approve changes=[Comment:denied]
+rs-approval-then-annotate.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning] level=B cert=0 whole=False field=Approval name=Ada Lovelace reason=I approve changes=[Comment:denied]
+rs-approval-then-fill-city.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning,UntrustedSigner] level=B cert=0 whole=False field=Approval name=Ada Lovelace reason=I approve changes=[FormFill:denied]
+rs-approval-then-fill-city.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning] level=B cert=0 whole=False field=Approval name=Ada Lovelace reason=I approve changes=[FormFill:denied]
+rs-cut-short.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Broken problems=[BadByteRange] level=None cert=0 whole=False field= name=Ada Lovelace reason= changes=[]
+rs-cut-short.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Broken problems=[BadByteRange] level=None cert=0 whole=False field= name=Ada Lovelace reason= changes=[]
+rs-ec-cades-sha256.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=0 whole=True field=Signature1 name=Grace Hopper reason= changes=[]
+rs-ec-cades-sha256.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=0 whole=True field=Signature1 name=Grace Hopper reason= changes=[]
+rs-ec-pkcs7-sha512.pdf untrusted count=1
+  #0 kind=Approval sub=adbe.pkcs7.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=None cert=0 whole=True field=Signature1 name=Grace Hopper reason= changes=[]
+rs-ec-pkcs7-sha512.pdf trusted count=1
+  #0 kind=Approval sub=adbe.pkcs7.detached verdict=Valid problems=[] level=None cert=0 whole=True field=Signature1 name=Grace Hopper reason= changes=[]
+rs-flipped-byte.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Broken problems=[DigestMismatch] level=None cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+rs-flipped-byte.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Broken problems=[DigestMismatch] level=None cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+rs-form-certified-annotate.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=3 whole=True field=Approval name=Ada Lovelace reason= changes=[]
+rs-form-certified-annotate.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=3 whole=True field=Approval name=Ada Lovelace reason= changes=[]
+rs-form-certified-formfill.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=2 whole=True field=Approval name=Ada Lovelace reason= changes=[]
+rs-form-certified-formfill.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=2 whole=True field=Approval name=Ada Lovelace reason= changes=[]
+rs-form-certified-nochanges.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=1 whole=True field=Approval name=Ada Lovelace reason= changes=[]
+rs-form-certified-nochanges.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=1 whole=True field=Approval name=Ada Lovelace reason= changes=[]
+rs-form-field.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=0 whole=True field=Approval name=Ada Lovelace reason=I approve changes=[]
+rs-form-field.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=0 whole=True field=Approval name=Ada Lovelace reason=I approve changes=[]
+rs-form-lock-include-name.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=2 whole=True field=Approval name=Ada Lovelace reason= changes=[]
+rs-form-lock-include-name.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=2 whole=True field=Approval name=Ada Lovelace reason= changes=[]
+rs-formfill-then-annotate.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning,UntrustedSigner] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason= changes=[Comment:denied]
+rs-formfill-then-annotate.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason= changes=[Comment:denied]
+rs-formfill-then-fill-city.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:allowed]
+rs-formfill-then-fill-city.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:allowed]
+rs-formfill-then-fill-name.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:allowed]
+rs-formfill-then-fill-name.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:allowed]
+rs-formfill-then-rotate.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning,UntrustedSigner] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason= changes=[PageStructure:denied]
+rs-formfill-then-rotate.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason= changes=[PageStructure:denied]
+rs-junk-after.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning,UntrustedSigner] level=B cert=0 whole=False field=Signature1 name=Ada Lovelace reason= changes=[Unreadable:denied]
+rs-junk-after.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning] level=B cert=0 whole=False field=Signature1 name=Ada Lovelace reason= changes=[Unreadable:denied]
+rs-lock-then-fill-city.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:allowed]
+rs-lock-then-fill-city.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:allowed]
+rs-lock-then-fill-name.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning,UntrustedSigner] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:denied]
+rs-lock-then-fill-name.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning] level=B cert=2 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:denied]
+rs-nochanges-then-fill-city.pdf untrusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning,UntrustedSigner] level=B cert=1 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:denied]
+rs-nochanges-then-fill-city.pdf trusted count=1
+  #0 kind=Certification sub=ETSI.CAdES.detached verdict=ChangedAfterSigning problems=[ChangedAfterSigning] level=B cert=1 whole=False field=Approval name=Ada Lovelace reason= changes=[FormFill:denied]
+rs-pki-lt.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[TimestampInvalid,UntrustedSigner] level=B cert=0 whole=False field=Signature1 name=Ada Lovelace reason= changes=[ValidationData:allowed]
+rs-pki-lt.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Valid problems=[] level=LT cert=0 whole=False field=Signature1 name=Ada Lovelace reason= changes=[ValidationData:allowed]
+rs-pki-lta.pdf untrusted count=2
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[TimestampInvalid,UntrustedSigner] level=B cert=0 whole=False field=Signature1 name=Ada Lovelace reason= changes=[Signature:allowed,ValidationData:allowed]
+  #1 kind=DocumentTimestamp sub=ETSI.RFC3161 verdict=ValidButUntrusted problems=[UntrustedSigner] level=None cert=0 whole=True field=Timestamp1 name= reason= changes=[]
+rs-pki-lta.pdf trusted count=2
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Valid problems=[] level=LTA cert=0 whole=False field=Signature1 name=Ada Lovelace reason= changes=[Signature:allowed,ValidationData:allowed]
+  #1 kind=DocumentTimestamp sub=ETSI.RFC3161 verdict=Valid problems=[] level=None cert=0 whole=True field=Timestamp1 name= reason= changes=[]
+rs-pki-t.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[TimestampInvalid,UntrustedSigner] level=B cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+rs-pki-t.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Valid problems=[] level=T cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+rs-rsa-cades-sha256.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+rs-rsa-cades-sha256.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+rs-rsa-cades-sha512.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+rs-rsa-cades-sha512.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+rs-rsa-pkcs7-sha384.pdf untrusted count=1
+  #0 kind=Approval sub=adbe.pkcs7.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=None cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+rs-rsa-pkcs7-sha384.pdf trusted count=1
+  #0 kind=Approval sub=adbe.pkcs7.detached verdict=Valid problems=[] level=None cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+rs-rsa-pss-cades-sha256.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+rs-rsa-pss-cades-sha256.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=0 whole=True field=Signature1 name=Ada Lovelace reason= changes=[]
+rs-two-signatures.pdf untrusted count=2
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=0 whole=False field=Signature1 name=Ada Lovelace reason= changes=[Signature:allowed]
+  #1 kind=Approval sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=0 whole=True field=Signature2 name=Grace Hopper reason= changes=[]
+rs-two-signatures.pdf trusted count=2
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=0 whole=False field=Signature1 name=Ada Lovelace reason= changes=[Signature:allowed]
+  #1 kind=Approval sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=0 whole=True field=Signature2 name=Grace Hopper reason= changes=[]
+rs-visible.pdf untrusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=ValidButUntrusted problems=[UntrustedSigner] level=B cert=0 whole=True field=Signature1 name=Ada Lovelace reason=Checked changes=[]
+rs-visible.pdf trusted count=1
+  #0 kind=Approval sub=ETSI.CAdES.detached verdict=Valid problems=[] level=B cert=0 whole=True field=Signature1 name=Ada Lovelace reason=Checked changes=[]

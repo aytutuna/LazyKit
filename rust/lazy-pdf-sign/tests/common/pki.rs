@@ -127,8 +127,15 @@ pub fn issue(issuer: Option<&Identity>, key: PrivateKey, spec: &Spec<'_>) -> Ide
     if !spec.eku.is_empty() {
         let list: Vec<Vec<u8>> = spec.eku.iter().map(|o| asn1::oid(o)).collect();
         let body = asn1::seq(&list.iter().map(Vec::as_slice).collect::<Vec<_>>());
+        // A time stamp authority's key usage has to be critical (RFC 3161 2.3).
+        let flag = if spec.eku == [oids::TIME_STAMPING] {
+            asn1::tlv(asn1::BOOLEAN, &[0xFF])
+        } else {
+            Vec::new()
+        };
         extensions.push(asn1::seq(&[
             &asn1::oid("2.5.29.37"),
+            &flag,
             &asn1::octet_string(&body),
         ]));
     }

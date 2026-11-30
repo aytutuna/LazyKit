@@ -26,9 +26,15 @@ fn signed_data(
     content: &[u8],
     extra: &[&Certificate],
 ) -> Vec<u8> {
-    let ess = asn1::seq(&[&asn1::seq(&[&asn1::seq(&[&asn1::octet_string(
-        &Hash::Sha256.digest(&id.certificate.der),
-    )])])]);
+    let issuer_serial = asn1::seq(&[
+        &asn1::seq(&[&asn1::tlv(0xA4, id.certificate.issuer_der())]),
+        &asn1::tlv(asn1::INTEGER, id.certificate.serial()),
+    ]);
+    let cert_id = asn1::seq(&[
+        &asn1::octet_string(&Hash::Sha256.digest(&id.certificate.der)),
+        &issuer_serial,
+    ]);
+    let ess = asn1::seq(&[&asn1::seq(&[&cert_id])]);
     let attrs = vec![
         attribute(oids::CONTENT_TYPE, &asn1::oid(content_type)),
         attribute(
