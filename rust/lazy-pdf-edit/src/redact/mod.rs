@@ -20,6 +20,12 @@
 //! redacted one and cannot be followed is `NotFollowed`; and any removed words still in the written file, or any text
 //! still in a mark, make the call fail with `Residual`. Nothing is returned on failure and the document is untouched.
 //!
+//! Glyph removal is geometric: a glyph goes when any of its ink (the outline of the embedded program, composites
+//! resolved; the font's /FontBBox where the program gives none; a page with neither is refused) or its advance box meets
+//! a mark. The sweep of metadata and other strings is not: it looks for the phrases the text layer reads under the
+//! marks, so a font whose ToUnicode lies, or a phrase of fewer than three characters, is not found in the document
+//! information, XMP, bookmarks, tags or other strings. `RedactReport::swept_by_text_layer` says so on every result.
+//!
 //! Differences from the reference engine:
 //! - A page that is not understood is refused. The reference turns it into a picture of itself when the app gives it a
 //!   renderer; there is none here, and `FlattenMarkedPages` is not offered.
@@ -201,6 +207,10 @@ pub struct RedactReport {
     /// Places outside the page content that held removed text, and whether they were changed.
     pub findings: Vec<Finding>,
     pub signatures_removed: usize,
+    /// Always true: the search of metadata and strings for removed words works from the text layer's reading of the
+    /// marked text (needles of three characters or more), not from the glyphs, which are removed by their ink. A
+    /// lying ToUnicode or a shorter phrase is not swept from there.
+    pub swept_by_text_layer: bool,
 }
 
 /// The output: always a new file written whole, with no earlier revision in it.
@@ -443,6 +453,7 @@ pub fn apply(
         reach::collect(&mut work, &Object::Dict(owner), &tree, &mut painted, &[]);
     }
 
+    report.swept_by_text_layer = true;
     report.signatures_removed = remove_signatures(&mut work);
     clean_form(&mut work);
     structure::prune(&mut work, &tagged, &replaced);

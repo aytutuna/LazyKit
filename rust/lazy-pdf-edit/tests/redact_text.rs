@@ -31,6 +31,7 @@ fn a_whole_word_is_removed_and_the_rest_stays_in_place() {
     let kept = before.iter().find(|w| w.0 == "KEEPWORD").unwrap();
     assert_eq!(after[0].1, kept.1);
     assert_eq!(result.report.pages[0].glyphs, 10);
+    assert!(result.report.swept_by_text_layer);
     assert!(result.unchecked.is_empty());
 }
 
