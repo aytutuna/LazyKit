@@ -68,7 +68,7 @@ pub fn fetch(post: PostFn<'_>, url: &str, hash: Hash, digest: &[u8]) -> Result<V
         Some(t)
             if t.hash == hash
                 && t.imprint == digest
-                && t.nonce.as_deref().is_none_or(|n| trim(n) == trim(&nonce)) =>
+                && t.nonce.as_deref().is_some_and(|n| trim(n) == trim(&nonce)) =>
         {
             Ok(token)
         }

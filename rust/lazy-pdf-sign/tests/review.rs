@@ -463,3 +463,20 @@ mod cms_shape {
         );
     }
 }
+
+#[test]
+fn a_time_stamp_answer_without_the_nonce_that_was_sent_is_refused() {
+    use common::services::{Authority, Network};
+    use lazy_pdf_sign::alg::Hash;
+    use lazy_pdf_sign::sign::add_document_timestamp;
+    use lazy_pdf_sign::types::TimestampSettings;
+    use std::rc::Rc;
+    let pki = pki::chain();
+    let mut authority = Authority::under(&pki.root, SIGNING);
+    authority.omit_nonce = true;
+    let authority = Rc::new(authority);
+    let net = Network::default().on_post("http://tsa.test/ts", move |b| Some(authority.respond(b)));
+    let settings = TimestampSettings { transport: &net, url: "http://tsa.test/ts".into(), hash: Hash::Sha256 };
+    let mut doc = open(common::plain());
+    assert!(add_document_timestamp(&mut doc, &settings).is_err());
+}

@@ -13,6 +13,8 @@ use super::pki::{self, Spec};
 pub struct Authority {
     pub tsa: Identity,
     pub time: i64,
+    /// Leaves the nonce of the request out of the answer.
+    pub omit_nonce: bool,
 }
 
 fn attribute(oid: &str, value: &[u8]) -> Vec<u8> {
@@ -89,6 +91,7 @@ impl Authority {
         Authority {
             tsa: pki::issue(None, pki::rsa_key(1), &spec),
             time,
+            omit_nonce: false,
         }
     }
 
@@ -101,6 +104,7 @@ impl Authority {
         Authority {
             tsa: pki::issue(Some(issuer), pki::rsa_key(2), &spec),
             time,
+            omit_nonce: false,
         }
     }
 
@@ -119,7 +123,7 @@ impl Authority {
             asn1::int(77),
             asn1::generalized_time(&format!("{y:04}{mo:02}{d:02}{h:02}{mi:02}{s:02}Z")),
         ];
-        if let Some(n) = nonce {
+        if let Some(n) = nonce.filter(|_| !self.omit_nonce) {
             info.push(asn1::tlv(asn1::INTEGER, &n));
         }
         let info = asn1::seq(&info.iter().map(Vec::as_slice).collect::<Vec<_>>());
