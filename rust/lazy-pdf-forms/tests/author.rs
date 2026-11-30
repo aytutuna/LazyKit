@@ -182,3 +182,40 @@ fn a_user_without_the_modify_bit_cannot_add_fields() {
     let mut form = Form::read(&mut owner);
     assert!(form.add_field(&mut owner, &spec).is_ok());
 }
+
+#[test]
+fn adding_a_field_needs_both_the_modify_and_the_annotate_bit() {
+    use lazy_pdf_crypt::{PasswordOpener, Permissions, Standard, Strength};
+    let both = Permissions(Permissions::MODIFY.0 | Permissions::ANNOTATE.0);
+    for (permissions, allowed) in [
+        (Permissions::MODIFY, false),
+        (Permissions::ANNOTATE, false),
+        (both, true),
+    ] {
+        let mut doc = blank();
+        let id: Vec<u8> = (1..=16).collect();
+        let security = Standard::create("user", "owner", permissions, Strength::Aes256, &id);
+        let bytes = doc
+            .save_rewrite(&lazy_pdf_syntax::SaveOptions {
+                security: Some(std::sync::Arc::new(security)),
+                ..lazy_pdf_syntax::SaveOptions::default()
+            })
+            .unwrap()
+            .bytes;
+        let mut user = Document::open_with(
+            bytes,
+            Box::new(lazy_pdf_fonts::StandardFilters),
+            Some(Box::new(PasswordOpener(Some("user".into())))),
+        )
+        .unwrap();
+        let mut form = Form::read(&mut user);
+        let spec = FieldSpec::new(FieldKind::Text, "a", 0, rect());
+        let result = form.add_field(&mut user, &spec);
+        assert_eq!(result.is_ok(), allowed, "{permissions:?}");
+        if !allowed {
+            assert_eq!(result, Err(AuthorError::Permission));
+            let index = Form::read(&mut user).fields.len();
+            assert_eq!(index, 0);
+        }
+    }
+}

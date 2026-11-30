@@ -231,7 +231,10 @@ fn push_item(doc: &mut Document, holder: u32, key: &str, item: Object) {
 
 impl Form {
     fn require_authoring(&self, doc: &mut Document) -> Result<(), AuthorError> {
-        if !lazy_pdf_annots::annotation::can_modify(doc) {
+        // Table 22: a field is an annotation made by changing the document, so both bits are needed.
+        if !lazy_pdf_annots::annotation::can_modify(doc)
+            || !lazy_pdf_annots::annotation::can_annotate(doc)
+        {
             return Err(AuthorError::Permission);
         }
         if doc.has_xfa() && self.fields.is_empty() {
