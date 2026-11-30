@@ -88,6 +88,8 @@ pub enum AuthorError {
     NotAField,
     /// The file has no object numbers left.
     Full,
+    /// The file's permissions do not let the user change its contents.
+    Permission,
     Form(FormError),
 }
 
@@ -110,6 +112,9 @@ impl std::fmt::Display for AuthorError {
             }
             AuthorError::NotAField => f.write_str(crate::text::NOT_A_FIELD),
             AuthorError::Full => f.write_str("The file has no object numbers left."),
+            AuthorError::Permission => {
+                f.write_str("The file does not allow changing its contents.")
+            }
             AuthorError::Form(e) => e.fmt(f),
         }
     }
@@ -226,6 +231,9 @@ fn push_item(doc: &mut Document, holder: u32, key: &str, item: Object) {
 
 impl Form {
     fn require_authoring(&self, doc: &mut Document) -> Result<(), AuthorError> {
+        if !lazy_pdf_annots::annotation::can_modify(doc) {
+            return Err(AuthorError::Permission);
+        }
         if doc.has_xfa() && self.fields.is_empty() {
             return Err(FormError::DynamicXfa.into());
         }

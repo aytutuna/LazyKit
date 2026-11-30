@@ -33,6 +33,18 @@ pub fn can_annotate(doc: &Document) -> bool {
     doc.security().is_none_or(|s| security_allows(&**s, false))
 }
 
+const MODIFY_BIT: u32 = 1 << 3;
+
+/// Whether the file's permissions let a user change its contents (the Modify bit): always for an unencrypted file or
+/// one opened with the owner password. Enforcing it is the app's call; the editing calls of `lazy-pdf-edit` check it.
+pub fn can_modify(doc: &Document) -> bool {
+    doc.security().is_none_or(|s| {
+        s.is_owner()
+            || s.permission_flags()
+                .is_none_or(|flags| flags & MODIFY_BIT != 0)
+    })
+}
+
 /// The annotation subtypes of ISO 32000-1 12.5.6 this layer tells apart; the rest read as `Other`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AnnotationType {

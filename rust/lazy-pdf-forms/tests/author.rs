@@ -148,3 +148,37 @@ fn adding_to_a_form_with_a_direct_acroform_keeps_its_fields() {
     assert_eq!(reread.fields.len(), before + 1);
     assert!(reread.find("extra").is_some());
 }
+
+#[test]
+fn a_user_without_the_modify_bit_cannot_add_fields() {
+    use lazy_pdf_crypt::{PasswordOpener, Permissions, Standard, Strength};
+    let mut doc = blank();
+    let id: Vec<u8> = (1..=16).collect();
+    let security = Standard::create("user", "owner", Permissions::PRINT, Strength::Aes256, &id);
+    let bytes = doc
+        .save_rewrite(&lazy_pdf_syntax::SaveOptions {
+            security: Some(std::sync::Arc::new(security)),
+            ..lazy_pdf_syntax::SaveOptions::default()
+        })
+        .unwrap()
+        .bytes;
+    let open = |password: &str| {
+        Document::open_with(
+            bytes.clone(),
+            Box::new(lazy_pdf_fonts::StandardFilters),
+            Some(Box::new(PasswordOpener(Some(password.into())))),
+        )
+        .unwrap()
+    };
+    let mut user = open("user");
+    let mut form = Form::read(&mut user);
+    let spec = FieldSpec::new(FieldKind::Text, "a", 0, rect());
+    assert_eq!(
+        form.add_field(&mut user, &spec),
+        Err(AuthorError::Permission)
+    );
+    assert!(form.fields.is_empty());
+    let mut owner = open("owner");
+    let mut form = Form::read(&mut owner);
+    assert!(form.add_field(&mut owner, &spec).is_ok());
+}

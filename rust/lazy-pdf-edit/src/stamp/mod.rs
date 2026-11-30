@@ -281,6 +281,8 @@ pub enum StampError {
     NeedsContent,
     /// The file has no object numbers left.
     Full,
+    /// The file's permissions do not let the user change its contents.
+    Permission,
 }
 
 impl From<ReadError> for StampError {
@@ -365,17 +367,19 @@ impl<'a> Stamper<'a> {
     }
 
     /// Takes a run off every page; returns the number of pages it was on.
-    pub fn remove(&self, doc: &mut Document, id: i64) -> usize {
-        remove(doc, id)
+    pub fn remove(&self, doc: &mut Document, id: i64) -> Result<usize, StampError> {
+        permitted(doc)?;
+        Ok(remove(doc, id))
     }
 
     /// Removes every run; returns how many there were.
-    pub fn remove_all(&self, doc: &mut Document) -> usize {
+    pub fn remove_all(&self, doc: &mut Document) -> Result<usize, StampError> {
+        permitted(doc)?;
         let ids: Vec<i64> = self.list(doc).iter().map(|s| s.id).collect();
         for id in &ids {
             remove(doc, *id);
         }
-        ids.len()
+        Ok(ids.len())
     }
 
     // The new run is tried under a spare id first, so that a spec that cannot be drawn leaves the old run alone.
@@ -413,6 +417,7 @@ impl<'a> Stamper<'a> {
         id: i64,
         spec: &WatermarkSpec,
     ) -> Result<StampRun, StampError> {
+        permitted(doc)?;
         if spec.text.is_empty() {
             return Err(StampError::NeedsContent);
         }
@@ -517,6 +522,7 @@ impl<'a> Stamper<'a> {
         id: i64,
         spec: &BackgroundSpec,
     ) -> Result<StampRun, StampError> {
+        permitted(doc)?;
         let targets = targets(doc, spec.pages.as_deref());
         let layer = match spec.layer_name.as_deref().filter(|n| !n.is_empty()) {
             Some(name) => Some(layers::add(doc, id, name)?),
@@ -571,6 +577,7 @@ impl<'a> Stamper<'a> {
         id: i64,
         spec: &HeaderFooterSpec,
     ) -> Result<StampRun, StampError> {
+        permitted(doc)?;
         let targets = targets(doc, spec.pages.as_deref());
         let page_count = doc.pages().len() as i64;
         let mut slots: Vec<(usize, Vec<String>)> = Vec::new();
@@ -848,4 +855,12 @@ fn remove(doc: &mut Document, id: i64) -> usize {
     }
     layers::remove(doc, id);
     count
+}
+
+fn permitted(doc: &Document) -> Result<(), StampError> {
+    if lazy_pdf_annots::annotation::can_modify(doc) {
+        Ok(())
+    } else {
+        Err(StampError::Permission)
+    }
 }

@@ -48,7 +48,7 @@ fn a_run_is_listed_updated_and_removed() {
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].label.as_deref(), Some("FINAL"));
 
-    assert_eq!(stamper.remove(&mut doc, 1), 1);
+    assert_eq!(stamper.remove(&mut doc, 1), Ok(1));
     assert!(stamper.list(&mut doc).is_empty());
     let page = doc.pages()[0].clone();
     let dict = page.dict(&mut doc);
@@ -114,7 +114,7 @@ fn a_run_with_a_layer_and_a_background_are_removed_cleanly() {
     back.opacity = 0.5;
     stamper.add_background(&mut doc, &back).unwrap();
     assert_eq!(stamper.list(&mut doc).len(), 2);
-    assert_eq!(stamper.remove_all(&mut doc), 2);
+    assert_eq!(stamper.remove_all(&mut doc), Ok(2));
     assert!(stamper.list(&mut doc).is_empty());
     let catalog = doc.catalog().unwrap();
     assert!(!catalog.as_dict().unwrap().contains_key("OCProperties"));
