@@ -431,3 +431,49 @@ fn the_documents_own_redact_marks_are_read_and_applied() {
     let mut out = open(result.bytes);
     assert!(read_marks(&mut out).is_empty());
 }
+
+#[test]
+fn page_labels_and_link_names_with_the_words_follow_the_metadata_rule() {
+    let bytes = with_annots(
+        "",
+        &[(6, "<</Nums [0 <</S /D /P (SECRETWORD-)>>]>>")],
+        "/PageLabels 6 0 R /Names <</Dests <</Names [(SECRETWORD) [3 0 R /Fit]]>>>>",
+    );
+    let result = run(bytes.clone(), &RedactOptions::default());
+    assert!(
+        matches!(result, Err(RedactError::Residual(_))),
+        "{result:?}"
+    );
+    let options = RedactOptions {
+        change_metadata: true,
+        ..RedactOptions::default()
+    };
+    let result = run(bytes, &options).unwrap();
+    assert!(!contains(&result.bytes, "SECRETWORD"));
+    assert!(contains(&result.bytes, "[redacted]-"));
+}
+
+#[test]
+fn text_in_a_type_3_font_under_a_mark_is_refused() {
+    let mut pdf = TestPdf::new();
+    pdf.obj(1, "<</Type /Catalog /Pages 2 0 R>>");
+    pdf.obj(
+        2,
+        "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>",
+    );
+    pdf.obj(
+        3,
+        "<</Type /Page /Parent 2 0 R /Contents 4 0 R /Resources <</Font <</F1 5 0 R>>>>>>",
+    );
+    pdf.stream(4, "", b"BT /F1 12 Tf 100 700 Td (a) Tj ET");
+    pdf.obj(
+        5,
+        "<</Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [0.001 0 0 0.001 0 0] /CharProcs <</sq 6 0 R>> /Encoding <</Type /Encoding /Differences [97 /sq]>> /FirstChar 97 /LastChar 97 /Widths [1000]>>",
+    );
+    pdf.stream(6, "", b"1000 0 0 0 1000 1000 d1 0 0 1000 1000 re f");
+    let result = run(pdf.finish(), &RedactOptions::default());
+    assert!(
+        matches!(result, Err(RedactError::NotUnderstood { page: 0, .. })),
+        "{result:?}"
+    );
+}
