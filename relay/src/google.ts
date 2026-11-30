@@ -209,9 +209,11 @@ export async function googleNotification(env: Cloudflare.Env, body: string, auth
   await checkPush(env, authorization);
   const nothing: StoreEvent = { purchase: "", kind: "renewed" };
   let dev: Developer;
+  let id: string | undefined;
   try {
-    const data = (JSON.parse(body) as { message?: { data?: string } }).message?.data;
-    dev = typeof data === "string" ? claimsOf(data) : {};
+    const message = (JSON.parse(body) as { message?: { data?: string; messageId?: string } }).message;
+    id = typeof message?.messageId === "string" ? message.messageId : undefined;
+    dev = typeof message?.data === "string" ? claimsOf(message.data) : {};
   } catch {
     return nothing;
   }
@@ -229,11 +231,11 @@ export async function googleNotification(env: Cloudflare.Env, body: string, auth
   // subscription has ended, and for a voided purchase the voided list names the token. A refund of one period of a
   // subscription that goes on (a later paid period in the record) therefore does not end it.
   if (voided || sub?.notificationType === SUBSCRIPTION_REVOKED) {
-    if (s.subscriptionState === "SUBSCRIPTION_STATE_EXPIRED" && (!voided || (await isVoided(env, pkg, token)))) return { purchase: token, kind: "revoked" };
-    return { purchase: token, kind: "renewed", until: standing(env, s)?.until };
+    if (s.subscriptionState === "SUBSCRIPTION_STATE_EXPIRED" && (!voided || (await isVoided(env, pkg, token)))) return { purchase: token, kind: "revoked", id };
+    return { purchase: token, kind: "renewed", until: standing(env, s)?.until, id };
   }
   // Safety net for an acknowledgement that failed when the app sent its receipt: a renewal can only be of a
   // purchase that was bound long ago, so it is safe here and not on the first purchase's notice.
   if (sub?.notificationType !== undefined && RENEWALS.has(sub.notificationType) && standing(env, s)) await acknowledgePending(env, pkg, token, s);
-  return { purchase: token, kind: "renewed", until: standing(env, s)?.until };
+  return { purchase: token, kind: "renewed", until: standing(env, s)?.until, id };
 }

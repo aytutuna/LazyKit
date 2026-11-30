@@ -206,7 +206,7 @@ describe("Google Play real-time developer notifications", () => {
   it("re-fetches the purchase and reports its new time, whatever the message says", async () => {
     const t = Date.now() + 30 * day;
     routes = serves(sub({ lineItems: [{ productId: "com.alazy.alazy.plan.monthly", expiryTime: iso(t) }] }));
-    expect(await googleNotification(E, renewal(2), await push())).toEqual({ purchase: purchaseToken, kind: "renewed", until: t });
+    expect(await googleNotification(E, renewal(2), await push())).toEqual({ purchase: purchaseToken, kind: "renewed", until: t, id: "1" });
     expect(calls.some((c) => c.url === GET)).toBe(true);
   });
 
@@ -221,7 +221,7 @@ describe("Google Play real-time developer notifications", () => {
 
   it("gives no time to a purchase that is no longer paid", async () => {
     routes = serves(sub({ subscriptionState: "SUBSCRIPTION_STATE_ON_HOLD" }));
-    expect(await googleNotification(E, renewal(5), await push())).toEqual({ purchase: purchaseToken, kind: "renewed", until: undefined });
+    expect(await googleNotification(E, renewal(5), await push())).toEqual({ purchase: purchaseToken, kind: "renewed", until: undefined, id: "1" });
   });
 
   const VOIDED = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PKG}/purchases/voidedpurchases?type=1&maxResults=1000`;
@@ -230,7 +230,7 @@ describe("Google Play real-time developer notifications", () => {
 
   it("reads a revoked subscription as revoked once Google's record shows it ended", async () => {
     routes = serves(sub({ subscriptionState: "SUBSCRIPTION_STATE_EXPIRED" }));
-    expect(await googleNotification(E, renewal(12), await push())).toEqual({ purchase: purchaseToken, kind: "revoked" });
+    expect(await googleNotification(E, renewal(12), await push())).toEqual({ purchase: purchaseToken, kind: "revoked", id: "1" });
   });
 
   it("does not revoke a subscription the record still shows as paid, whatever the push says", async () => {
@@ -245,7 +245,7 @@ describe("Google Play real-time developer notifications", () => {
 
   it("reads a voided purchase as revoked only when the voided list names it and the record shows it ended", async () => {
     routes = (url, method) => (url === GET ? Response.json(sub({ subscriptionState: "SUBSCRIPTION_STATE_EXPIRED" })) : url === VOIDED && method === "GET" ? voidedList("other", purchaseToken) : undefined);
-    expect(await googleNotification(E, voidedNotice(), await push())).toEqual({ purchase: purchaseToken, kind: "revoked" });
+    expect(await googleNotification(E, voidedNotice(), await push())).toEqual({ purchase: purchaseToken, kind: "revoked", id: "1" });
     expect(calls.find((c) => c.url === VOIDED)!.auth).toBe("Bearer ya29.token");
     routes = (url, method) => (url === GET ? Response.json(sub({ subscriptionState: "SUBSCRIPTION_STATE_EXPIRED" })) : url === VOIDED && method === "GET" ? voidedList("other") : undefined);
     expect((await googleNotification(E, voidedNotice(), await push())).kind).toBe("renewed");

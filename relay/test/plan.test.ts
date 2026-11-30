@@ -146,6 +146,31 @@ describe("refunds and revocations", () => {
     expect(await held(token)).toEqual({});
   });
 
+  it("applies a notice the store sends twice once", async () => {
+    const token = await signUp(who.email, PASSWORD);
+    const id = fresh("dup");
+    const until = Date.now() + 30 * day;
+    await receipt(token, `${id}|alazy-monthly|${until}`);
+    const send = (kind: string, uuid: string) => exports.default.fetch("https://alazy.app/account/v1/store/apple", { method: "POST", body: `${id}|${kind}|${until + 10 * day}|${uuid}` });
+    useServices({
+      verifier: {
+        verify: async () => ({ until, purchase: id, product: "alazy-monthly" }),
+        notification: async (_s, body) => {
+          const [purchase, kind, until, uuid] = body.split("|");
+          return { purchase, kind: kind as "renewed", until: Number(until), id: uuid };
+        },
+      },
+    });
+    expect((await send("renewed", "n-1")).status).toBe(204);
+    expect(await held(token)).toEqual({ alazy: until + 10 * day });
+    // The same id again does nothing, even with a later time.
+    const again = await exports.default.fetch("https://alazy.app/account/v1/store/apple", { method: "POST", body: `${id}|renewed|${until + 20 * day}|n-1` });
+    expect(again.status).toBe(204);
+    expect(await held(token)).toEqual({ alazy: until + 10 * day });
+    await exports.default.fetch("https://alazy.app/account/v1/store/apple", { method: "POST", body: `${id}|renewed|${until + 20 * day}|n-2` });
+    expect(await held(token)).toEqual({ alazy: until + 20 * day });
+  });
+
   it("ends only the refunded purchase", async () => {
     const token = await signUp(who.email, PASSWORD);
     const gone = fresh("gone");
