@@ -6,14 +6,17 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use lazy_pdf_fonts::{StandardFilters, parse_content};
+use lazy_pdf_fonts::{
+    ContentContext, ContentInterpreter, ContentVisitor, GlyphInfo, StandardFilters, parse_content,
+};
 use lazy_pdf_syntax::{Dict, Document, Object, ReadError, Security, SecurityOpener};
 use lazy_pdf_text::{TextPage, TextPageOptions};
 
 use super::archive;
-use super::geometry::{self, MarkArea};
+use super::geometry::MarkArea;
 use super::metadata::{OBJECT_DEPTH, is_free_text, name_text};
 use super::reach;
+use super::scan;
 use super::walk::Walker;
 
 const MAX_VERIFIED_STRINGS: usize = 50_000;
@@ -39,6 +42,8 @@ impl SecurityOpener for Same {
 pub struct Marked {
     pub page: usize,
     pub areas: Vec<MarkArea>,
+    /// The overlay text lines drawn on the page, one for each quad they went on.
+    pub drawn: Vec<String>,
 }
 
 pub fn verify(
@@ -46,7 +51,6 @@ pub fn verify(
     security: Option<Arc<dyn Security>>,
     marked: &[Marked],
     removed: &HashSet<String>,
-    overlay: &[String],
 ) -> Verification {
     let mut v = Verification::default();
     let opener = security.map(|s| Box::new(Same(s)) as Box<dyn SecurityOpener>);
@@ -55,51 +59,34 @@ pub fn verify(
         v.problems.push("The output does not open.".into());
         return v;
     };
-    let shown: Vec<String> = overlay
-        .iter()
-        .map(|t| t.split_whitespace().collect::<String>())
-        .filter(|t| !t.is_empty())
-        .collect();
     let tree = reach::skeleton(&mut doc);
     let pages = doc.pages();
     for m in marked {
         let Some(page) = pages.get(m.page) else {
             continue;
         };
-        let options = TextPageOptions {
-            include_artifacts: true,
-            remove_duplicates: false,
-            include_annotations: true,
+        let mut seen = InsideMarks {
+            areas: &m.areas,
+            chars: HashMap::new(),
         };
-        let text = TextPage::create(&mut doc, page, &options);
-        let mut inside: HashMap<char, i64> = HashMap::new();
-        for c in &text.chars {
-            let corners = geometry::quad_corners(&c.quad);
-            if m.areas.iter().any(|a| geometry::glyph_meets(&corners, a)) {
-                for ch in c.text.chars().filter(|x| !x.is_whitespace()) {
-                    *inside.entry(ch).or_insert(0) += 1;
-                }
+        let truncated = {
+            let mut interpreter = ContentInterpreter::new(&mut doc, &mut seen);
+            interpreter.run_page(page);
+            interpreter.is_truncated()
+        };
+        // What the cover drew is what may be inside, exactly as many times as it was drawn and in no order: the
+        // characters in the marks must be a part of those of the overlay lines.
+        let mut allowed: HashMap<char, i64> = HashMap::new();
+        for line in &m.drawn {
+            for ch in line.chars().filter(|c| !c.is_whitespace()) {
+                *allowed.entry(ch).or_insert(0) += 1;
             }
         }
-        // The overlay text is what the cover draws; the order the text layer reads it in (a line of mixed directions)
-        // does not matter, only that the characters inside are those of the overlay, as many times over as it is drawn.
-        for t in &shown {
-            let mut once: HashMap<char, i64> = HashMap::new();
-            for ch in t.chars() {
-                *once.entry(ch).or_insert(0) += 1;
-            }
-            while once
-                .iter()
-                .all(|(ch, n)| inside.get(ch).is_some_and(|have| have >= n))
-            {
-                for (ch, n) in &once {
-                    if let Some(have) = inside.get_mut(ch) {
-                        *have -= n;
-                    }
-                }
-            }
-        }
-        if inside.values().any(|n| *n > 0) {
+        let leftover = seen
+            .chars
+            .iter()
+            .any(|(ch, n)| *n > allowed.get(ch).copied().unwrap_or(0));
+        if leftover || truncated {
             v.problems.push(format!(
                 "Text is still inside a mark on page {}.",
                 m.page + 1
@@ -496,4 +483,71 @@ fn revisions_hold(data: &[u8], needles: &Needles, nested: usize, unread: &mut bo
         }
     }
     false
+}
+
+// The characters of every glyph on a page that is under a mark by the rule the removal uses (its ink, or its box).
+struct InsideMarks<'a> {
+    areas: &'a [MarkArea],
+    chars: HashMap<char, i64>,
+}
+
+impl ContentVisitor for InsideMarks<'_> {
+    fn show_glyph(&mut self, _: &ContentContext, glyph: &GlyphInfo) {
+        // A glyph whose ink cannot be placed counts as under the mark.
+        if !scan::glyph_hit(glyph, self.areas).unwrap_or(true) {
+            return;
+        }
+        let text = glyph.character.unicode.clone().unwrap_or_default();
+        let mut any = false;
+        for ch in text.chars().filter(|c| !c.is_whitespace()) {
+            *self.chars.entry(ch).or_insert(0) += 1;
+            any = true;
+        }
+        // A glyph that gives no text is still in the mark.
+        if !any && !text.chars().any(char::is_whitespace) {
+            *self.chars.entry('\u{FFFD}').or_insert(0) += 1;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn page(text: &str) -> Vec<u8> {
+        let content = format!("BT /F1 12 Tf 100 700 Td ({text}) Tj ET");
+        format!(
+            "%PDF-1.4\n1 0 obj\n<</Type /Catalog /Pages 2 0 R>>\nendobj\n2 0 obj\n<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800]>>\nendobj\n3 0 obj\n<</Type /Page /Parent 2 0 R /Contents 4 0 R /Resources <</Font <</F1 5 0 R>>>>>>\nendobj\n4 0 obj\n<</Length {}>>\nstream\n{content}\nendstream\nendobj\n5 0 obj\n<</Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding>>\nendobj\ntrailer\n<</Size 6 /Root 1 0 R>>\n",
+            content.len()
+        )
+        .into_bytes()
+    }
+
+    fn problems(text: &str, drawn: &[&str]) -> usize {
+        let area = MarkArea::new(&[(90.0, 690.0), (300.0, 690.0), (300.0, 720.0), (90.0, 720.0)]);
+        let marked = [Marked {
+            page: 0,
+            areas: vec![area],
+            drawn: drawn.iter().map(|s| s.to_string()).collect(),
+        }];
+        verify(&page(text), None, &marked, &HashSet::new())
+            .problems
+            .len()
+    }
+
+    #[test]
+    fn only_the_overlay_that_was_drawn_may_be_inside_a_mark() {
+        assert_eq!(problems("AB", &["AB"]), 0);
+        // The same characters in another order are what the overlay reads as in a line of mixed directions.
+        assert_eq!(problems("BA", &["AB"]), 0);
+        assert_eq!(problems("ABAB", &["AB", "AB"]), 0);
+        assert_eq!(problems("AB", &[]), 1);
+    }
+
+    #[test]
+    fn the_overlay_does_not_excuse_a_leftover_made_of_its_characters() {
+        // AB was drawn once; BA is left over from the page.
+        assert_eq!(problems("ABBA", &["AB"]), 1);
+        assert_eq!(problems("ABAB", &["AB"]), 1);
+    }
 }

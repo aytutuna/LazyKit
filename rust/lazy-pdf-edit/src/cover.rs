@@ -199,6 +199,17 @@ pub fn overlay(
     font: Option<&DrawFont>,
     font_name: &str,
 ) -> Vec<u8> {
+    overlay_drawn(marks, options, font, font_name).0
+}
+
+/// As `overlay`, and the text of each line of overlay text that was drawn, one for each quad it went on.
+pub fn overlay_drawn(
+    marks: &[&CoverMark],
+    options: &CoverOptions,
+    font: Option<&DrawFont>,
+    font_name: &str,
+) -> (Vec<u8>, Vec<String>) {
+    let mut drawn = Vec::new();
     let mut w = ContentWriter::new();
     w.save();
     for mark in marks {
@@ -212,7 +223,7 @@ pub fn overlay(
             continue;
         };
         for q in &mark.quads {
-            draw_text(
+            drawn.extend(draw_text(
                 &mut w,
                 q,
                 text,
@@ -220,11 +231,11 @@ pub fn overlay(
                 font,
                 font_name,
                 is_dark(&fill),
-            );
+            ));
         }
     }
     w.restore();
-    w.into_bytes()
+    (w.into_bytes(), drawn)
 }
 
 fn draw_text(
@@ -235,11 +246,11 @@ fn draw_text(
     font: &DrawFont,
     font_name: &str,
     on_dark: bool,
-) {
+) -> Option<String> {
     let width = ((q.x1 - q.x0).powi(2) + (q.y1 - q.y0).powi(2)).sqrt();
     let height = ((q.x3 - q.x0).powi(2) + (q.y3 - q.y0).powi(2)).sqrt();
     if width < 1.0 || height < 1.0 {
-        return;
+        return None;
     }
     let mut size = (height * 0.6).clamp(1.0, MAX_SIZE);
     let natural = font.width(text, size);
@@ -247,7 +258,7 @@ fn draw_text(
         size *= width * 0.98 / natural;
     }
     if size < MIN_SIZE {
-        return;
+        return None;
     }
     let mut line = text.to_string();
     if repeat {
@@ -272,6 +283,7 @@ fn draw_text(
     ]);
     show(w, font, &line, size);
     w.end_text();
+    Some(line)
 }
 
 // The overlay goes after the page in a clean state, whatever the page leaves open (ISO 32000-1 8.4.2).

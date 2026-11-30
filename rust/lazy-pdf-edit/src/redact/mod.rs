@@ -386,9 +386,10 @@ pub fn apply(
     }
     let mut replaced: HashSet<u32> = HashSet::new();
     let mut tagged: structure::Tagged = HashMap::new();
+    let mut drawn_by_page: HashMap<usize, Vec<String>> = HashMap::new();
     let mut report = RedactReport::default();
     for plan in &plans {
-        let (removal, counts, used) = redact_page(
+        let (removal, counts, used, drawn) = redact_page(
             &mut work,
             &tree,
             plan,
@@ -399,6 +400,7 @@ pub fn apply(
             &mut needles,
         )?;
         replaced.extend(used);
+        drawn_by_page.insert(plan.page.index, drawn);
         tagged.insert(plan.page.reference.number, counts);
         report.pages.push(removal);
     }
@@ -466,12 +468,13 @@ pub fn apply(
         .map(|p| Marked {
             page: p.page.index,
             areas: p.areas.clone(),
+            drawn: drawn_by_page
+                .get(&p.page.index)
+                .cloned()
+                .unwrap_or_default(),
         })
         .collect();
-    let mut checked: Vec<String> = texts;
-    checked.sort();
-    checked.dedup();
-    let verification = verify::verify(&bytes, security, &areas, &needles, &checked);
+    let verification = verify::verify(&bytes, security, &areas, &needles);
     if !verification.problems.is_empty() {
         return Err(RedactError::Residual(verification.problems));
     }
@@ -688,7 +691,7 @@ fn redact_page(
     cover_options: &CoverOptions,
     font: Option<&DrawFont>,
     needles: &mut HashSet<String>,
-) -> Result<(PageRemoval, Counts, HashSet<u32>), RedactError> {
+) -> Result<(PageRemoval, Counts, HashSet<u32>, Vec<String>), RedactError> {
     let index = plan.page.index;
     let refuse = |reason: &str| RedactError::NotUnderstood {
         page: index,
@@ -725,7 +728,7 @@ fn redact_page(
         owner.insert("Resources", Object::Dict(res));
     }
     let refs: Vec<&CoverMark> = here.iter().collect();
-    let overlay = cover::overlay(&refs, cover_options, font, &font_name);
+    let (overlay, drawn) = cover::overlay_drawn(&refs, cover_options, font, &font_name);
     let content = cover::enclose(&body, &overlay);
 
     // What was written is read again by the same rule; a page that fails it is a bug of the rewrite, not a reason to
@@ -777,7 +780,7 @@ fn redact_page(
         fields,
         whole_images: whole,
     };
-    Ok((removal, plan.scan.marked.clone(), replaced))
+    Ok((removal, plan.scan.marked.clone(), replaced, drawn))
 }
 
 // A signature covers bytes that no longer exist in the output.
