@@ -1,8 +1,8 @@
 #![no_main]
 //! Whole files: every signature found in them is read and checked, with every anchor and no network.
 
-use libfuzzer_sys::fuzz_target;
 use lazy_pdf_sign::types::VerifyOptions;
+use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
     if data.len() > 4 << 20 {

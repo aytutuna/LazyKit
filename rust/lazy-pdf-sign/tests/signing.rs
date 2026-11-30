@@ -125,3 +125,32 @@ fn a_key_behind_a_callback_signs() {
     );
     assert_eq!(check(&right, vec![])[0].verdict, Verdict::ValidButUntrusted);
 }
+
+#[test]
+fn an_encrypted_file_is_signed_and_checked_with_its_password() {
+    use lazy_pdf_crypt::PasswordOpener;
+    use lazy_pdf_syntax::Document;
+    let open = |bytes: Vec<u8>| {
+        Document::open_with(
+            bytes,
+            Box::new(lazy_pdf_fonts::StandardFilters),
+            Some(Box::new(PasswordOpener(Some("secret".into())))),
+        )
+    };
+    let original = common::golden_bytes("crypt/crypt-aes256.pdf");
+    let id = pki::self_signed("Ada Lovelace", pki::rsa_key(3));
+    let request = SignRequest::new(&id.certificate, &id.key, SIGNING);
+    let mut doc = open(original.clone()).unwrap();
+    let opener: lazy_pdf_sign::sign::Opener<'_> = &open;
+    let signed = lazy_pdf_sign::sign::sign(&mut doc, &request, opener).unwrap();
+    assert!(signed.starts_with(&original));
+
+    // Without the password the file cannot be read; with it the signature is found and checks.
+    assert!(verify(&signed, &VerifyOptions::new(SIGNING + DAY)).is_err());
+    let mut options = VerifyOptions::new(SIGNING + DAY);
+    options.password = Some("secret".into());
+    let reports = verify(&signed, &options).unwrap();
+    assert_eq!(reports.len(), 1);
+    assert_eq!(reports[0].verdict, Verdict::ValidButUntrusted);
+    assert_eq!(reports[0].problems, vec![Problem::UntrustedSigner]);
+}

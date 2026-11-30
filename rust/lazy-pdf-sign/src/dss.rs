@@ -451,3 +451,15 @@ impl DssWriter {
         Ok(())
     }
 }
+
+/// Adds the validation data to the document and returns the file with it as an incremental update.
+pub fn add_validation_data(
+    doc: &mut Document,
+    transport: &dyn Transport,
+    at: i64,
+    anchors: &[Certificate],
+) -> Result<Vec<u8>, SignError> {
+    add(doc, transport, at, anchors)?;
+    doc.save_incremental()
+        .map_err(|e| SignError::Document(e.to_string()))
+}

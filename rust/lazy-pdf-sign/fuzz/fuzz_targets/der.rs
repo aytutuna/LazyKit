@@ -2,11 +2,11 @@
 //! The structures a signature carries, each read from the same bytes: CMS, certificates, time stamp tokens, OCSP responses,
 //! revocation lists and PKCS#12 files.
 
-use libfuzzer_sys::fuzz_target;
 use lazy_pdf_sign::cert::Certificate;
 use lazy_pdf_sign::cms::CmsSignature;
 use lazy_pdf_sign::keys::Identity;
 use lazy_pdf_sign::revocation::{Crl, OcspResponse};
+use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
     if data.len() > 1 << 20 {
