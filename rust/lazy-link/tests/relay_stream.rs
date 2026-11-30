@@ -332,7 +332,8 @@ async fn the_other_ends_half_close_leaves_the_writer_working() {
 #[tokio::test]
 async fn a_dropped_stream_that_is_given_up_on_closes_with_1011() {
     let (l, relay) = listener().await;
-    let server = tokio::spawn(async move {
+    let (ponged, mut pongs) = tokio::sync::mpsc::unbounded_channel();
+    let mut server = tokio::spawn(async move {
         let mut ws = tokio_tungstenite::accept_async(l.accept().await.unwrap().0)
             .await
             .unwrap();
@@ -341,6 +342,7 @@ async fn a_dropped_stream_that_is_given_up_on_closes_with_1011() {
                 Message::Close(frame) => return frame.map(|f| u16::from(f.code)),
                 Message::Text(t) if t.as_str() == "ping" => {
                     ws.send(Message::text("pong")).await.unwrap();
+                    let _ = ponged.send(());
                 }
                 _ => {}
             }
@@ -354,7 +356,16 @@ async fn a_dropped_stream_that_is_given_up_on_closes_with_1011() {
     tokio::time::sleep(Duration::from_millis(100)).await;
     drop(s);
     tokio::time::pause();
-    assert_eq!(server.await.unwrap(), Some(1011));
+    // One keepalive at a time, waiting for the pong each time: a clock that jumps ahead on its
+    // own would trip the client's silence timeout before the real socket has answered.
+    let code = loop {
+        tokio::time::advance(Duration::from_secs(30)).await;
+        tokio::select! {
+            r = &mut server => break r.unwrap(),
+            _ = pongs.recv() => {}
+        }
+    };
+    assert_eq!(code, Some(1011));
 }
 
 #[tokio::test]
