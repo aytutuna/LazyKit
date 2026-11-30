@@ -135,7 +135,8 @@ describe("entitlements", () => {
     const id = idOf(await signUp(who.email, PASSWORD));
     await quotaOf(id).record(WEEKLY_CAP);
     expect((await quotaOf(id).status()).capped).toBe(true);
-    const until = Date.now() + hour;
+    // A minute, not an hour: the count is per week, and an hour later can be the next one.
+    const until = Date.now() + 60_000;
     await grants(id).grant("alazy", until);
     expect(await quotaOf(id).status()).toMatchObject({ capped: false, paid: true, paidUntil: until });
     expect((await quotaOf(id).status(until + 1)).capped).toBe(true);
@@ -180,7 +181,7 @@ describe("entitlements", () => {
     expect(res.status).toBe(200);
     expect(((await res.json()) as any).deleted.apps.entitlements).toEqual({ plans: ["alazy"] });
     expect(await rpc.entitlements(id)).toEqual({});
-    await runInDurableObject(grants(id), async (_o, state) => expect([...(await state.storage.list())]).toEqual([]));
+    await runInDurableObject(grants(id), async (_o, state) => expect([...(await state.storage.list()).keys()]).toEqual(["closed"]));
   });
 });
 
@@ -216,11 +217,14 @@ describe("other apps' data over a binding", () => {
     expect(failed.status).toBe(503);
     expect(await failed.json()).toEqual({ error: "retry" });
     expect(failed.headers.get("Retry-After")).toBe("60");
-    expect((await account("me", "GET", undefined, token)).status).toBe(200);
-    await fake.fail(false);
-    const again = await account("me", "DELETE", { confirm: "delete" }, token);
-    expect(again.status).toBe(200);
+    // Every session ended before the apps erased; the account is still there, so signing in again works.
     expect((await account("me", "GET", undefined, token)).status).toBe(401);
+    await fake.fail(false);
+    const back = (await signIn("c".repeat(32))).token;
+    expect((await account("me", "GET", undefined, back)).status).toBe(200);
+    const again = await account("me", "DELETE", { confirm: "delete" }, back);
+    expect(again.status).toBe(200);
+    expect((await account("me", "GET", undefined, back)).status).toBe(401);
   });
 
   it("says the same about the paid relay time when a deletion is retried", async () => {
@@ -234,7 +238,8 @@ describe("other apps' data over a binding", () => {
     await fake.fail(true);
     expect((await account("me", "DELETE", { confirm: "delete" }, token)).status).toBe(503);
     await fake.fail(false);
-    const done = (await (await account("me", "DELETE", { confirm: "delete" }, token)).json()) as any;
+    const back = (await signIn("c".repeat(32))).token;
+    const done = (await (await account("me", "DELETE", { confirm: "delete" }, back)).json()) as any;
     expect(done.deleted.apps.relay).toMatchObject({ groups: 1, purchaseKeptUntil: until });
   });
 

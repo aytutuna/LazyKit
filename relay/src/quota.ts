@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { NotConfiguredError, ReceiptRejectedError, services, type Store } from "./services";
+import { planOf } from "./plan";
 import { purchaseKey } from "./purchase";
 import { weekOf } from "./week";
 import { type Entitlements, entitlementOf } from "./account/entitlements";
@@ -96,15 +97,18 @@ export class Quota extends DurableObject<Cloudflare.Env> {
   }
 
   // Rejections come back as values: an error thrown inside a Durable Object is reported as
-  // uncaught as well as reaching the caller. A purchase pays for one account only.
+  // uncaught as well as reaching the caller. A purchase pays for one account only, and a refunded
+  // one pays for none. The receipt says what it bought: the relay add-on or the Alazy plan.
   async buy(store: Store, receipt: string): Promise<"ok" | "not-configured" | "rejected" | "bound"> {
     try {
       await this.status();
-      const { until, purchase } = await services().verifier.verify(store, receipt, this.token);
-      const owner = this.env.PURCHASES.get(this.env.PURCHASES.idFromName(await purchaseKey(store, purchase)));
+      const { until, purchase, product } = await services().verifier.verify(store, receipt, this.token);
+      const key = await purchaseKey(store, purchase);
+      const owner = this.env.PURCHASES.get(this.env.PURCHASES.idFromName(key));
+      if ((await owner.state())?.revoked) return "rejected";
       if (!(await owner.bind(this.account, until))) return "bound";
-      await entitlementOf(this.env, this.account).grant("relay", until);
-      return "ok";
+      // An account that is being deleted takes no new plan.
+      return (await entitlementOf(this.env, this.account).grant(planOf(product ?? "relay"), until, { key })) ? "ok" : "rejected";
     } catch (e) {
       if (e instanceof NotConfiguredError) return "not-configured";
       if (e instanceof ReceiptRejectedError) return "rejected";

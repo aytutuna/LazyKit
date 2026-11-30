@@ -2,6 +2,7 @@ import { APPLE_ROOT, fromBase64 } from "./appattest";
 import type { IntegrityPayload } from "./integrity";
 import type { KeySource, PublishedKey, Mailer } from "@sharedkit/kit/auth";
 import type { Turnstile } from "./account/turnstile";
+import { stripeApi } from "./stripe";
 
 export type Store = "apple" | "google" | "microsoft";
 export type Platform = "apns" | "fcm";
@@ -18,6 +19,49 @@ export class TokenGoneError extends Error {
   name = "TokenGoneError";
 }
 
+// What a receipt bought: the relay add-on or one of the Alazy plan's two billing periods.
+export type Product = "relay" | "alazy-monthly" | "alazy-yearly";
+
+// What a store's server notification says about a purchase already made.
+export interface StoreEvent {
+  purchase: string;
+  kind: "revoked" | "renewed";
+  // The new paid-until time of a renewal.
+  until?: number;
+}
+
+// The parts of a Stripe subscription the service reads.
+export interface StripeSubscription {
+  id?: string;
+  status?: string;
+  customer?: string | { id?: string };
+  current_period_end?: number;
+  latest_invoice?: string | { id?: string };
+  metadata?: { account?: string };
+  items?: { data?: { current_period_end?: number; price?: { id?: string } }[] };
+}
+
+export interface StripeApi {
+  // A subscription as Stripe has it now.
+  subscription(env: Cloudflare.Env, id: string): Promise<StripeSubscription | undefined>;
+  // The Stripe customer of an account, made once.
+  customer(env: Cloudflare.Env, account: string): Promise<string>;
+  // A subscription Checkout Session for the customer, after expiring any still open; resolves to the page to send the buyer to.
+  checkout(env: Cloudflare.Env, args: { account: string; customer: string; price: string }): Promise<{ url: string }>;
+  // Stripe's billing portal, where a subscriber changes the card or stops paying.
+  portal(env: Cloudflare.Env, customer: string): Promise<{ url: string }>;
+  // Ends a subscription at once, giving back what it charged when `refund` is set. One that is already over is left alone.
+  cancel(env: Cloudflare.Env, subscription: string, refund?: boolean): Promise<void>;
+  // Cancels whatever still bills the customer, then deletes the customer.
+  dropCustomer(env: Cloudflare.Env, customer: string): Promise<void>;
+  // The subscription a charge paid for, found through its invoice, with the account it was made for (absent on one that is not ours).
+  subscriptionOfCharge(env: Cloudflare.Env, charge: string): Promise<{ id: string; status: string; account?: string } | undefined>;
+  // Whether every refund of the charge was made by this service (a duplicate given back).
+  refundedByUs(env: Cloudflare.Env, charge: string): Promise<boolean>;
+  // Whether an invoice has been paid.
+  invoicePaid(env: Cloudflare.Env, invoice: string): Promise<boolean>;
+}
+
 export interface PurchaseVerifier {
   // Resolves to the time the purchase pays up to, in ms since the epoch, and
   // the store's own id for the purchase (Apple's original transaction id,
@@ -26,7 +70,12 @@ export interface PurchaseVerifier {
   // across renewals. A real check also confirms that the purchase was made
   // for this account: Apple's appAccountToken or Google's obfuscatedAccountId
   // is set to the relay's account token at purchase time.
-  verify(store: Store, receipt: string, accountToken: string): Promise<{ until: number; purchase: string }>;
+  // `product` is which product the receipt is for, from productOf over the store's own product id;
+  // a receipt that does not say is the relay add-on.
+  verify(store: Store, receipt: string, accountToken: string): Promise<{ until: number; purchase: string; product?: Product }>;
+  // Checks a store's signed server notification (Apple's, Google's) and says what it reports.
+  // Throws ReceiptRejectedError when the signature or the body is wrong, and NotConfiguredError when unset.
+  notification?(store: Store, body: string): Promise<StoreEvent>;
 }
 
 export interface PushSender {
@@ -42,6 +91,7 @@ export interface Services {
   verifier: PurchaseVerifier;
   push: PushSender;
   integrity: IntegrityDecoder;
+  stripe: StripeApi;
   // The roots App Attest chains must lead to; only tests use another.
   appleRoots: Uint8Array[];
   keys: KeySource;
@@ -68,6 +118,17 @@ const notConfigured: Services = {
     async decode() {
       throw new NotConfiguredError("Play Integrity is not configured");
     },
+  },
+  stripe: {
+    subscription: (env, id) => stripeApi.subscription(env, id),
+    customer: (env, account) => stripeApi.customer(env, account),
+    checkout: (env, args) => stripeApi.checkout(env, args),
+    portal: (env, customer) => stripeApi.portal(env, customer),
+    cancel: (env, sub, refund) => stripeApi.cancel(env, sub, refund),
+    dropCustomer: (env, customer) => stripeApi.dropCustomer(env, customer),
+    subscriptionOfCharge: (env, charge) => stripeApi.subscriptionOfCharge(env, charge),
+    refundedByUs: (env, charge) => stripeApi.refundedByUs(env, charge),
+    invoicePaid: (env, invoice) => stripeApi.invoicePaid(env, invoice),
   },
   appleRoots: [fromBase64(APPLE_ROOT)],
   keys: publishedKeys(),
