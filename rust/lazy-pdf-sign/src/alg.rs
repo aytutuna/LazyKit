@@ -2,11 +2,13 @@
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 use p256::ecdsa::signature::hazmat::{PrehashSigner, PrehashVerifier};
-use rsa::pkcs1::{DecodeRsaPrivateKey, DecodeRsaPublicKey};
+use rsa::pkcs1::DecodeRsaPrivateKey;
 use rsa::pkcs8::DecodePrivateKey;
 use rsa::traits::PublicKeyParts;
 use rsa::{Pkcs1v15Sign, Pss};
 use sha2::Digest;
+use std::cell::Cell;
+use std::sync::OnceLock;
 
 use crate::asn1::{self, Reader};
 
@@ -87,6 +89,33 @@ impl Hash {
     }
 }
 
+thread_local! {
+    static HASHED: Cell<usize> = const { Cell::new(0) };
+}
+
+/// The bytes this thread has hashed so far; tests count them to bound the work a check does.
+pub fn hash_work() -> usize {
+    HASHED.with(Cell::get)
+}
+
+/// Digests of one message, each made at most once.
+#[derive(Debug, Default)]
+pub struct Digests {
+    slots: [OnceLock<Vec<u8>>; 4],
+}
+
+impl Digests {
+    pub fn get(&self, hash: Hash, message: &[u8]) -> &[u8] {
+        let i = match hash {
+            Hash::Sha1 => 0,
+            Hash::Sha256 => 1,
+            Hash::Sha384 => 2,
+            Hash::Sha512 => 3,
+        };
+        self.slots[i].get_or_init(|| hash.digest(message))
+    }
+}
+
 pub enum Hasher {
     Sha1(sha1::Sha1),
     Sha256(sha2::Sha256),
@@ -105,6 +134,7 @@ impl Hasher {
     }
 
     pub fn update(&mut self, data: &[u8]) {
+        HASHED.with(|c| c.set(c.get().saturating_add(data.len())));
         match self {
             Hasher::Sha1(h) => h.update(data),
             Hasher::Sha256(h) => h.update(data),
@@ -283,6 +313,12 @@ impl HashSigner for PrivateKey {
                 };
                 result.map_err(|e| e.to_string())
             }
+            PrivateKey::P256(_) if digest.len() < 16 => {
+                Err("digest too short for the curve".into())
+            }
+            PrivateKey::P384(_) if digest.len() < 24 => {
+                Err("digest too short for the curve".into())
+            }
             PrivateKey::P256(k) => {
                 let sig: p256::ecdsa::Signature =
                     k.sign_prehash(digest).map_err(|e| e.to_string())?;
@@ -311,7 +347,7 @@ pub enum Check {
     Unsupported,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub enum PublicKey {
     Rsa(Box<rsa::PublicKey>),
     P256(p256::ecdsa::VerifyingKey),
@@ -320,6 +356,34 @@ pub enum PublicKey {
     Other {
         weak: bool,
     },
+}
+
+/// The largest RSA modulus a signature is checked against; a bigger key costs more to use than it is worth.
+const MAX_RSA_BITS: usize = 4096;
+
+/// An RSA public key of any size: a modulus over [`MAX_RSA_BITS`] is a key nothing here checks, and a small one loads
+/// so that it reports as weak instead of failing.
+fn rsa_key(pkcs1: &[u8]) -> Option<PublicKey> {
+    let outer = asn1::parse_one(pkcs1)?;
+    if outer.tag != asn1::SEQUENCE || outer.raw.len() != pkcs1.len() {
+        return None;
+    }
+    let mut r = outer.children();
+    let n = r.take()?.uint_bytes()?;
+    let e = r.take()?.uint_bytes()?;
+    if r.take().is_some() {
+        return None;
+    }
+    if n.len() > MAX_RSA_BITS / 8 + 1 {
+        return Some(PublicKey::Other { weak: false });
+    }
+    let n = rsa::BoxedUint::from_be_slice(n, n.len() as u32 * 8).ok()?;
+    let e = rsa::BoxedUint::from_be_slice(e, e.len() as u32 * 8).ok()?;
+    match rsa::PublicKey::new_with_size_limits(n, e, 1..=MAX_RSA_BITS) {
+        Ok(k) => Some(PublicKey::Rsa(Box::new(k))),
+        Err(rsa::Error::ModulusTooLarge) => Some(PublicKey::Other { weak: false }),
+        Err(_) => None,
+    }
 }
 
 const SMALL_CURVES: [&str; 24] = [
@@ -359,9 +423,7 @@ impl PublicKey {
         let mut a = alg.children();
         let key_oid = a.take()?.oid()?;
         match key_oid.as_str() {
-            oids::RSA_ENCRYPTION => rsa::PublicKey::from_pkcs1_der(bits)
-                .ok()
-                .map(|k| PublicKey::Rsa(Box::new(k))),
+            oids::RSA_ENCRYPTION => rsa_key(bits),
             oids::EC_PUBLIC_KEY => {
                 let curve = a.take()?.oid()?;
                 match curve.as_str() {
@@ -399,12 +461,32 @@ impl PublicKey {
         message: &[u8],
         signature: &[u8],
     ) -> Check {
+        self.verify_with(
+            signature_oid,
+            params,
+            fallback,
+            &Digests::default(),
+            message,
+            signature,
+        )
+    }
+
+    /// Like [`PublicKey::verify`], taking the digest of `message` from `digests`, which must belong to `message`.
+    pub fn verify_with(
+        &self,
+        signature_oid: &str,
+        params: &[u8],
+        fallback: Hash,
+        digests: &Digests,
+        message: &[u8],
+        signature: &[u8],
+    ) -> Check {
         let (scheme, hash, pss_salt) = match signature_algorithm(signature_oid, params, fallback) {
             Some(x) => x,
             None => return Check::Unsupported,
         };
-        let digest = hash.digest(message);
-        self.verify_digest(scheme, hash, pss_salt, &digest, signature)
+        let digest = digests.get(hash, message);
+        self.verify_digest(scheme, hash, pss_salt, digest, signature)
     }
 
     /// Like [`PublicKey::verify`], over a digest already made with `fallback` (or with the digest the algorithm names,
@@ -466,6 +548,8 @@ impl PublicKey {
                 };
                 if ok.is_ok() { Check::Ok } else { Check::Bad }
             }
+            (PublicKey::P256(_), Scheme::Ecdsa) if digest.len() < 16 => Check::Bad,
+            (PublicKey::P384(_), Scheme::Ecdsa) if digest.len() < 24 => Check::Bad,
             (PublicKey::P256(k), Scheme::Ecdsa) => {
                 match p256::ecdsa::Signature::from_der(signature) {
                     Ok(s) if k.verify_prehash(digest, &s).is_ok() => Check::Ok,

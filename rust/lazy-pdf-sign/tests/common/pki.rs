@@ -261,6 +261,25 @@ pub fn raw_cert(
     exts: Vec<Vec<u8>>,
     serial: i64,
 ) -> Certificate {
+    Certificate::from_der(&raw_cert_der(
+        issuer_name,
+        signer,
+        subject,
+        spki,
+        exts,
+        serial,
+    ))
+    .unwrap()
+}
+
+pub fn raw_cert_der(
+    issuer_name: &[u8],
+    signer: &dyn HashSigner,
+    subject: &str,
+    spki: &[u8],
+    exts: Vec<Vec<u8>>,
+    serial: i64,
+) -> Vec<u8> {
     let sig_alg = asn1::seq(&[&asn1::oid("1.2.840.113549.1.1.11"), &asn1::null()]);
     let list = asn1::seq(&exts.iter().map(Vec::as_slice).collect::<Vec<_>>());
     let tbs = asn1::seq(&[
@@ -279,7 +298,7 @@ pub fn raw_cert(
     let raw = signer
         .sign_hash(&Hash::Sha256.digest(&tbs), Hash::Sha256)
         .unwrap();
-    Certificate::from_der(&asn1::seq(&[&tbs, &sig_alg, &asn1::bit_string(&raw)])).unwrap()
+    asn1::seq(&[&tbs, &sig_alg, &asn1::bit_string(&raw)])
 }
 
 /// The extensions of a plain signing leaf and of an authority.

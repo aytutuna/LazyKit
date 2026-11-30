@@ -1,7 +1,7 @@
 //! X.509 certificates, read by hand from DER: names, validity, extensions, and the check that one certificate issued another.
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use crate::alg::{self, Check, Hash, PublicKey, oids};
 use crate::asn1::{self, Tlv};
@@ -11,8 +11,13 @@ pub const KU_DIGITAL_SIGNATURE: u16 = 0x80;
 pub const KU_NON_REPUDIATION: u16 = 0x40;
 pub const KU_KEY_CERT_SIGN: u16 = 0x04;
 
+/// The largest certificate read; real ones are a few KB, and each one is hashed and parsed.
+const MAX_CERTIFICATE: usize = 64 * 1024;
+
 #[derive(Debug)]
 struct Parts {
+    digests: alg::Digests,
+    key: OnceLock<Option<PublicKey>>,
     tbs: Vec<u8>,
     serial: Vec<u8>,
     sig_oid: String,
@@ -50,6 +55,9 @@ fn time_of(t: Tlv<'_>) -> Option<i64> {
 impl Certificate {
     /// One certificate and nothing after it.
     pub fn from_der(der: &[u8]) -> Option<Certificate> {
+        if der.len() > MAX_CERTIFICATE {
+            return None;
+        }
         let outer = asn1::parse_one(der)?;
         if outer.tag != asn1::SEQUENCE || outer.raw.len() != der.len() {
             return None;
@@ -93,6 +101,8 @@ impl Certificate {
             der: Arc::new(der.to_vec()),
             parts: Arc::new(Parts {
                 tbs: tbs.raw.to_vec(),
+                digests: alg::Digests::default(),
+                key: OnceLock::new(),
                 serial,
                 sig_oid,
                 sig_params,
@@ -136,7 +146,15 @@ impl Certificate {
     }
 
     pub fn public_key(&self) -> Option<PublicKey> {
-        PublicKey::from_spki(&self.parts.spki)
+        self.key_ref().cloned()
+    }
+
+    /// The certificate's key, read once.
+    pub fn key_ref(&self) -> Option<&PublicKey> {
+        self.parts
+            .key
+            .get_or_init(|| PublicKey::from_spki(&self.parts.spki))
+            .as_ref()
     }
 
     pub fn thumbprint(&self) -> Vec<u8> {
@@ -324,13 +342,14 @@ impl Certificate {
         if self.parts.issuer != issuer.parts.subject {
             return Check::Bad;
         }
-        let Some(key) = issuer.public_key() else {
+        let Some(key) = issuer.key_ref() else {
             return Check::Bad;
         };
-        key.verify(
+        key.verify_with(
             &self.parts.sig_oid,
             &self.parts.sig_params,
             Hash::Sha256,
+            &self.parts.digests,
             &self.parts.tbs,
             &self.parts.signature,
         )

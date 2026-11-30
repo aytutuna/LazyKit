@@ -5,7 +5,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
-use crate::alg::{Check, Hash, oids};
+use crate::alg::{Check, Digests, Hash, oids};
 use crate::asn1::{self, Tlv};
 use crate::cert::Certificate;
 use crate::time;
@@ -65,12 +65,24 @@ fn verify_raw(
     sig_oid: &str,
     params: &[u8],
     signature: &[u8],
+    digests: &Digests,
     signed: &[u8],
 ) -> bool {
-    issuer.public_key().is_some_and(|k| {
-        k.verify(sig_oid, params, digest_of(sig_oid), signed, signature) == Check::Ok
+    issuer.key_ref().is_some_and(|k| {
+        k.verify_with(
+            sig_oid,
+            params,
+            digest_of(sig_oid),
+            digests,
+            signed,
+            signature,
+        ) == Check::Ok
     })
 }
+
+/// A list or response this big is checked against only a few issuers.
+const LARGE_SIGNED: usize = 16 * 1024 * 1024;
+const LARGE_ISSUERS: usize = 8;
 
 /// A status holds for `at` when it was issued then or later, or its validity (RFC 6960 2.4, RFC 5280 5.1.2.5) spans it.
 pub fn covers(this_update: i64, next_update: Option<i64>, at: i64) -> bool {
@@ -92,6 +104,7 @@ struct Single {
 pub struct OcspResponse {
     singles: Vec<Single>,
     tbs: Vec<u8>,
+    digests: Digests,
     signature_oid: String,
     signature_params: Vec<u8>,
     signature: Vec<u8>,
@@ -193,6 +206,7 @@ impl OcspResponse {
         Some(OcspResponse {
             singles,
             tbs: tbs.raw.to_vec(),
+            digests: Digests::default(),
             signature_oid,
             signature_params,
             signature,
@@ -259,6 +273,9 @@ impl OcspResponse {
     }
 
     fn check_signature(&self, issuer: &Certificate, budget: &Cell<usize>) -> Option<bool> {
+        if self.tbs.len() > LARGE_SIGNED && self.signed.borrow().len() >= LARGE_ISSUERS {
+            return Some(false);
+        }
         if !charge(budget) {
             return None;
         }
@@ -267,6 +284,7 @@ impl OcspResponse {
             &self.signature_oid,
             &self.signature_params,
             &self.signature,
+            &self.digests,
             &self.tbs,
         ) {
             return Some(true);
@@ -293,6 +311,7 @@ impl OcspResponse {
                     &self.signature_oid,
                     &self.signature_params,
                     &self.signature,
+                    &self.digests,
                     &self.tbs,
                 )
             {
@@ -313,6 +332,7 @@ struct Scope {
 pub struct Crl {
     issuer: Vec<u8>,
     tbs: Vec<u8>,
+    digests: Digests,
     signature_oid: String,
     signature_params: Vec<u8>,
     signature: Vec<u8>,
@@ -393,6 +413,7 @@ impl Crl {
         Some(Crl {
             issuer,
             tbs: tbs.raw.to_vec(),
+            digests: Digests::default(),
             signature_oid,
             signature_params,
             signature,
@@ -452,6 +473,9 @@ impl Crl {
         if let Some(known) = self.signed.borrow().get(&key) {
             return *known;
         }
+        if self.tbs.len() > LARGE_SIGNED && self.signed.borrow().len() >= LARGE_ISSUERS {
+            return false;
+        }
         if !charge(budget) {
             return false;
         }
@@ -460,6 +484,7 @@ impl Crl {
             &self.signature_oid,
             &self.signature_params,
             &self.signature,
+            &self.digests,
             &self.tbs,
         );
         self.signed.borrow_mut().insert(key, ok);

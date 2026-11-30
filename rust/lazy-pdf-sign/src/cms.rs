@@ -402,7 +402,7 @@ pub fn check(
     let Some(hash) = Hash::from_oid(&cms.digest_oid) else {
         return CmsCheck::Unsupported;
     };
-    let Some(key) = signer.public_key() else {
+    let Some(key) = signer.key_ref() else {
         return CmsCheck::BadSignature;
     };
     let digest = if let Some(attrs) = &cms.signed_attributes {
