@@ -6,15 +6,15 @@ mod common;
 use common::{blocks, golden, show, unescape};
 use lazy_pdf_annots::annotation::{AnnotationType, LineEnding};
 use lazy_pdf_annots::default_appearance as da;
-use lazy_pdf_annots::flatten;
 use lazy_pdf_annots::pdf_date::PdfDate;
 use lazy_pdf_annots::rich::{self, TextFormat};
 use lazy_pdf_annots::text_box::Fonts;
 use lazy_pdf_annots::writer::{self, FreeTextStyle, Info, Style};
+use lazy_pdf_annots::{flatten, layers};
 use lazy_pdf_syntax::{Document, Number, Object};
 
-const PENDING: [&str; 8] = [
-    "edit", "comments", "fdf", "export", "xfdf", "attach", "layers", "facts",
+const PENDING: [&str; 7] = [
+    "edit", "comments", "fdf", "export", "xfdf", "attach", "facts",
 ];
 
 // The appearances that need file specifications.
@@ -214,6 +214,90 @@ fn flatten(rest: &str) -> Vec<String> {
     let mut lines = vec![format!("count {count}")];
     lines.extend(dump_raw(&mut doc, 3));
     lines
+}
+
+fn layer_order(nodes: &[layers::LayerNode]) -> Vec<String> {
+    nodes
+        .iter()
+        .map(|n| {
+            let mut text = String::new();
+            if let Some(label) = &n.label {
+                text.push_str(&format!("'{}'", show(label)));
+            }
+            if let Some(layer) = &n.layer {
+                text.push_str(&show(&layer.name));
+            }
+            if !n.children.is_empty() {
+                text.push_str(&format!("({})", layer_order(&n.children).join(",")));
+            }
+            text
+        })
+        .collect()
+}
+
+fn layers() -> Vec<String> {
+    let mut pdf = common::pdf::TestPdf::new();
+    pdf.obj(
+        1,
+        "<</Type /Catalog /Pages 2 0 R /OCProperties <</OCGs [30 0 R 31 0 R 32 0 R 33 0 R] /D <</BaseState /OFF /ON [30 0 R] /Locked [32 0 R] /RBGroups [[30 0 R 31 0 R 33 0 R]] /Order [30 0 R (Group) [31 0 R 32 0 R]]>>>>>>",
+    );
+    pdf.obj(
+        2,
+        "<</Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 /MediaBox [0 0 200 300]>>",
+    );
+    for page in 3..=5 {
+        pdf.obj(page, "<</Type /Page /Parent 2 0 R >>");
+    }
+    pdf.obj(30, "<</Type /OCG /Name (Background) /Intent /View>>");
+    pdf.obj(
+        31,
+        "<</Type /OCG /Name <FEFF0416> /Intent [/Design /View]>>",
+    );
+    pdf.obj(32, "<</Type /OCG>>");
+    pdf.obj(33, "<</Type /OCG /Name (Extra)>>");
+    let mut doc = Document::open(pdf.finish(), Box::new(lazy_pdf_fonts::StandardFilters)).unwrap();
+    let mut results = Vec::new();
+    let report = |doc: &mut Document, title: &str, results: &mut Vec<String>| {
+        let set = layers::read(doc);
+        let rows: Vec<String> = set
+            .layers
+            .iter()
+            .map(|l| {
+                format!(
+                    "{}:{}:{}:{}",
+                    show(&l.name),
+                    if l.is_on { "on" } else { "off" },
+                    if l.locked { "locked" } else { "-" },
+                    l.intent.as_deref().unwrap_or("-")
+                )
+            })
+            .collect();
+        results.push(format!("{title} {}", rows.join(",")));
+        results.push(format!("order {}", layer_order(&set.order).join(",")));
+    };
+    let set = |doc: &mut Document, number: u32, on: bool, results: &mut Vec<String>| {
+        let done = layers::set_visible(
+            doc,
+            lazy_pdf_syntax::Ref {
+                number,
+                generation: 0,
+            },
+            on,
+        );
+        results.push(format!("set {}", py(done)));
+    };
+    report(&mut doc, "read", &mut results);
+    set(&mut doc, 31, true, &mut results);
+    report(&mut doc, "31 on", &mut results);
+    set(&mut doc, 30, true, &mut results);
+    report(&mut doc, "30 on", &mut results);
+    set(&mut doc, 33, false, &mut results);
+    report(&mut doc, "33 off", &mut results);
+    set(&mut doc, 99, false, &mut results);
+    let catalog = doc.catalog().unwrap().as_dict().unwrap().clone();
+    let properties = lazy_pdf_annots::util::dict(&mut doc, &catalog, "OCProperties").unwrap();
+    results.push(Object::Dict(properties).to_string());
+    results
 }
 
 fn styled(f: impl FnOnce(&mut Style)) -> Style {
@@ -551,6 +635,7 @@ fn run(op: &str, rest: &str) -> Vec<String> {
     match op {
         "ap" => ap(rest).unwrap_or_default(),
         "flatten" => flatten(rest),
+        "layers" => layers(),
         "rich" => vec![show(&rich::to_plain(&utf8(rest)))],
         "css" => format_lines(&TextFormat::default().with_css(Some(&utf8(rest)))),
         "da" => {
@@ -591,5 +676,5 @@ fn the_text_ops_are_the_golden_file() {
         assert_eq!(run(op, rest), expected, "{command}");
         checked += 1;
     }
-    assert_eq!(checked, 86);
+    assert_eq!(checked, 87);
 }

@@ -23,6 +23,7 @@ pub mod cloud;
 pub mod default_appearance;
 pub mod fdf;
 pub mod flatten;
+pub mod layers;
 pub mod numfmt;
 pub mod pdf_date;
 pub mod pdf_text;
