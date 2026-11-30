@@ -357,13 +357,7 @@ impl Certificate {
 
     /// The signature algorithm the certificate is signed with has a digest weaker than SHA-256 (SHA-1, MD5).
     pub fn signed_weakly(&self) -> bool {
-        matches!(
-            self.parts.sig_oid.as_str(),
-            "1.2.840.113549.1.1.5"
-                | "1.2.840.10045.4.1"
-                | "1.2.840.113549.1.1.4"
-                | "1.2.840.113549.1.1.2"
-        )
+        alg::is_weak_signature(&self.parts.sig_oid)
     }
 
     pub fn subject_string(&self) -> String {

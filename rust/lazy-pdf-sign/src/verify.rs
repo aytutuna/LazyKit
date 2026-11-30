@@ -268,6 +268,10 @@ impl<'a, 'o> Checker<'a, 'o> {
             checked_all &= state == RevocationState::Good;
         }
 
+        if weak_chain(&trust.chain) || evidence.weak.get() || self.dss.weak.get() {
+            problems.push(Problem::WeakDigest);
+        }
+
         let mut level = PadesLevel::None;
         if report.sub_filter == "ETSI.CAdES.detached"
             && cms.attribute(oids::SIGNING_CERTIFICATE_V2).is_some()
@@ -428,6 +432,9 @@ impl<'a, 'o> Checker<'a, 'o> {
             problems.push(Problem::TimestampInvalid);
             return None;
         }
+        if token.weak || weak_chain(&trust.chain) {
+            problems.push(Problem::WeakDigest);
+        }
         Some(token.time)
     }
 
@@ -516,4 +523,11 @@ impl<'a, 'o> Checker<'a, 'o> {
 // At most one end-of-line follows the last %%EOF; any more is a tail for the change rules to read, whatever it holds.
 fn is_blank(tail: &[u8]) -> bool {
     matches!(tail, [] | [b'\n'] | [b'\r'] | [b'\r', b'\n'])
+}
+
+/// A link of the path that rests on SHA-1 or MD5; a root's own signature on itself does not count.
+fn weak_chain(chain: &[Certificate]) -> bool {
+    chain
+        .iter()
+        .any(|c| !c.is_self_issued() && c.signed_weakly())
 }

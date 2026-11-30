@@ -557,6 +557,8 @@ pub struct ValidationData {
     pub certificates: Vec<Certificate>,
     pub ocsps: Vec<OcspResponse>,
     pub crls: Vec<Crl>,
+    /// A response or list that decided something was signed with SHA-1 or MD5.
+    pub weak: Cell<bool>,
 }
 
 impl ValidationData {
@@ -594,6 +596,9 @@ impl ValidationData {
         let mut state = RevocationState::NoData;
         for ocsp in &self.ocsps {
             let (s, when) = ocsp.about(certificate, issuer, at, budget);
+            if s != RevocationState::NoData && crate::alg::is_weak_signature(&ocsp.signature_oid) {
+                self.weak.set(true);
+            }
             if s == RevocationState::Revoked {
                 return (s, when);
             }
@@ -603,6 +608,9 @@ impl ValidationData {
         }
         for crl in &self.crls {
             let (s, when) = crl.about(certificate, issuer, at, budget);
+            if s != RevocationState::NoData && crate::alg::is_weak_signature(&crl.signature_oid) {
+                self.weak.set(true);
+            }
             if s == RevocationState::Revoked {
                 return (s, when);
             }

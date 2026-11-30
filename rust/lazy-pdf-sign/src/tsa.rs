@@ -20,6 +20,8 @@ pub struct Token {
     /// The time stamp authority's certificate, found among the token's own and the extra ones.
     pub tsa: Certificate,
     pub certificates: Vec<Certificate>,
+    /// The token or its imprint rests on SHA-1 or MD5.
+    pub weak: bool,
     pub length: usize,
 }
 
@@ -139,6 +141,9 @@ pub fn check(encoded: &[u8], extra: &[Certificate]) -> Option<Token> {
         time,
         nonce,
         tsa: signer.clone(),
+        weak: hash == Hash::Sha1
+            || cms.digest_oid == oids::SHA1
+            || crate::alg::is_weak_signature(&cms.signature_oid),
         certificates: cms.certificates,
         length: asn1::parse_one(encoded)?.raw.len(),
     })

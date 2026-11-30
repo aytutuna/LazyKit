@@ -575,6 +575,17 @@ enum Scheme {
     Ecdsa,
 }
 
+/// A signature algorithm made with SHA-1 or MD5.
+pub fn is_weak_signature(oid: &str) -> bool {
+    matches!(
+        oid,
+        "1.2.840.113549.1.1.5"
+            | "1.2.840.10045.4.1"
+            | "1.2.840.113549.1.1.4"
+            | "1.2.840.113549.1.1.2"
+    )
+}
+
 /// The scheme, the digest and the PSS salt length a signature algorithm names.
 fn signature_algorithm(oid: &str, params: &[u8], fallback: Hash) -> Option<(Scheme, Hash, usize)> {
     let table = [

@@ -141,6 +141,26 @@ pub fn ocsp_response(
     this_update: i64,
     next: Option<i64>,
 ) -> Vec<u8> {
+    ocsp_response_signed(
+        certificate,
+        issuer,
+        revoked_at,
+        produced,
+        this_update,
+        next,
+        Hash::Sha256,
+    )
+}
+
+pub fn ocsp_response_signed(
+    certificate: &Certificate,
+    issuer: &Identity,
+    revoked_at: Option<i64>,
+    produced: i64,
+    this_update: i64,
+    next: Option<i64>,
+    hash: Hash,
+) -> Vec<u8> {
     let mut spki = asn1::parse_one(issuer.certificate.spki())
         .unwrap()
         .children();
@@ -170,13 +190,10 @@ pub fn ocsp_response(
         &time(produced),
         &asn1::seq(&[&single]),
     ]);
-    let raw = issuer
-        .key
-        .sign_hash(&Hash::Sha256.digest(&data), Hash::Sha256)
-        .unwrap();
+    let raw = issuer.key.sign_hash(&hash.digest(&data), hash).unwrap();
     let basic = asn1::seq(&[
         &data,
-        &asn1::seq(&[&asn1::oid("1.2.840.113549.1.1.11"), &asn1::null()]),
+        &asn1::seq(&[&asn1::oid(rsa_oid(hash)), &asn1::null()]),
         &asn1::bit_string(&raw),
     ]);
     let bytes = asn1::seq(&[
@@ -191,7 +208,24 @@ pub fn ocsp_response(
 
 /// A CRL by `issuer` that lists the serials given.
 pub fn crl(issuer: &Identity, revoked: &[(&[u8], i64)], this_update: i64, next: i64) -> Vec<u8> {
-    let alg = asn1::seq(&[&asn1::oid("1.2.840.113549.1.1.11"), &asn1::null()]);
+    crl_signed(issuer, revoked, this_update, next, Hash::Sha256)
+}
+
+fn rsa_oid(hash: Hash) -> &'static str {
+    match hash {
+        Hash::Sha1 => "1.2.840.113549.1.1.5",
+        _ => "1.2.840.113549.1.1.11",
+    }
+}
+
+pub fn crl_signed(
+    issuer: &Identity,
+    revoked: &[(&[u8], i64)],
+    this_update: i64,
+    next: i64,
+    hash: Hash,
+) -> Vec<u8> {
+    let alg = asn1::seq(&[&asn1::oid(rsa_oid(hash)), &asn1::null()]);
     let entries: Vec<Vec<u8>> = revoked
         .iter()
         .map(|(serial, at)| {
@@ -214,10 +248,7 @@ pub fn crl(issuer: &Identity, revoked: &[(&[u8], i64)], this_update: i64, next: 
         ));
     }
     let tbs = asn1::seq(&parts.iter().map(Vec::as_slice).collect::<Vec<_>>());
-    let raw = issuer
-        .key
-        .sign_hash(&Hash::Sha256.digest(&tbs), Hash::Sha256)
-        .unwrap();
+    let raw = issuer.key.sign_hash(&hash.digest(&tbs), hash).unwrap();
     asn1::seq(&[&tbs, &alg, &asn1::bit_string(&raw)])
 }
 
