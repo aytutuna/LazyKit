@@ -136,13 +136,21 @@ describe("a Google Play receipt", () => {
     await reject(verifyGoogle(E, receipt(), TOKEN), /not paid/);
   });
 
-  it("keeps a cancelled subscription to its end, and a failed renewal for seven days past it", async () => {
+  it("keeps a cancelled subscription to its end, and a subscription in grace to its expiry as given", async () => {
     const t = Date.now() + 5 * day;
     routes = serves(sub({ subscriptionState: "SUBSCRIPTION_STATE_CANCELED", lineItems: [{ productId: "com.alazy.alazy.plan.monthly", expiryTime: iso(t) }] }));
     expect((await verifyGoogle(E, receipt(), TOKEN)).until).toBe(t);
-    const lapsed = Date.now() - day;
-    routes = serves(sub({ subscriptionState: "SUBSCRIPTION_STATE_IN_GRACE_PERIOD", lineItems: [{ productId: "com.alazy.alazy.plan.monthly", expiryTime: iso(lapsed) }] }));
-    expect((await verifyGoogle(E, receipt(), TOKEN)).until).toBe(lapsed + 7 * day);
+    const grace = Date.now() + 3 * day;
+    routes = serves(sub({ subscriptionState: "SUBSCRIPTION_STATE_IN_GRACE_PERIOD", lineItems: [{ productId: "com.alazy.alazy.plan.monthly", expiryTime: iso(grace) }] }));
+    expect((await verifyGoogle(E, receipt(), TOKEN)).until).toBe(grace);
+    routes = serves(sub({ subscriptionState: "SUBSCRIPTION_STATE_IN_GRACE_PERIOD", lineItems: [{ productId: "com.alazy.alazy.plan.monthly", expiryTime: iso(Date.now() - day) }] }));
+    await reject(verifyGoogle(E, receipt(), TOKEN), /not paid/);
+  });
+
+  it("takes a licence tester's purchase only while test purchases are switched on", async () => {
+    routes = serves(sub({ testPurchase: {} }));
+    await reject(verifyGoogle(E, receipt(), TOKEN), /test purchases/);
+    expect((await verifyGoogle({ ...E, PLAY_TEST_PURCHASES: "1" } as Cloudflare.Env, receipt(), TOKEN)).purchase).toBe(purchaseToken);
   });
 
   it("says so when Google cannot be reached, signs in wrongly, or the service account is not set", async () => {
@@ -216,11 +224,43 @@ describe("Google Play real-time developer notifications", () => {
     expect(await googleNotification(E, renewal(5), await push())).toEqual({ purchase: purchaseToken, kind: "renewed", until: undefined });
   });
 
-  it("reads a revoked subscription and a voided purchase as revoked", async () => {
+  const VOIDED = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PKG}/purchases/voidedpurchases?type=1&maxResults=1000`;
+  const voidedList = (...tokens: string[]) => Response.json({ voidedPurchases: tokens.map((purchaseToken) => ({ purchaseToken })) });
+  const voidedNotice = () => message({ packageName: PKG, voidedPurchaseNotification: { purchaseToken, orderId: "GPA.1", productType: 1, refundType: 1 } });
+
+  it("reads a revoked subscription as revoked once Google's record shows it ended", async () => {
     routes = serves(sub({ subscriptionState: "SUBSCRIPTION_STATE_EXPIRED" }));
     expect(await googleNotification(E, renewal(12), await push())).toEqual({ purchase: purchaseToken, kind: "revoked" });
-    const voided = message({ packageName: PKG, voidedPurchaseNotification: { purchaseToken, orderId: "GPA.1", productType: 1, refundType: 1 } });
-    expect(await googleNotification(E, voided, await push())).toEqual({ purchase: purchaseToken, kind: "revoked" });
+  });
+
+  it("does not revoke a subscription the record still shows as paid, whatever the push says", async () => {
+    for (const state of ["SUBSCRIPTION_STATE_ACTIVE", "SUBSCRIPTION_STATE_IN_GRACE_PERIOD", "SUBSCRIPTION_STATE_CANCELED"]) {
+      routes = (url, method) => (url === GET ? Response.json(sub({ subscriptionState: state })) : url === VOIDED && method === "GET" ? voidedList(purchaseToken) : undefined);
+      const got = await googleNotification(E, renewal(12), await push());
+      expect(got.kind).toBe("renewed");
+      expect(got.until).toBeGreaterThan(Date.now());
+      expect((await googleNotification(E, voidedNotice(), await push())).kind).toBe("renewed");
+    }
+  });
+
+  it("reads a voided purchase as revoked only when the voided list names it and the record shows it ended", async () => {
+    routes = (url, method) => (url === GET ? Response.json(sub({ subscriptionState: "SUBSCRIPTION_STATE_EXPIRED" })) : url === VOIDED && method === "GET" ? voidedList("other", purchaseToken) : undefined);
+    expect(await googleNotification(E, voidedNotice(), await push())).toEqual({ purchase: purchaseToken, kind: "revoked" });
+    expect(calls.find((c) => c.url === VOIDED)!.auth).toBe("Bearer ya29.token");
+    routes = (url, method) => (url === GET ? Response.json(sub({ subscriptionState: "SUBSCRIPTION_STATE_EXPIRED" })) : url === VOIDED && method === "GET" ? voidedList("other") : undefined);
+    expect((await googleNotification(E, voidedNotice(), await push())).kind).toBe("renewed");
+  });
+
+  it("follows the voided list's pages", async () => {
+    routes = (url) =>
+      url === GET
+        ? Response.json(sub({ subscriptionState: "SUBSCRIPTION_STATE_EXPIRED" }))
+        : url === VOIDED
+          ? Response.json({ voidedPurchases: [{ purchaseToken: "x" }], tokenPagination: { nextPageToken: "p2" } })
+          : url === `${VOIDED}&token=p2`
+            ? voidedList(purchaseToken)
+            : undefined;
+    expect((await googleNotification(E, voidedNotice(), await push())).kind).toBe("revoked");
   });
 
   it("leaves alone a one-time purchase, a test message, another package, a purchase of ours that Google does not know and a product we do not sell", async () => {

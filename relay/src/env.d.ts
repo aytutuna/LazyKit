@@ -47,6 +47,8 @@ declare namespace Cloudflare {
     GOOGLE_PLAY_SA_JSON?: string;
     PLAY_PUSH_AUDIENCE?: string;
     PLAY_PUSH_SA?: string;
+    // PLAY_TEST_PURCHASES=1 accepts purchases licence testers made, for App Review and internal testing.
+    PLAY_TEST_PURCHASES?: string;
     // Stripe, test mode until Aytu says otherwise: the Lazy account's keys, the two prices and the page the buyer returns to.
     STRIPE_SECRET_KEY?: string;
     STRIPE_WEBHOOK_SECRET?: string;

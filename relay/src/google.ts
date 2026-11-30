@@ -1,5 +1,4 @@
 import { fromBase64, toBase64Url } from "./appattest";
-import { PAST_DUE_GRACE } from "./account/entitlements";
 import { NotConfiguredError, ReceiptRejectedError } from "./errors";
 import { productOf } from "./plan";
 import { services, type Product, type StoreEvent } from "./services";
@@ -62,6 +61,8 @@ interface Subscription {
   subscriptionState?: string;
   acknowledgementState?: string;
   linkedPurchaseToken?: string;
+  // Present on a purchase a licence tester made.
+  testPurchase?: object;
   lineItems?: { productId?: string; expiryTime?: string }[];
   externalAccountIdentifiers?: { obfuscatedExternalAccountId?: string };
 }
@@ -99,11 +100,11 @@ function standing(env: Cloudflare.Env, s: Subscription, now = Date.now()): { unt
   const product = item?.productId && productOf(env, item.productId);
   const expiry = Date.parse(item?.expiryTime ?? "");
   if (!product || !Number.isFinite(expiry)) return undefined;
-  // A cancelled subscription still runs to its end. In the grace period after a failed renewal Google keeps the
-  // person subscribed while it retries, and the end of that is not in the record, so it is the same seven days the
-  // Stripe plan gets.
-  const until = s.subscriptionState === "SUBSCRIPTION_STATE_IN_GRACE_PERIOD" ? expiry + PAST_DUE_GRACE : s.subscriptionState === "SUBSCRIPTION_STATE_ACTIVE" || s.subscriptionState === "SUBSCRIPTION_STATE_CANCELED" ? expiry : 0;
-  return until > now ? { until, product } : undefined;
+  // A cancelled subscription still runs to its end. In the grace period after a failed renewal the person stays
+  // subscribed while Google retries; Google's documentation does not say whether expiryTime then holds the end of
+  // the grace period, so it is taken as given and nothing is added to it.
+  const paid = ["SUBSCRIPTION_STATE_ACTIVE", "SUBSCRIPTION_STATE_CANCELED", "SUBSCRIPTION_STATE_IN_GRACE_PERIOD"].includes(s.subscriptionState ?? "");
+  return paid && expiry > now ? { until: expiry, product } : undefined;
 }
 
 export async function verifyGoogle(env: Cloudflare.Env, raw: string, accountToken: string): Promise<{ until: number; purchase: string; product: Product }> {
@@ -113,6 +114,7 @@ export async function verifyGoogle(env: Cloudflare.Env, raw: string, accountToke
   if (!s) throw new ReceiptRejectedError("Google has no such purchase");
   const id = s.externalAccountIdentifiers?.obfuscatedExternalAccountId;
   if (!id || id.toLowerCase() !== accountToken.toLowerCase()) throw new ReceiptRejectedError("bought for another account");
+  if (s.testPurchase && env.PLAY_TEST_PURCHASES !== "1") throw new ReceiptRejectedError("test purchases are not accepted");
   const paid = standing(env, s);
   if (!paid) throw new ReceiptRejectedError("subscription is not paid, or not a product we sell");
   return { ...paid, purchase: r.purchaseToken };
@@ -140,6 +142,20 @@ async function acknowledgePending(env: Cloudflare.Env, pkg: string, token: strin
   // A 400 is also what Google answers to a request it cannot read, so it counts as done only when the record says so.
   if (res.status === 400 && (await fetchSubscription(env, pkg, token))?.acknowledgementState === ACKNOWLEDGED) return;
   throw new Error(`Android Publisher API answered ${res.status} to an acknowledgement`);
+}
+
+// Whether purchases.voidedpurchases.list (subscriptions, the last 30 days) names the token.
+async function isVoided(env: Cloudflare.Env, pkg: string, token: string): Promise<boolean> {
+  let page = "";
+  for (let i = 0; i < 5; i++) {
+    const res = await call(env, `${encodeURIComponent(pkg)}/purchases/voidedpurchases?type=1&maxResults=1000${page && `&token=${encodeURIComponent(page)}`}`);
+    if (!res.ok) throw new Error(`Android Publisher API answered ${res.status} to the voided purchases`);
+    const body = (await res.json()) as { voidedPurchases?: { purchaseToken?: string }[]; tokenPagination?: { nextPageToken?: string } };
+    if (body.voidedPurchases?.some((v) => v.purchaseToken === token)) return true;
+    page = body.tokenPagination?.nextPageToken ?? "";
+    if (!page) break;
+  }
+  return false;
 }
 
 const claimsOf = (s: string): Record<string, unknown> => {
@@ -209,7 +225,13 @@ export async function googleNotification(env: Cloudflare.Env, body: string, auth
   if (!s) return nothing;
   const sold = s.lineItems?.some((l) => l.productId && productOf(env, l.productId));
   if (!sold) return nothing;
-  if (voided || sub?.notificationType === SUBSCRIPTION_REVOKED) return { purchase: token, kind: "revoked" };
+  // The push body is not signed by anyone, so a revocation is taken only when Google's own record agrees: the
+  // subscription has ended, and for a voided purchase the voided list names the token. A refund of one period of a
+  // subscription that goes on (a later paid period in the record) therefore does not end it.
+  if (voided || sub?.notificationType === SUBSCRIPTION_REVOKED) {
+    if (s.subscriptionState === "SUBSCRIPTION_STATE_EXPIRED" && (!voided || (await isVoided(env, pkg, token)))) return { purchase: token, kind: "revoked" };
+    return { purchase: token, kind: "renewed", until: standing(env, s)?.until };
+  }
   // Safety net for an acknowledgement that failed when the app sent its receipt: a renewal can only be of a
   // purchase that was bound long ago, so it is safe here and not on the first purchase's notice.
   if (sub?.notificationType !== undefined && RENEWALS.has(sub.notificationType) && standing(env, s)) await acknowledgePending(env, pkg, token, s);
