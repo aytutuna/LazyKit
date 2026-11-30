@@ -1,7 +1,7 @@
-//! Covering marked areas: the fill, the overlay text and the page written again. This layer does not take anything out
-//! of a page's content, so it only covers pages that have none; a marked page with content, annotations or anything
-//! else to remove is refused (`RedactError::NeedsRemoval`) rather than covered, since a cover is not a redaction.
-//! Removing the text, pictures and shapes under a mark is the content rewriter's job (R14) and goes in front of this.
+//! Painting a cover over marked areas: the fill, the overlay text and the page written again. THIS IS NOT REDACTION.
+//! Nothing is taken out of a page's content, so only pages that have none are painted; a marked page with content,
+//! annotations or anything else to remove is refused (`CoverError::NeedsRemoval`). Removing the text, pictures and
+//! shapes under a mark is the content rewriter's job (R14); until it exists nothing may offer this as Redact.
 
 use std::sync::Arc;
 
@@ -48,21 +48,21 @@ const PAGE_KEYS: [&str; 20] = [
 /// An area to cover on one page, in user space. `fill` is the colour (gray, RGB or CMYK, 0 to 1; black when none) and
 /// `overlay_text` the text drawn on it, such as a reason code.
 #[derive(Debug, Clone)]
-pub struct RedactionMark {
+pub struct CoverMark {
     pub page: usize,
     pub quads: Vec<TextQuad>,
     pub fill: Option<Vec<f64>>,
     pub overlay_text: Option<String>,
 }
 
-impl RedactionMark {
+impl CoverMark {
     pub fn from_rect(
         page: usize,
         rect: Rect,
         fill: Option<Vec<f64>>,
         overlay_text: Option<String>,
-    ) -> RedactionMark {
-        RedactionMark {
+    ) -> CoverMark {
+        CoverMark {
             page,
             quads: vec![TextQuad::new(
                 rect.left,
@@ -81,7 +81,7 @@ impl RedactionMark {
 }
 
 #[derive(Debug, Clone)]
-pub struct RedactionOptions {
+pub struct CoverOptions {
     /// Colour for marks that give none; black when none.
     pub fill: Option<Vec<f64>>,
     /// Text drawn on marks that give none.
@@ -91,9 +91,9 @@ pub struct RedactionOptions {
     pub font_family: String,
 }
 
-impl Default for RedactionOptions {
+impl Default for CoverOptions {
     fn default() -> Self {
-        RedactionOptions {
+        CoverOptions {
             fill: None,
             overlay_text: None,
             repeat_overlay: false,
@@ -103,20 +103,23 @@ impl Default for RedactionOptions {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum RedactError {
+pub enum CoverError {
     /// The file's permissions do not let the user change its contents.
     Permission,
     /// The overlay text needs a font that cannot be found.
     NoFont,
     /// The page has content, annotations or form fields to take out first; this layer only covers.
     NeedsRemoval(usize),
+    /// The mark (by position in the list) is on a page the file does not have, or has no quad or a quad that is not a
+    /// finite shape, so nothing was covered.
+    Unplaceable(usize),
     /// The file has no object numbers left, or cannot be written.
     Full,
 }
 
-impl From<ReadError> for RedactError {
+impl From<ReadError> for CoverError {
     fn from(_: ReadError) -> Self {
-        RedactError::Full
+        CoverError::Full
     }
 }
 
@@ -152,7 +155,7 @@ pub fn area_points(q: &TextQuad) -> [(f64, f64); 4] {
     corners
 }
 
-fn fill_of(mark: &RedactionMark, options: &RedactionOptions) -> Vec<f64> {
+fn fill_of(mark: &CoverMark, options: &CoverOptions) -> Vec<f64> {
     let usable = |c: &Option<Vec<f64>>| c.clone().filter(|c| matches!(c.len(), 1 | 3 | 4));
     usable(&mark.fill)
         .or_else(|| usable(&options.fill))
@@ -191,8 +194,8 @@ fn polygon(points: &[(f64, f64)]) -> String {
 
 /// What goes on a page in place of what was removed: the fill, and the overlay text.
 pub fn overlay(
-    marks: &[&RedactionMark],
-    options: &RedactionOptions,
+    marks: &[&CoverMark],
+    options: &CoverOptions,
     font: Option<&DrawFont>,
     font_name: &str,
 ) -> Vec<u8> {
@@ -334,34 +337,29 @@ fn is_blank(work: &mut Document, page: &Page) -> bool {
 /// Covers the marks and returns the new file. The document is not changed in any case: a refused call, and an
 /// accepted one, leave it as it was, and the result is written whole (`Document::save_rewrite`), since an earlier
 /// revision of the same file would still hold what was covered. An encrypted file is written with its own encryption.
-pub fn cover(
+pub fn paint(
     doc: &mut Document,
-    marks: &[RedactionMark],
-    options: &RedactionOptions,
+    marks: &[CoverMark],
+    options: &CoverOptions,
     fonts: Option<&dyn FontSource>,
-) -> Result<Covered, RedactError> {
+) -> Result<Covered, CoverError> {
     if !can_modify(doc) {
-        return Err(RedactError::Permission);
+        return Err(CoverError::Permission);
     }
     let count = doc.pages().len();
-    let chosen: Vec<RedactionMark> = marks
-        .iter()
-        .filter(|m| m.page < count)
-        .map(|m| RedactionMark {
-            quads: m
-                .quads
+    // A mark that cannot be placed is an error: dropping it would leave something the person marked uncovered while the
+    // call says it is done.
+    for (i, m) in marks.iter().enumerate() {
+        let finite = m.quads.iter().all(|q| {
+            [q.x0, q.y0, q.x1, q.y1, q.x2, q.y2, q.x3, q.y3]
                 .iter()
-                .filter(|q| {
-                    [q.x0, q.y0, q.x1, q.y1, q.x2, q.y2, q.x3, q.y3]
-                        .iter()
-                        .all(|v| v.is_finite())
-                })
-                .copied()
-                .collect(),
-            ..m.clone()
-        })
-        .filter(|m| !m.quads.is_empty())
-        .collect();
+                .all(|v| v.is_finite())
+        });
+        if m.page >= count || m.quads.is_empty() || !finite {
+            return Err(CoverError::Unplaceable(i));
+        }
+    }
+    let chosen: Vec<CoverMark> = marks.to_vec();
 
     let security = doc.security().cloned();
     let copy = doc.save_rewrite(&SaveOptions {
@@ -379,7 +377,7 @@ pub fn cover(
     let list = work.pages();
     for &index in &pages {
         if !is_blank(&mut work, &list[index]) {
-            return Err(RedactError::NeedsRemoval(index));
+            return Err(CoverError::NeedsRemoval(index));
         }
     }
 
@@ -407,13 +405,13 @@ pub fn cover(
                     &texts,
                     false,
                 )
-                .ok_or(RedactError::NoFont)?,
+                .ok_or(CoverError::NoFont)?,
         );
     }
 
     for &index in &pages {
         let page = &list[index];
-        let here: Vec<&RedactionMark> = chosen.iter().filter(|m| m.page == index).collect();
+        let here: Vec<&CoverMark> = chosen.iter().filter(|m| m.page == index).collect();
         let wants_text = here.iter().any(|m| {
             m.overlay_text
                 .as_ref()
@@ -460,7 +458,7 @@ pub fn cover(
     }
 
     let mut id = [0u8; 16];
-    getrandom::fill(&mut id).map_err(|_| RedactError::Full)?;
+    getrandom::fill(&mut id).map_err(|_| CoverError::Full)?;
     let bytes = work
         .save_rewrite(&SaveOptions {
             security: work.security().cloned(),

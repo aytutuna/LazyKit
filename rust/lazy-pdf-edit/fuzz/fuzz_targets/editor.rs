@@ -1,7 +1,7 @@
 #![no_main]
 
 use lazy_pdf_edit::editor::{PageEditor, TextBoxStyle};
-use lazy_pdf_edit::redact::{RedactionMark, RedactionOptions, cover};
+use lazy_pdf_edit::cover::{CoverMark, CoverOptions, paint};
 use lazy_pdf_fonts::StandardFilters;
 use lazy_pdf_syntax::{Document, Rect};
 use lazy_pdf_text::TextRange;
@@ -36,8 +36,8 @@ fuzz_target!(|data: &[u8]| {
             editor.add_text_box(&mut doc, 0, area, "one two three", &TextBoxStyle::default())
         }
         _ => {
-            let mark = RedactionMark::from_rect(0, Rect::new(0.0, 0.0, 50.0, 50.0), None, None);
-            let _ = cover(&mut doc, &[mark], &RedactionOptions::default(), None);
+            let mark = CoverMark::from_rect(0, Rect::new(0.0, 0.0, 50.0, 50.0), None, None);
+            let _ = paint(&mut doc, &[mark], &CoverOptions::default(), None);
             return;
         }
     };

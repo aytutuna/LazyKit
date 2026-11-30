@@ -4,7 +4,7 @@ mod common;
 
 use common::writers::{blank, blank_bytes};
 use lazy_pdf_crypt::{PasswordOpener, Permissions, Standard, Strength};
-use lazy_pdf_edit::redact::{RedactError, RedactionMark, RedactionOptions, cover};
+use lazy_pdf_edit::cover::{CoverError, CoverMark, CoverOptions, paint};
 use lazy_pdf_edit::stamp::{StampError, Stamper, WatermarkSpec};
 use lazy_pdf_syntax::{Document, Rect, SaveOptions};
 
@@ -29,8 +29,8 @@ fn open_locked(bytes: Vec<u8>, password: &str) -> Document {
     .unwrap()
 }
 
-fn mark() -> RedactionMark {
-    RedactionMark::from_rect(0, Rect::new(100.0, 690.0, 300.0, 720.0), None, None)
+fn mark() -> CoverMark {
+    CoverMark::from_rect(0, Rect::new(100.0, 690.0, 300.0, 720.0), None, None)
 }
 
 #[test]
@@ -48,8 +48,8 @@ fn without_the_modify_bit_nothing_is_changed_for_a_user() {
     );
     assert_eq!(stamper.remove_all(&mut doc), Err(StampError::Permission));
     assert_eq!(
-        cover(&mut doc, &[mark()], &RedactionOptions::default(), None).err(),
-        Some(RedactError::Permission)
+        paint(&mut doc, &[mark()], &CoverOptions::default(), None).err(),
+        Some(CoverError::Permission)
     );
     assert_eq!(doc.save_incremental().unwrap(), bytes);
 
@@ -72,12 +72,12 @@ fn a_stamped_or_covered_file_is_encrypted_again() {
     let mut again = open_locked(saved, "user");
     assert_eq!(stamper.list(&mut again).len(), 1);
 
-    let covered = cover(&mut again, &[mark()], &RedactionOptions::default(), None);
+    let covered = paint(&mut again, &[mark()], &CoverOptions::default(), None);
     // The page now has the stamp's content: it is not blank, so the cover refuses.
-    assert_eq!(covered.err(), Some(RedactError::NeedsRemoval(0)));
+    assert_eq!(covered.err(), Some(CoverError::NeedsRemoval(0)));
 
     let mut fresh = open_locked(locked(Permissions::ALL), "user");
-    let covered = cover(&mut fresh, &[mark()], &RedactionOptions::default(), None).unwrap();
+    let covered = paint(&mut fresh, &[mark()], &CoverOptions::default(), None).unwrap();
     assert!(
         Document::open(
             covered.bytes.clone(),
@@ -106,28 +106,30 @@ fn a_page_with_content_or_annotations_is_refused_and_the_document_kept() {
     let bytes = pdf.finish();
     for page in [0, 1] {
         let mut doc = common::writers::open(bytes.clone());
-        let mark = RedactionMark::from_rect(page, Rect::new(0.0, 0.0, 50.0, 50.0), None, None);
-        let result = cover(&mut doc, &[mark], &RedactionOptions::default(), None);
-        assert_eq!(result.err(), Some(RedactError::NeedsRemoval(page)));
+        let mark = CoverMark::from_rect(page, Rect::new(0.0, 0.0, 50.0, 50.0), None, None);
+        let result = paint(&mut doc, &[mark], &CoverOptions::default(), None);
+        assert_eq!(result.err(), Some(CoverError::NeedsRemoval(page)));
         assert_eq!(doc.save_incremental().unwrap(), bytes);
     }
 }
 
 #[test]
-fn marks_off_the_page_or_not_finite_cover_nothing_and_text_is_bounded() {
+fn marks_off_the_page_or_not_finite_are_an_error_and_text_is_bounded() {
     let mut doc = common::writers::open(blank_bytes());
-    let off = RedactionMark::from_rect(9, Rect::new(0.0, 0.0, 50.0, 50.0), None, None);
+    let off = CoverMark::from_rect(9, Rect::new(0.0, 0.0, 50.0, 50.0), None, None);
     let mut bad = mark();
     bad.quads[0].x0 = f64::NAN;
-    let covered = cover(&mut doc, &[off, bad], &RedactionOptions::default(), None).unwrap();
-    assert!(covered.pages.is_empty());
+    let result = paint(&mut doc, &[mark(), off], &CoverOptions::default(), None);
+    assert_eq!(result.err(), Some(CoverError::Unplaceable(1)));
+    let result = paint(&mut doc, &[bad], &CoverOptions::default(), None);
+    assert_eq!(result.err(), Some(CoverError::Unplaceable(0)));
 
-    let wide = RedactionMark::from_rect(0, Rect::new(0.0, 0.0, 1e9, 1e6), None, None);
-    let options = RedactionOptions {
+    let wide = CoverMark::from_rect(0, Rect::new(0.0, 0.0, 1e9, 1e6), None, None);
+    let options = CoverOptions {
         overlay_text: Some("x".into()),
         repeat_overlay: true,
-        ..RedactionOptions::default()
+        ..CoverOptions::default()
     };
-    let covered = cover(&mut doc, &[wide], &options, None).unwrap();
+    let covered = paint(&mut doc, &[wide], &options, None).unwrap();
     assert!(covered.bytes.len() < 2_000_000);
 }

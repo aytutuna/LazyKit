@@ -7,7 +7,7 @@
 //!   made distinct. `{date:...}` reads the custom formats of the invariant culture (yyyy, MM, dd, HH, mm, ss, month and
 //!   day names, quoted text); a format it does not read, or no date given, leaves the token as typed, where the reference
 //!   prints 0001-01-01 for no date.
-//! - Redaction: `redact::cover` draws the fill and the overlay text and writes the file whole, but removes nothing from
+//! - Redaction: `cover::paint` draws (it is a cover, not a redaction) the fill and the overlay text and writes the file whole, but removes nothing from
 //!   a page's content, so it refuses a page that has content or annotations (`NeedsRemoval`). The content rewriter of the
 //!   reference (text, pictures, shapes, annotations, fields, metadata, the picture of a page that cannot be followed)
 //!   is the PDF crypt and rewrite slice's.
@@ -18,8 +18,8 @@
 //!
 //! Required Notice: Copyright (c) 2026 Alazy Inc. (https://alazy.app)
 
+pub mod cover;
 pub mod editor;
-pub mod redact;
 pub mod resources;
 pub mod stamp;
 pub mod text_pdf;
