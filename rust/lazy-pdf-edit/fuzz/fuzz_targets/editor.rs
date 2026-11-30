@@ -1,7 +1,7 @@
 #![no_main]
 
-use lazy_pdf_edit::editor::{PageEditor, TextBoxStyle};
 use lazy_pdf_edit::cover::{CoverMark, CoverOptions, paint};
+use lazy_pdf_edit::editor::{PageEditor, TextBoxStyle};
 use lazy_pdf_fonts::StandardFilters;
 use lazy_pdf_syntax::{Document, Rect};
 use lazy_pdf_text::TextRange;
