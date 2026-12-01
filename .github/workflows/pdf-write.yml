@@ -53,7 +53,7 @@ jobs:
           workspaces: rust
           shared-key: licenses
       - run: cargo install cargo-deny --version "$CARGO_DENY" --locked
-      - run: cargo deny --locked check licenses bans sources
+      - run: cargo deny --locked check advisories licenses bans sources
 
   test:
     strategy:
