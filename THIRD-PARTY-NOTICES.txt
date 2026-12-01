@@ -6,6 +6,8 @@ pdf.js have their own section. The file is made by tools/notices.py from rust/Ca
 
 UniFFI (MPL-2.0) is used unmodified; its source is at https://github.com/mozilla/uniffi-rs.
 
+This software is based in part on the work of the Independent JPEG Group.
+
 Rust crates
 
 adler2 2.0.1
