@@ -9,8 +9,8 @@ use lazy_scan::{
     Quad, corrected_page, frame_found, locate, whole_photo_page,
 };
 use lazy_scan_model::OrtModel;
-use std::path::Path;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 uniffi::setup_scaffolding!();
 
@@ -229,11 +229,32 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// The corner model, loaded on first use and not tried again if it fails: a session is made on a 13 MB model, which must not
+/// hold up the screen that makes the scanner.
+struct LazyModel {
+    onnx: Mutex<Option<Vec<u8>>>,
+    library: PathBuf,
+    threads: usize,
+    loaded: OnceLock<Result<OrtModel, String>>,
+}
+
+impl LazyModel {
+    fn get(&self) -> Result<&OrtModel, ScanError> {
+        let loaded = self.loaded.get_or_init(|| {
+            let onnx = locked(&self.onnx).take().unwrap_or_default();
+            OrtModel::load(&self.library, &onnx, self.threads).map_err(|e| e.to_string())
+        });
+        loaded.as_ref().map_err(|reason| ScanError::Model {
+            reason: reason.clone(),
+        })
+    }
+}
+
 /// Finds pages in photos and makes them. With the corner model it also finds the page by itself; without it a photo gets the
 /// corner editor's start rectangle, and pages are still cut out along corners the caller gives.
 #[derive(uniffi::Object)]
 pub struct Scanner {
-    model: Option<OrtModel>,
+    model: Option<LazyModel>,
 }
 
 #[uniffi::export]
@@ -245,20 +266,18 @@ impl Scanner {
     }
 
     /// `onnx` is the DocAligner model file; `ort_library` names the ONNX Runtime library to load (the app ships it), `threads` 0
-    /// lets the runtime choose.
+    /// lets the runtime choose. Both are read when the first photo or frame needs the model; one that does not load fails
+    /// `find_page` with a model error every time and leaves live frames without a page.
     #[uniffi::constructor]
-    pub fn with_model(
-        onnx: Vec<u8>,
-        ort_library: String,
-        threads: u32,
-    ) -> Result<Arc<Self>, ScanError> {
-        let model =
-            OrtModel::load(Path::new(&ort_library), &onnx, threads as usize).map_err(|e| {
-                ScanError::Model {
-                    reason: e.to_string(),
-                }
-            })?;
-        Ok(Arc::new(Scanner { model: Some(model) }))
+    pub fn with_model(onnx: Vec<u8>, ort_library: String, threads: u32) -> Arc<Self> {
+        Arc::new(Scanner {
+            model: Some(LazyModel {
+                onnx: Mutex::new(Some(onnx)),
+                library: PathBuf::from(ort_library),
+                threads: threads as usize,
+                loaded: OnceLock::new(),
+            }),
+        })
     }
 
     /// The page in `photo` (upright). A page the model is sure of is moved onto the photo's edges; anything less gives the corner
@@ -272,7 +291,7 @@ impl Scanner {
         let Some(model) = &self.model else {
             return Ok(start);
         };
-        let found = locate(&photo, model).map_err(|e| ScanError::Model {
+        let found = locate(&photo, model.get()?).map_err(|e| ScanError::Model {
             reason: e.to_string(),
         })?;
         Ok(found.map_or(start, |f| PageFound {
@@ -371,7 +390,7 @@ impl LiveScanner {
             return Ok(None);
         };
         // The model runs outside the lock: a reset meanwhile makes the answer be dropped.
-        if let Some(model) = &self.scanner.model {
+        if let Some(Ok(model)) = self.scanner.model.as_ref().map(LazyModel::get) {
             live.model = frame_found(&live.image, rotation_degrees.rem_euclid(360), model);
         }
         let read = ticket.read_page(&live, |_, _| Detection::default());

@@ -99,8 +99,20 @@ fn the_whole_photo_is_a_page_and_a_gray_filter_says_so() {
 
 #[test]
 fn a_model_that_does_not_load_says_so() {
-    let loaded = Scanner::with_model(vec![1, 2, 3], "no-such-library".into(), 0);
-    assert!(matches!(loaded, Err(ScanError::Model { .. })));
+    let scanner = Scanner::with_model(vec![1, 2, 3], "no-such-library".into(), 0);
+    for _ in 0..2 {
+        assert!(matches!(
+            scanner.find_page(image(40, 30, 0)),
+            Err(ScanError::Model { .. })
+        ));
+    }
+    // live frames go on without a page
+    let live = LiveScanner::new(scanner);
+    let update = live
+        .process(frame(64, 48), 64, 48, 256, 0, 0.0)
+        .unwrap()
+        .unwrap();
+    assert_eq!(update.state, CaptureState::NoPage);
 }
 
 fn frame(width: u32, height: u32) -> Vec<u8> {
@@ -177,7 +189,7 @@ fn the_model_finds_every_smartdoc_page_through_the_binding() {
         eprintln!("the model or ONNX Runtime is not fetched, skipping");
         return;
     };
-    let scanner = Scanner::with_model(onnx, library.to_string_lossy().into_owned(), 2).unwrap();
+    let scanner = Scanner::with_model(onnx, library.to_string_lossy().into_owned(), 2);
     let list: serde_json::Value =
         serde_json::from_slice(&std::fs::read(pages_dir().join("corners.json")).unwrap()).unwrap();
     let mut clear = 0;
@@ -201,17 +213,26 @@ fn the_model_finds_every_smartdoc_page_through_the_binding() {
         };
         let found = scanner.find_page(photo).unwrap();
         let diagonal = (info.width as f64).hypot(info.height as f64);
-        let corners = [
-            ("topLeft", found.corners.top_left),
-            ("topRight", found.corners.top_right),
-            ("bottomRight", found.corners.bottom_right),
-            ("bottomLeft", found.corners.bottom_left),
+        let got = [
+            found.corners.top_left,
+            found.corners.top_right,
+            found.corners.bottom_right,
+            found.corners.bottom_left,
         ];
-        for (key, got) in corners {
-            let want = &entry[key];
-            let off = (got.x - want[0].as_f64().unwrap()).hypot(got.y - want[1].as_f64().unwrap());
-            assert!(off / diagonal < 0.04, "{file} {key}: {off:.1} px");
-        }
+        let truth = ["topLeft", "topRight", "bottomRight", "bottomLeft"]
+            .map(|k| (entry[k][0].as_f64().unwrap(), entry[k][1].as_f64().unwrap()));
+        // the corners are named by where they sit in the photo, the truth by the page's own top left
+        let worst = (0..4)
+            .map(|shift| {
+                (0..4)
+                    .map(|i| {
+                        (got[i].x - truth[(i + shift) % 4].0)
+                            .hypot(got[i].y - truth[(i + shift) % 4].1)
+                    })
+                    .fold(0.0, f64::max)
+            })
+            .fold(f64::MAX, f64::min);
+        assert!(worst / diagonal < 0.04, "{file}: {worst:.1} px");
         clear += usize::from(found.clear);
     }
     assert!(clear > 0, "no page was taken without asking");
