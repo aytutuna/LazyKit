@@ -110,12 +110,9 @@ impl<'a> Images<'a> {
             return false;
         };
         let dict = &stream.dict;
-        let width = doc.integer_of(dict, "Width").unwrap_or(0);
-        let height = doc.integer_of(dict, "Height").unwrap_or(0);
-        if width < 1 || height < 1 || (width * height) as usize > MAX_PIXELS {
+        let Some((width, height)) = size_of(doc, dict) else {
             return false;
-        }
-        let (width, height) = (width as usize, height as usize);
+        };
         let mask_array = matches!(
             doc.lookup(dict, "Mask").map(|v| v.into_shared()).as_deref(),
             Some(Object::Array(_))
@@ -185,12 +182,9 @@ impl<'a> Images<'a> {
             return false;
         };
         let dict = stream.dict.clone();
-        let width = doc.integer_of(&dict, "Width").unwrap_or(0);
-        let height = doc.integer_of(&dict, "Height").unwrap_or(0);
-        if width < 1 || height < 1 || (width * height) as usize > MAX_PIXELS {
+        let Some((width, height)) = size_of(doc, &dict) else {
             return false;
-        }
-        let (width, height) = (width as usize, height as usize);
+        };
         if !self.exceeds(placement) {
             return false;
         }
@@ -198,7 +192,7 @@ impl<'a> Images<'a> {
         let new_width = ((width as f64 * (dpi / placement.dpi_x).min(1.0)).round() as usize).max(1);
         let new_height =
             ((height as f64 * (dpi / placement.dpi_y).min(1.0)).round() as usize).max(1);
-        if (new_width * new_height) as f64 > 0.9 * (width * height) as f64 {
+        if (new_width as f64) * (new_height as f64) > 0.9 * (width as f64) * (height as f64) {
             return false;
         }
         if dict.contains_key("SMaskInData") || doc.lookup(&dict, "Mask").is_some() {
@@ -212,16 +206,21 @@ impl<'a> Images<'a> {
             Some(Object::Stream(s)) => Some(s.clone()),
             _ => None,
         };
-        let mask_width = soft
-            .as_ref()
-            .map_or(0, |s| doc.integer_of(&s.dict, "Width").unwrap_or(0))
-            .max(0) as usize;
-        let mask_height = soft
-            .as_ref()
-            .map_or(0, |s| doc.integer_of(&s.dict, "Height").unwrap_or(0))
-            .max(0) as usize;
+        // A mask with no size of its own is left to the image; one with an impossible size stops the shrink.
+        let (mask_width, mask_height) = match &soft {
+            None => (0, 0),
+            Some(m) => match size_of(doc, &m.dict) {
+                Some(size) => size,
+                None if doc.integer_of(&m.dict, "Width").unwrap_or(0) >= 1
+                    && doc.integer_of(&m.dict, "Height").unwrap_or(0) >= 1 =>
+                {
+                    return false;
+                }
+                None => (0, 0),
+            },
+        };
         // A matte only fits a mask of the image's own size, which a failed mask shrink would break.
-        if soft.is_some() && (has_matte(doc, &dict) || mask_width * mask_height > MAX_PIXELS) {
+        if soft.is_some() && has_matte(doc, &dict) {
             return false;
         }
         if !self.done.insert(number) {
@@ -241,9 +240,12 @@ impl<'a> Images<'a> {
             && mask_height > 0
             && self.done.insert(soft.number)
         {
+            let scaled = |mask: usize, new: usize, old: usize| {
+                ((mask as u64 * new as u64 / old as u64) as usize).max(1)
+            };
             let size = (
-                (mask_width * new_width / width).max(1),
-                (mask_height * new_height / height).max(1),
+                scaled(mask_width, new_width, width),
+                scaled(mask_height, new_height, height),
             );
             let number = soft.number;
             self.shrink(doc, number, &soft, (mask_width, mask_height), size, true);
@@ -310,8 +312,13 @@ impl<'a> Images<'a> {
             components = 3;
         } else if components > 0
             && family != Family::Unknown
-            && width * components <= MAX_ROW_SAMPLES
-            && width * height * components <= MAX_SAMPLES
+            && width
+                .checked_mul(components)
+                .is_some_and(|n| n <= MAX_ROW_SAMPLES)
+            && width
+                .checked_mul(height)
+                .and_then(|n| n.checked_mul(components))
+                .is_some_and(|n| n <= MAX_SAMPLES)
         {
             pixels = unpack(&decoded.data, width, height, components, bpc);
         } else {
@@ -398,6 +405,18 @@ impl<'a> Images<'a> {
         set_stream(doc, number, new, jpeg);
         true
     }
+}
+
+/// The width and height an image declares, when both are at least 1 and the pixels fit what the optimizer reads.
+fn size_of(doc: &mut Document, dict: &Dict) -> Option<(usize, usize)> {
+    let width = doc.integer_of(dict, "Width")?;
+    let height = doc.integer_of(dict, "Height")?;
+    let limit = MAX_PIXELS as i64;
+    if !(1..=limit).contains(&width) || !(1..=limit).contains(&height) {
+        return None;
+    }
+    let (width, height) = (width as usize, height as usize);
+    (width.checked_mul(height)? <= MAX_PIXELS).then_some((width, height))
 }
 
 fn rgb_of(image: &Rgba) -> Vec<u8> {

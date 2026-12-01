@@ -83,3 +83,41 @@ fn many_streams_that_inflate_are_read_only_up_to_the_budget() {
     );
     assert!(converted < 40);
 }
+
+fn huge_image(width: &str, height: &str, extra: &str) -> Vec<u8> {
+    let mut pdf = TestPdf::new();
+    pdf.obj(1, "<</Type /Catalog /Pages 2 0 R>>");
+    pdf.obj(
+        2,
+        "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200]>>",
+    );
+    pdf.obj(
+        3,
+        "<</Type /Page /Parent 2 0 R /Contents 4 0 R /Resources <</XObject <</Im0 5 0 R>>>>>>",
+    );
+    pdf.stream(4, "", b"q 100 0 0 100 10 10 cm /Im0 Do Q");
+    pdf.stream(
+        5,
+        &format!("/Type /XObject /Subtype /Image /Width {width} /Height {height} /ColorSpace /DeviceGray /BitsPerComponent 8 {extra}"),
+        b"abcd",
+    );
+    pdf.obj(6, "<</Type /XObject /Subtype /Image /Width 4294967296 /Height 4294967296 /ColorSpace /DeviceGray /BitsPerComponent 8>>");
+    pdf.finish()
+}
+
+#[test]
+fn pictures_with_impossible_sizes_are_left() {
+    for (width, height, extra) in [
+        ("4294967296", "4294967296", ""),
+        ("9223372036854775807", "9223372036854775807", ""),
+        ("-5", "3", ""),
+        ("4", "9223372036854775807", ""),
+        ("2", "2", "/SMask 6 0 R"),
+    ] {
+        let bytes = huge_image(width, height, extra);
+        for preset in [Preset::Small, Preset::Balanced, Preset::HighQuality] {
+            let mut doc = open(bytes.clone());
+            optimize(&mut doc, &Options::preset(preset), Some(&JpegCodec)).unwrap();
+        }
+    }
+}
