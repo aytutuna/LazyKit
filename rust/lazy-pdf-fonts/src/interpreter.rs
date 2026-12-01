@@ -548,6 +548,8 @@ impl<'a> ContentInterpreter<'a> {
         self.resources.clear();
         self.active_forms.clear();
         self.walked_patterns.clear();
+        // A form without /Resources of its own runs in its caller's, which differ from one run to the next.
+        self.form_resources.clear();
         self.reset_path();
     }
 
