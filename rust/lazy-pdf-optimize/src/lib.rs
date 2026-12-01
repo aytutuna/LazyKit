@@ -1,6 +1,9 @@
 //! "Make smaller": a full rewrite of a PDF with the steps the options choose ([`optimize`]), the three presets of the
 //! reference ([`Options::preset`]) and the space audit ([`audit::run`]). The steps run on a copy opened from a plain
 //! rewrite, and the result is never larger than that rewrite unless the file was asked to be encrypted or given an id.
+//! The floor is that plain rewrite, not the input: the result can be larger than the file that was given (a file packed
+//! tighter than a rewrite packs it), so a caller compares `size_after` with `size_before` and keeps the input when it
+//! is not smaller. A rewrite drops signatures, so a caller also asks whether the file is signed and warns first.
 //!
 //! Differences from the reference engine (LazyPDF.Core, Optimize):
 //! - Flate is miniz_oxide at level 9, so deflated bytes differ from .NET's and a stream whose best size is within a few
