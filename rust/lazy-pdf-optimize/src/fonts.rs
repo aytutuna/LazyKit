@@ -229,7 +229,9 @@ fn trim(
         dict.write_to(&mut key);
         let used = codes.get(&key).copied().unwrap_or(&none);
         if name(doc, dict, "Subtype").as_deref() == Some("Type0") {
-            composite(doc, dict, used, &mut glyphs, budget);
+            if !composite(doc, dict, used, &mut glyphs, budget) {
+                return false;
+            }
         } else {
             simple(doc, dict, &font, used, &mut glyphs);
         }
@@ -262,7 +264,7 @@ fn composite(
     cids: &HashSet<i64>,
     glyphs: &mut HashSet<i64>,
     budget: &Budget,
-) {
+) -> bool {
     let descendant = doc
         .lookup(font, "DescendantFonts")
         .map(|v| v.into_shared())
@@ -273,29 +275,34 @@ fn composite(
                 _ => None,
             },
         );
-    let map = descendant.and_then(|d| {
-        match doc
-            .lookup(&d, "CIDToGIDMap")
+    // A map that is there but cannot be read leaves no way to say which glyphs the codes stand for.
+    let map = match descendant.and_then(|d| {
+        doc.lookup(&d, "CIDToGIDMap")
             .map(|v| v.into_shared())
-            .as_deref()
-        {
-            Some(Object::Stream(s)) => budget.data(doc, s),
-            _ => None,
-        }
-    });
+            .and_then(|m| match &*m {
+                Object::Stream(s) => Some(budget.data(doc, s)),
+                _ => None,
+            })
+    }) {
+        Some(None) => return false,
+        Some(Some(map)) => Some(map),
+        None => None,
+    };
     for &cid in cids {
         match &map {
             None => {
                 glyphs.insert(cid);
             }
             Some(map) => {
-                let at = (2 * cid) as usize;
-                if cid >= 0 && at + 1 < map.len() {
+                if let Some(at) = usize::try_from(cid).ok().and_then(|c| c.checked_mul(2))
+                    && at + 1 < map.len()
+                {
                     glyphs.insert(i64::from(u16::from_be_bytes([map[at], map[at + 1]])));
                 }
             }
         }
     }
+    true
 }
 
 // Every glyph any reading of the encoding could pick for a code: more than needed, never fewer.
@@ -320,7 +327,7 @@ fn simple(
                 Some(Object::Number(n)) => at = n.value() as i64,
                 Some(Object::Name(n)) => {
                     differences.insert(at, n.text());
-                    at += 1;
+                    at = at.saturating_add(1);
                 }
                 _ => {}
             }
