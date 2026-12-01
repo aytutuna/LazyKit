@@ -121,3 +121,55 @@ fn pictures_with_impossible_sizes_are_left() {
         }
     }
 }
+
+fn pages_with_fonts(pages: u32, fonts: u32, zeros: &[u8]) -> Vec<u8> {
+    let packed = encode::flate(zeros, 9);
+    let mut pdf = TestPdf::new();
+    pdf.obj(1, "<</Type /Catalog /Pages 2 0 R>>");
+    let kids: String = (0..pages).map(|n| format!("{} 0 R ", 100 + n)).collect();
+    pdf.obj(
+        2,
+        &format!("<</Type /Pages /Kids [{kids}] /Count {pages} /MediaBox [0 0 200 200]>>"),
+    );
+    pdf.stream(4, "", b"BT /F0 12 Tf 10 100 Td (Hello) Tj ET");
+    let table: String = (0..fonts)
+        .map(|n| format!("/F{n} {} 0 R ", 10 + 2 * n))
+        .collect();
+    pdf.obj(3, &format!("<</Font <<{table}>>>>"));
+    for n in 0..fonts {
+        // With one font every page shares its map; with many, each font has a map of its own.
+        pdf.obj(
+            10 + 2 * n,
+            &format!(
+                "<</Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode {} 0 R>>",
+                11 + 2 * n
+            ),
+        );
+        pdf.stream(11 + 2 * n, "/Filter /FlateDecode", &packed);
+    }
+    for n in 0..pages {
+        pdf.obj(
+            100 + n,
+            "<</Type /Page /Parent 2 0 R /Contents 4 0 R /Resources 3 0 R>>",
+        );
+    }
+    pdf.finish()
+}
+
+#[test]
+fn many_pages_sharing_a_big_font_map_read_it_once() {
+    let started = std::time::Instant::now();
+    let bytes = pages_with_fonts(200, 1, &vec![0u8; 16 << 20]);
+    let mut doc = open(bytes);
+    optimize(&mut doc, &Options::preset(Preset::Small), Some(&JpegCodec)).unwrap();
+    assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
+}
+
+#[test]
+fn many_fonts_with_big_maps_are_read_up_to_the_budget() {
+    let started = std::time::Instant::now();
+    let bytes = pages_with_fonts(1, 60, &vec![0u8; 16 << 20]);
+    let mut doc = open(bytes);
+    optimize(&mut doc, &Options::preset(Preset::Small), Some(&JpegCodec)).unwrap();
+    assert!(started.elapsed().as_secs() < 40, "{:?}", started.elapsed());
+}

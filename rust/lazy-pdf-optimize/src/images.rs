@@ -140,6 +140,9 @@ impl<'a> Images<'a> {
                 plain.add(k.clone(), v.clone());
             }
         }
+        if !self.budget.take(width * height * 4) {
+            return false;
+        }
         let Some(pixels) = to_rgba(doc, &plain, &samples, width, height) else {
             return false;
         };
@@ -290,6 +293,7 @@ impl<'a> Images<'a> {
                     &codec_name,
                     family,
                     components,
+                    (width, height),
                     (new_width, new_height),
                 );
         }
@@ -304,6 +308,9 @@ impl<'a> Images<'a> {
                 if !k.is("SMask") {
                     plain.add(k.clone(), v.clone());
                 }
+            }
+            if !self.budget.take(width * height * 4) {
+                return false;
             }
             let Some(image) = to_rgba(doc, &plain, &decoded.data, width, height) else {
                 return false;
@@ -350,6 +357,7 @@ impl<'a> Images<'a> {
         codec_name: &str,
         family: Family,
         components: usize,
+        source: (usize, usize),
         (new_width, new_height): (usize, usize),
     ) -> bool {
         let dict = &stream.dict;
@@ -372,6 +380,9 @@ impl<'a> Images<'a> {
             self.needs_codec = true;
             return false;
         };
+        if !self.budget.take(source.0 * source.1 * 4) {
+            return false;
+        }
         let Some(image) = codec.decode(data, codec_name, 0) else {
             return false;
         };
@@ -383,6 +394,9 @@ impl<'a> Images<'a> {
         let mut rgba = vec![255u8; new_width * new_height * 4];
         for i in 0..new_width * new_height {
             rgba[4 * i..4 * i + 3].copy_from_slice(&small[3 * i..3 * i + 3]);
+        }
+        if !self.budget.take(new_width * new_height * 4) {
+            return false;
         }
         let quality = self.options.jpeg_quality.clamp(1, 100);
         let Some(jpeg) = codec.encode_jpeg(

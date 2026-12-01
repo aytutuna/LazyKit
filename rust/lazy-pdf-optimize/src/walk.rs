@@ -4,7 +4,9 @@
 //! dictionary shared with content that did not run counts as unseen too. `complete` is false when no such reading can
 //! be trusted.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use lazy_pdf_fonts::{
@@ -102,6 +104,31 @@ impl Collector {
     }
 }
 
+// The visitor the interpreter holds for the whole walk, while the walk changes the collector between pages.
+struct Shared(Rc<RefCell<Collector>>);
+
+impl ContentVisitor for Shared {
+    fn show_glyph(&mut self, context: &ContentContext, glyph: &GlyphInfo) {
+        self.0.borrow_mut().show_glyph(context, glyph);
+    }
+
+    fn paint_path(&mut self, context: &ContentContext, path: &PathInfo) {
+        self.0.borrow_mut().paint_path(context, path);
+    }
+
+    fn paint_image(&mut self, context: &ContentContext, image: &ImageInfo) {
+        self.0.borrow_mut().paint_image(context, image);
+    }
+
+    fn begin_form(&mut self, context: &ContentContext, form: &FormInfo) {
+        self.0.borrow_mut().begin_form(context, form);
+    }
+
+    fn end_form(&mut self, context: &ContentContext, form: &FormInfo) {
+        self.0.borrow_mut().end_form(context, form);
+    }
+}
+
 impl ContentVisitor for Collector {
     fn show_glyph(&mut self, _: &ContentContext, glyph: &GlyphInfo) {
         let mut key = Vec::new();
@@ -183,15 +210,20 @@ impl Walk {
             complete: true,
             ..Walk::default()
         };
-        let mut collector = Collector::default();
+        if !charge_font_streams(doc, budget) {
+            walk.complete = false;
+            return walk;
+        }
+        // What each run needs from the document is read first, so that one interpreter, with the fonts it has read,
+        // serves every page.
+        struct Job {
+            page: lazy_pdf_syntax::Page,
+            user_unit: f64,
+            forms: Vec<(Arc<Object>, Matrix)>,
+        }
+        let mut jobs = Vec::new();
         let pages = doc.pages();
         for page in pages.iter() {
-            if budget.limit() == 0 {
-                walk.complete = false;
-                break;
-            }
-            collector.user_unit = page.user_unit(doc);
-            collector.pattern_bases.clear();
             let page_loc = page_resources(doc, page.reference.number);
             if let Some((loc, _)) = &page_loc {
                 walk.reached.insert(loc.clone());
@@ -199,24 +231,49 @@ impl Walk {
             if !readable(doc, page, budget) {
                 walk.complete = false;
             }
-            let shown = appearances(doc, page);
-            let mut truncated = false;
-            {
-                let mut interpreter = ContentInterpreter::new(doc, &mut collector);
-                interpreter.run_page(page);
-                truncated |= interpreter.is_truncated();
-            }
-            for (form, matrix) in shown {
-                collector.pattern_bases.clear();
-                let form = borrow_resources(&form, page_loc.as_ref().map(|(_, d)| d));
-                let mut interpreter = ContentInterpreter::new(doc, &mut collector);
-                interpreter.run_form(&form, Some(matrix));
-                truncated |= interpreter.is_truncated();
-            }
-            if truncated {
+            let forms = appearances(doc, page)
+                .into_iter()
+                .map(|(form, matrix)| {
+                    (
+                        borrow_resources(&form, page_loc.as_ref().map(|(_, d)| d)),
+                        matrix,
+                    )
+                })
+                .collect();
+            jobs.push(Job {
+                page: page.clone(),
+                user_unit: page.user_unit(doc),
+                forms,
+            });
+            if budget.limit() == 0 {
                 walk.complete = false;
+                break;
             }
         }
+        let shared = Rc::new(RefCell::new(Collector::default()));
+        let mut visitor = Shared(shared.clone());
+        let mut truncated = false;
+        {
+            let mut interpreter = ContentInterpreter::new(doc, &mut visitor);
+            for job in &jobs {
+                {
+                    let mut collector = shared.borrow_mut();
+                    collector.user_unit = job.user_unit;
+                    collector.pattern_bases.clear();
+                }
+                interpreter.run_page(&job.page);
+                truncated |= interpreter.is_truncated();
+                for (form, matrix) in &job.forms {
+                    shared.borrow_mut().pattern_bases.clear();
+                    interpreter.run_form(form, Some(*matrix));
+                    truncated |= interpreter.is_truncated();
+                }
+            }
+        }
+        if truncated {
+            walk.complete = false;
+        }
+        let mut collector = std::mem::take(&mut *shared.borrow_mut());
         walk.forms = collector.entered.iter().copied().collect();
         walk.images = std::mem::take(&mut collector.images);
         walk.codes = collector.codes.into_values().collect();
@@ -388,4 +445,42 @@ fn form_data(doc: &mut Document, stream: &Stream, budget: &Budget) -> Option<Vec
         .ok()?;
     budget.spend(data.len());
     Some(data)
+}
+
+// The interpreter reads every font's program, ToUnicode map and encoding itself, once for each font it meets. Charging
+// those streams here, once each, bounds that work by the budget: a file of many fonts that expand cannot ask for more.
+fn charge_font_streams(doc: &mut Document, budget: &Budget) -> bool {
+    const KEYS: [&str; 6] = [
+        "ToUnicode",
+        "FontFile",
+        "FontFile2",
+        "FontFile3",
+        "CIDToGIDMap",
+        "Encoding",
+    ];
+    let mut numbers: Vec<u32> = Vec::new();
+    for (number, value) in objects(doc) {
+        each_located(number, &value, &mut |d, _| {
+            for key in KEYS {
+                if let Some(Object::Ref(r)) = d.get(key) {
+                    numbers.push(r.number);
+                }
+            }
+        });
+    }
+    let mut seen = HashSet::new();
+    for number in numbers {
+        if !seen.insert(number) {
+            continue;
+        }
+        if let Some(shared) = doc.get(number)
+            && let Object::Stream(stream) = &*shared
+        {
+            let _ = budget.data(doc, stream);
+        }
+        if budget.limit() == 0 {
+            return false;
+        }
+    }
+    true
 }

@@ -8,6 +8,8 @@ use lazy_pdf_syntax::{DEFAULT_MAX_SIZE, Document, Stream};
 
 const BASE: usize = 256 << 20;
 const PER_FILE_BYTE: usize = 64;
+// Deflate's best case, with room.
+const MAX_GROWTH: usize = 2731;
 
 pub struct Budget {
     left: Cell<usize>,
@@ -25,14 +27,38 @@ impl Budget {
         self.left.get().min(DEFAULT_MAX_SIZE)
     }
 
+    /// Charges `bytes` for work that is not a stream read (pixels a codec makes); false, and nothing charged, when they
+    /// do not fit.
+    pub fn take(&self, bytes: usize) -> bool {
+        if bytes > self.left.get() {
+            return false;
+        }
+        self.spend(bytes);
+        true
+    }
+
     pub fn spend(&self, bytes: usize) {
         self.left.set(self.left.get().saturating_sub(bytes));
     }
 
     /// The decoded data of a stream, charged to the budget; none when it does not decode or does not fit.
     pub fn data(&self, doc: &mut Document, stream: &Stream) -> Option<Vec<u8>> {
-        let data = doc.stream_data_limited(stream, self.limit(), false).ok()?;
-        self.spend(data.len());
-        Some(data)
+        let limit = self.limit();
+        match doc.stream_data_limited(stream, limit, false) {
+            Ok(data) => {
+                self.spend(data.len());
+                Some(data)
+            }
+            Err(_) => {
+                // A stream that fails may have run far before it did: charge what its stored size could have grown to.
+                self.spend(
+                    doc.raw_data(stream)
+                        .len()
+                        .saturating_mul(MAX_GROWTH)
+                        .min(limit),
+                );
+                None
+            }
+        }
     }
 }
