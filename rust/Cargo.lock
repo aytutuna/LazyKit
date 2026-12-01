@@ -1559,6 +1559,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "lazy-scan-ffi"
+version = "0.1.0"
+dependencies = [
+ "jpeg-decoder",
+ "lazy-image",
+ "lazy-scan",
+ "lazy-scan-model",
+ "serde_json",
+ "thiserror",
+ "uniffi",
+]
+
+[[package]]
 name = "lazy-scan-model"
 version = "0.1.0"
 dependencies = [
