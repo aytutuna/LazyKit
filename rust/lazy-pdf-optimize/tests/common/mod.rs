@@ -15,6 +15,18 @@ pub fn golden(path: &str) -> String {
     std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
 }
 
+pub fn golden_bytes(path: &str) -> Vec<u8> {
+    let file = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../testdata/pdf")
+        .join(path);
+    std::fs::read(&file).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
+}
+
+pub fn name(doc: &mut Document, dict: &lazy_pdf_syntax::Dict, key: &str) -> Option<String> {
+    doc.name_of(dict, key)
+        .map(|n| String::from_utf8_lossy(&n).into_owned())
+}
+
 pub fn open(bytes: Vec<u8>) -> Document {
     Document::open(bytes, Box::new(StandardFilters)).unwrap()
 }
