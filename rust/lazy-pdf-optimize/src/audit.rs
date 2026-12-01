@@ -24,7 +24,11 @@ pub fn run(doc: &mut Document) -> SpaceAudit {
         bytes: SpaceKind::ALL.iter().map(|k| (*k, 0)).collect(),
     };
     let catalog = audit.doc.catalog();
-    let catalog: Dict = catalog.as_deref().and_then(Object::as_dict).cloned().unwrap_or_default();
+    let catalog: Dict = catalog
+        .as_deref()
+        .and_then(Object::as_dict)
+        .cloned()
+        .unwrap_or_default();
     if let Some(info) = audit.doc.trailer().get("Info").cloned() {
         audit.walk(&info, SpaceKind::Metadata, None);
     }
@@ -64,7 +68,9 @@ pub fn run(doc: &mut Document) -> SpaceAudit {
     }
     let accounted: u64 = audit.bytes.values().sum();
     let length = audit.doc.length() as u64;
-    audit.bytes.insert(SpaceKind::Overhead, length.saturating_sub(accounted));
+    audit
+        .bytes
+        .insert(SpaceKind::Overhead, length.saturating_sub(accounted));
     SpaceAudit {
         file_size: length,
         bytes: audit.bytes,
@@ -73,7 +79,8 @@ pub fn run(doc: &mut Document) -> SpaceAudit {
 
 impl Audit<'_> {
     fn walk(&mut self, start: &Object, kind: SpaceKind, skip: Option<&str>) {
-        let mut stack: Vec<(Arc<Object>, SpaceKind, usize)> = vec![(Arc::new(start.clone()), kind, 0)];
+        let mut stack: Vec<(Arc<Object>, SpaceKind, usize)> =
+            vec![(Arc::new(start.clone()), kind, 0)];
         while let Some((value, mut current, depth)) = stack.pop() {
             if depth > 200 {
                 continue;
@@ -124,10 +131,15 @@ impl Audit<'_> {
             Object::Stream(s) => &s.dict,
             _ => return kind,
         };
-        if matches!(target, Object::Stream(_)) && self.doc.name_of(dict, "Subtype").as_deref() == Some(b"Image") {
+        if matches!(target, Object::Stream(_))
+            && self.doc.name_of(dict, "Subtype").as_deref() == Some(b"Image")
+        {
             return SpaceKind::Images;
         }
-        if matches!(self.doc.name_of(dict, "Type").as_deref(), Some(b"Font" | b"FontDescriptor")) {
+        if matches!(
+            self.doc.name_of(dict, "Type").as_deref(),
+            Some(b"Font" | b"FontDescriptor")
+        ) {
             return SpaceKind::Fonts;
         }
         if dict.contains_key("EF") {

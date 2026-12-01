@@ -5,9 +5,11 @@ use std::collections::{HashSet, VecDeque};
 use lazy_pdf_fonts::StandardFilters;
 use lazy_pdf_syntax::{Document, Object, ReadError, SaveOptions};
 
+use crate::codec::ImageCodec;
 use crate::graph::references;
-use crate::types::{Options, OptimizeResult, SpaceAudit, Step};
-use crate::{audit, duplicates, resources, streams, strip};
+use crate::images::Images;
+use crate::types::{Note, OptimizeResult, Options, SpaceAudit, Step};
+use crate::{audit, duplicates, fonts, resources, streams, strip};
 
 /// The space audit of the file and the steps `options` would run.
 pub fn plan(doc: &mut Document, options: &Options) -> (SpaceAudit, Vec<Step>) {
@@ -31,7 +33,11 @@ pub fn plan(doc: &mut Document, options: &Options) -> (SpaceAudit, Vec<Step>) {
     (audit::run(doc), steps)
 }
 
-pub fn optimize(doc: &mut Document, options: &Options) -> Result<OptimizeResult, ReadError> {
+pub fn optimize(
+    doc: &mut Document,
+    options: &Options,
+    codec: Option<&dyn ImageCodec>,
+) -> Result<OptimizeResult, ReadError> {
     let space = audit::run(doc);
     let unreferenced = unreferenced_count(doc);
     let plain = doc.save_rewrite(&SaveOptions::default())?;
@@ -39,7 +45,7 @@ pub fn optimize(doc: &mut Document, options: &Options) -> Result<OptimizeResult,
     let doc_length = doc.length() as u64;
     let pdfa_part_1 = doc.pdfa_part() == Some(1);
     let mut results = vec![(Step::RemoveUnreferenced, unreferenced)];
-    let notes = Vec::new();
+    let mut notes = Vec::new();
 
     if options.strip_thumbnails {
         results.push((Step::StripThumbnails, strip::thumbnails(&mut working)));
@@ -58,6 +64,29 @@ pub fn optimize(doc: &mut Document, options: &Options) -> Result<OptimizeResult,
     } else {
         0
     };
+    if options.subset_fonts {
+        let (trimmed, partial) = fonts::run(&mut working);
+        results.push((Step::SubsetFonts, trimmed));
+        if partial {
+            notes.push(Note::LeftPartialFonts);
+        }
+    }
+    if options.bilevel_tolerance >= 0 || options.image_dpi > 0 {
+        let mut images = Images::new(options, codec);
+        images.run(&mut working);
+        if options.bilevel_tolerance >= 0 {
+            results.push((Step::BilevelImages, images.bilevel));
+        }
+        if options.image_dpi > 0 {
+            results.push((Step::DownsampleImages, images.downsampled));
+        }
+        if images.partial {
+            notes.push(Note::LeftPartialImages);
+        }
+        if images.needs_codec && !notes.contains(&Note::NeedsCodec) {
+            notes.push(Note::NeedsCodec);
+        }
+    }
     let (recompressed, converted) = streams::run(
         &mut working,
         options.recompress_streams,
@@ -84,7 +113,8 @@ pub fn optimize(doc: &mut Document, options: &Options) -> Result<OptimizeResult,
         results.push((Step::ObjectStreams, usize::from(packed_wins)));
     }
     // A plain rewrite is the floor, unless the file was asked to be encrypted or given an id.
-    if best.len() > plain.bytes.len() && options.security.is_none() && options.document_id.is_none() {
+    if best.len() > plain.bytes.len() && options.security.is_none() && options.document_id.is_none()
+    {
         best = plain.bytes;
     }
     Ok(OptimizeResult {
@@ -98,7 +128,11 @@ pub fn optimize(doc: &mut Document, options: &Options) -> Result<OptimizeResult,
     })
 }
 
-fn save(working: &mut Document, options: &Options, object_streams: bool) -> Result<Vec<u8>, ReadError> {
+fn save(
+    working: &mut Document,
+    options: &Options,
+    object_streams: bool,
+) -> Result<Vec<u8>, ReadError> {
     Ok(working
         .save_rewrite(&SaveOptions {
             use_object_streams: object_streams,

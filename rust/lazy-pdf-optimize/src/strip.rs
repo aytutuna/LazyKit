@@ -86,7 +86,10 @@ pub fn private_data(doc: &mut Document) -> usize {
         };
         let carrier = Some(number) == root
             || name(doc, dict, "Type").as_deref() == Some("Page")
-            || matches!(name(doc, dict, "Subtype").as_deref(), Some("Form" | "Image"));
+            || matches!(
+                name(doc, dict, "Subtype").as_deref(),
+                Some("Form" | "Image")
+            );
         if !carrier {
             continue;
         }

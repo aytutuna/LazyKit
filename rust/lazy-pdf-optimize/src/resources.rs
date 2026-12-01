@@ -30,9 +30,14 @@ struct Usage {
 
 impl Usage {
     fn add(&mut self, category: &'static str, name: &[u8]) {
-        self.names.entry(category).or_default().insert(name.to_vec());
+        self.names
+            .entry(category)
+            .or_default()
+            .insert(name.to_vec());
     }
 }
+
+type Owner = (Loc, Dict, HashMap<&'static str, HashSet<Vec<u8>>>, bool);
 
 struct Pruner<'a> {
     doc: &'a mut Document,
@@ -56,7 +61,11 @@ fn first_name(op: &ContentOperation, index: usize) -> Option<Vec<u8>> {
 
 impl Pruner<'_> {
     fn usage_of(&mut self, loc: Loc, dict: Dict) -> &mut Usage {
-        &mut self.usage.entry(loc).or_insert_with(|| (dict, Usage::default())).1
+        &mut self
+            .usage
+            .entry(loc)
+            .or_insert_with(|| (dict, Usage::default()))
+            .1
     }
 
     fn run(&mut self) -> usize {
@@ -127,10 +136,17 @@ impl Pruner<'_> {
         }
         let mut tables: Vec<(Loc, Table)> = Vec::new();
         let mut index: HashMap<Loc, usize> = HashMap::new();
-        let owners: Vec<(Loc, Dict, HashMap<&'static str, HashSet<Vec<u8>>>, bool)> = self
+        let owners: Vec<Owner> = self
             .usage
             .iter()
-            .map(|(loc, (dict, usage))| (loc.clone(), dict.clone(), usage.names.clone(), usage.unsafe_))
+            .map(|(loc, (dict, usage))| {
+                (
+                    loc.clone(),
+                    dict.clone(),
+                    usage.names.clone(),
+                    usage.unsafe_,
+                )
+            })
             .collect();
         for (loc, dict, names, unsafe_) in owners {
             for category in CATEGORIES {
@@ -363,4 +379,3 @@ impl Pruner<'_> {
         }
     }
 }
-

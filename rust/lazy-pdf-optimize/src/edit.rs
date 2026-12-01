@@ -1,7 +1,5 @@
 //! Small helpers over the document's mutable side.
 
-use std::sync::Arc;
-
 use lazy_pdf_syntax::{Dict, Document, Object, Parm, Stream};
 
 /// The dictionary of an object that has one: a dictionary itself, or a stream's.
@@ -41,10 +39,6 @@ pub fn root_number(doc: &Document) -> Option<u32> {
         Some(Object::Ref(r)) => Some(r.number),
         _ => None,
     }
-}
-
-pub fn shared(object: &Object) -> Arc<Object> {
-    Arc::new(object.clone())
 }
 
 pub fn parm_to_object(parm: &Parm) -> Object {

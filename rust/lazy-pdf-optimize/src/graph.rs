@@ -135,19 +135,27 @@ pub fn redirect(doc: &mut Document, map: &std::collections::HashMap<u32, u32>) {
     if map.is_empty() {
         return;
     }
-    fn go(value: &Object, depth: usize, map: &std::collections::HashMap<u32, u32>) -> Option<Object> {
+    fn go(
+        value: &Object,
+        depth: usize,
+        map: &std::collections::HashMap<u32, u32>,
+    ) -> Option<Object> {
         if depth > MAX_DEPTH {
             return None;
         }
         match value {
             Object::Ref(r) => map.get(&r.number).map(|to| Object::reference(*to, 0)),
             Object::Array(items) => {
-                let new: Vec<Option<Object>> = items.iter().map(|i| go(i, depth + 1, map)).collect();
+                let new: Vec<Option<Object>> =
+                    items.iter().map(|i| go(i, depth + 1, map)).collect();
                 if new.iter().all(Option::is_none) {
                     return None;
                 }
                 Some(Object::Array(
-                    new.into_iter().zip(items).map(|(n, o)| n.unwrap_or_else(|| o.clone())).collect(),
+                    new.into_iter()
+                        .zip(items)
+                        .map(|(n, o)| n.unwrap_or_else(|| o.clone()))
+                        .collect(),
                 ))
             }
             Object::Dict(d) => redirect_dict(d, depth, map).map(Object::Dict),
@@ -159,7 +167,11 @@ pub fn redirect(doc: &mut Document, map: &std::collections::HashMap<u32, u32>) {
             _ => None,
         }
     }
-    fn redirect_dict(d: &Dict, depth: usize, map: &std::collections::HashMap<u32, u32>) -> Option<Dict> {
+    fn redirect_dict(
+        d: &Dict,
+        depth: usize,
+        map: &std::collections::HashMap<u32, u32>,
+    ) -> Option<Dict> {
         let mut changed = false;
         let mut copy = Dict::new();
         for (key, value) in d.live_entries() {
@@ -197,7 +209,13 @@ pub fn canonical(value: &Object, name: &dyn Fn(u32) -> u32, skip_length: bool) -
     text
 }
 
-fn write(text: &mut String, value: &Object, name: &dyn Fn(u32) -> u32, skip_length: bool, depth: usize) {
+fn write(
+    text: &mut String,
+    value: &Object,
+    name: &dyn Fn(u32) -> u32,
+    skip_length: bool,
+    depth: usize,
+) {
     if depth > MAX_DEPTH {
         text.push('~');
         return;
@@ -233,7 +251,13 @@ fn write(text: &mut String, value: &Object, name: &dyn Fn(u32) -> u32, skip_leng
     }
 }
 
-fn write_dict(text: &mut String, dict: &Dict, name: &dyn Fn(u32) -> u32, skip_length: bool, depth: usize) {
+fn write_dict(
+    text: &mut String,
+    dict: &Dict,
+    name: &dyn Fn(u32) -> u32,
+    skip_length: bool,
+    depth: usize,
+) {
     text.push_str("<<");
     let mut keys: Vec<&Name> = dict.live_entries().map(|(k, _)| k).collect();
     keys.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));

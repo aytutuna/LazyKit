@@ -86,7 +86,9 @@ fn encode_stream(doc: &mut Document, number: u32, stream: &Stream) -> bool {
         }
         let mut keep = Dict::new();
         for (key, value) in &stage.parms {
-            let is_predictor_key = PREDICTOR_KEYS.iter().any(|p| p.as_bytes() == key.as_slice());
+            let is_predictor_key = PREDICTOR_KEYS
+                .iter()
+                .any(|p| p.as_bytes() == key.as_slice());
             if has_predictor && is_predictor_key {
                 keep.add(Name(key.clone()), parm_to_object(value));
             } else {

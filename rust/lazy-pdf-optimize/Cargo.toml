@@ -12,5 +12,7 @@ lazy-pdf-filters = { path = "../lazy-pdf-filters" }
 lazy-pdf-fonts = { path = "../lazy-pdf-fonts" }
 lazy-pdf-text = { path = "../lazy-pdf-text" }
 sha2 = "0.11"
+jpeg-decoder = { version = "0.3", default-features = false }
+jpeg-encoder = { version = "0.7", default-features = false, features = ["std"] }
 
 [dev-dependencies]

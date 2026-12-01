@@ -66,33 +66,13 @@ pub fn each_located(number: u32, root: &Object, visit: &mut dyn FnMut(&Dict, &Lo
     go(root, &mut loc, 0, visit);
 }
 
-/// The value at `path` inside `root`, through direct containers only.
-pub fn value_at<'a>(root: &'a Object, path: &[Step]) -> Option<&'a Object> {
-    let mut current = root;
-    for step in path {
-        current = match (current, step) {
-            (Object::Dict(d), Step::Key(k)) => d.get_bytes(k)?,
-            (Object::Stream(s), Step::Key(k)) => s.dict.get_bytes(k)?,
-            (Object::Array(items), Step::Index(i)) => items.get(*i)?,
-            _ => return None,
-        };
-    }
-    Some(current)
-}
-
-/// The dictionary at `loc`, read through the document.
-pub fn dict_at(doc: &mut Document, loc: &Loc) -> Option<Dict> {
-    let object = doc.get(loc.number)?;
-    match value_at(&object, &loc.path)? {
-        Object::Dict(d) => Some(d.clone()),
-        Object::Stream(s) => Some(s.dict.clone()),
-        _ => None,
-    }
-}
-
 /// Replaces the dictionary at `loc` with what `edit` makes of it.
 pub fn replace_at(doc: &mut Document, loc: &Loc, edit: impl FnOnce(&Dict) -> Dict) -> bool {
-    fn go(value: &Object, path: &[Step], edit: &mut Option<impl FnOnce(&Dict) -> Dict>) -> Option<Object> {
+    fn go(
+        value: &Object,
+        path: &[Step],
+        edit: &mut Option<impl FnOnce(&Dict) -> Dict>,
+    ) -> Option<Object> {
         let Some((first, rest)) = path.split_first() else {
             return match value {
                 Object::Dict(d) => Some(Object::Dict((edit.take()?)(d))),
@@ -193,4 +173,49 @@ pub fn page_resources(doc: &mut Document, number: u32) -> Option<(Loc, Dict)> {
         }
     }
     None
+}
+
+/// Calls `visit` on every reference inside object `number` with the place of the dictionary or array that holds it.
+pub fn each_ref(number: u32, root: &Object, visit: &mut dyn FnMut(&Loc, &lazy_pdf_syntax::Ref)) {
+    fn go(
+        value: &Object,
+        loc: &mut Loc,
+        depth: usize,
+        visit: &mut dyn FnMut(&Loc, &lazy_pdf_syntax::Ref),
+    ) {
+        if depth > MAX_DEPTH {
+            return;
+        }
+        let dict = match value {
+            Object::Stream(s) => Some(&s.dict),
+            Object::Dict(d) => Some(d),
+            _ => None,
+        };
+        if let Some(dict) = dict {
+            for (key, child) in dict.live_entries() {
+                step(child, Step::Key(key.as_bytes().to_vec()), loc, depth, visit);
+            }
+        } else if let Object::Array(items) = value {
+            for (i, child) in items.iter().enumerate() {
+                step(child, Step::Index(i), loc, depth, visit);
+            }
+        }
+    }
+    fn step(
+        child: &Object,
+        at: Step,
+        loc: &mut Loc,
+        depth: usize,
+        visit: &mut dyn FnMut(&Loc, &lazy_pdf_syntax::Ref),
+    ) {
+        if let Object::Ref(r) = child {
+            visit(loc, r);
+        } else {
+            loc.path.push(at);
+            go(child, loc, depth + 1, visit);
+            loc.path.pop();
+        }
+    }
+    let mut loc = Loc::object(number);
+    go(root, &mut loc, 0, visit);
 }
