@@ -2,323 +2,608 @@
 < steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 StripPrivateData=0 PruneResources=1 SubsetFonts=0 BilevelImages=1 DownsampleImages=4 RecompressStreams=4 ConvertOldFilters=0 RemoveDuplicates=1 ObjectStreams=1
 < notes 0
 < smaller True
-< res XObject Fm0,Im0,Im1,Im2,Im3,Im4,Im5
-< form Fm0 2a74b2ea65a7e3e3
-< formimage Im0 300x300 bpc8 DeviceRGB FlateDecode ea9b510f1a5bfc03
-< image Im0 133x100 bpc8 DeviceRGB FlateDecode 8bf77d30a450be9f
-< image Im1 300x300 bpc1 DeviceGray FlateDecode 97e5b643b1703d70
-< image Im2 67x67 bpc8 DeviceRGB FlateDecode eccee113f2fdf902
-< image Im3 133x100 bpc8 DeviceRGB FlateDecode 8bf77d30a450be9f
-< mask Im3 133x100 bpc8 DeviceGray FlateDecode 08bcf6aec36488b8
-< image Im4 133x100 bpc8 DeviceRGB FlateDecode 8bf77d30a450be9f
-< image Im5 67x67 bpc8 DeviceGray FlateDecode 4443e01e76e3baa5
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents 4444fb595298dc3d
+< p0 res XObject Fm0,Im0,Im1,Im2,Im3,Im4,Im5
+< p0 form Fm0 2a74b2ea65a7e3e3
+< p0 formimage Im0 300x300 bpc8 DeviceRGB FlateDecode ea9b510f1a5bfc03
+< p0 image Im0 133x100 bpc8 DeviceRGB FlateDecode 8bf77d30a450be9f
+< p0 image Im1 300x300 bpc1 DeviceGray FlateDecode 97e5b643b1703d70
+< p0 image Im2 67x67 bpc8 DeviceRGB FlateDecode eccee113f2fdf902
+< p0 image Im3 133x100 bpc8 DeviceRGB FlateDecode 8bf77d30a450be9f
+< p0 mask Im3 133x100 bpc8 DeviceGray FlateDecode 08bcf6aec36488b8
+< p0 image Im4 133x100 bpc8 DeviceRGB FlateDecode 8bf77d30a450be9f
+< p0 image Im5 67x67 bpc8 DeviceGray FlateDecode 4443e01e76e3baa5
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
 < objects 2
 > images Balanced
 < steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 PruneResources=1 SubsetFonts=0 DownsampleImages=4 RecompressStreams=5 ConvertOldFilters=0 RemoveDuplicates=1 ObjectStreams=1
 < notes 0
 < smaller True
-< res XObject Fm0,Im0,Im1,Im2,Im3,Im4,Im5
-< form Fm0 2a74b2ea65a7e3e3
-< formimage Im0 300x300 bpc8 DeviceRGB FlateDecode ea9b510f1a5bfc03
-< image Im0 208x156 bpc8 DeviceRGB FlateDecode 21a550ce10cf0978
-< image Im1 300x300 bpc8 DeviceGray FlateDecode c83a2b4a2887376a
-< image Im2 104x104 bpc8 DeviceRGB FlateDecode f54e7055697f4bbf
-< image Im3 208x156 bpc8 DeviceRGB FlateDecode 21a550ce10cf0978
-< mask Im3 208x156 bpc8 DeviceGray FlateDecode 8fbce09c101139b0
-< image Im4 208x156 bpc8 DeviceRGB FlateDecode 21a550ce10cf0978
-< image Im5 104x104 bpc8 DeviceGray FlateDecode 5564235ab37e70a8
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents 4444fb595298dc3d
+< p0 res XObject Fm0,Im0,Im1,Im2,Im3,Im4,Im5
+< p0 form Fm0 2a74b2ea65a7e3e3
+< p0 formimage Im0 300x300 bpc8 DeviceRGB FlateDecode ea9b510f1a5bfc03
+< p0 image Im0 208x156 bpc8 DeviceRGB FlateDecode 21a550ce10cf0978
+< p0 image Im1 300x300 bpc8 DeviceGray FlateDecode c83a2b4a2887376a
+< p0 image Im2 104x104 bpc8 DeviceRGB FlateDecode f54e7055697f4bbf
+< p0 image Im3 208x156 bpc8 DeviceRGB FlateDecode 21a550ce10cf0978
+< p0 mask Im3 208x156 bpc8 DeviceGray FlateDecode 8fbce09c101139b0
+< p0 image Im4 208x156 bpc8 DeviceRGB FlateDecode 21a550ce10cf0978
+< p0 image Im5 104x104 bpc8 DeviceGray FlateDecode 5564235ab37e70a8
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
 < objects 2
 > images HighQuality
 < steps RemoveUnreferenced=0 StripThumbnails=0 PruneResources=1 BilevelImages=0 DownsampleImages=0 RecompressStreams=10 ConvertOldFilters=0 RemoveDuplicates=1 ObjectStreams=1
 < notes 0
 < smaller True
-< res XObject Fm0,Im0,Im1,Im2,Im3,Im4,Im5
-< form Fm0 2a74b2ea65a7e3e3
-< formimage Im0 300x300 bpc8 DeviceRGB FlateDecode ea9b510f1a5bfc03
-< image Im0 400x300 bpc8 DeviceRGB FlateDecode 8ddd8d9d87aa210d
-< image Im1 300x300 bpc8 DeviceGray FlateDecode c83a2b4a2887376a
-< image Im2 256x128 bpc4 [Indexed FlateDecode 71aab98716e4a28d
-< image Im3 400x300 bpc8 DeviceRGB FlateDecode 8ddd8d9d87aa210d
-< mask Im3 400x300 bpc8 DeviceGray FlateDecode 8fc658f61ed25f2b
-< image Im4 400x300 bpc8 DeviceRGB FlateDecode 8ddd8d9d87aa210d
-< image Im5 200x200 bpc16 DeviceGray FlateDecode a10d7fd40ed456f3
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents 4444fb595298dc3d
+< p0 res XObject Fm0,Im0,Im1,Im2,Im3,Im4,Im5
+< p0 form Fm0 2a74b2ea65a7e3e3
+< p0 formimage Im0 300x300 bpc8 DeviceRGB FlateDecode ea9b510f1a5bfc03
+< p0 image Im0 400x300 bpc8 DeviceRGB FlateDecode 8ddd8d9d87aa210d
+< p0 image Im1 300x300 bpc8 DeviceGray FlateDecode c83a2b4a2887376a
+< p0 image Im2 256x128 bpc4 [Indexed FlateDecode 71aab98716e4a28d
+< p0 image Im3 400x300 bpc8 DeviceRGB FlateDecode 8ddd8d9d87aa210d
+< p0 mask Im3 400x300 bpc8 DeviceGray FlateDecode 8fc658f61ed25f2b
+< p0 image Im4 400x300 bpc8 DeviceRGB FlateDecode 8ddd8d9d87aa210d
+< p0 image Im5 200x200 bpc16 DeviceGray FlateDecode a10d7fd40ed456f3
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
 < objects 2
 > font-simple Small
 < steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 StripPrivateData=0 PruneResources=0 SubsetFonts=1 BilevelImages=0 DownsampleImages=0 RecompressStreams=0 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1
-< font F1 Carlito program 33624 ae22f64e457a39ea length1 33624
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents 2e46605b91f55a96
+< p0 res Font F1
+< p0 font F1 Carlito program 33624 ae22f64e457a39ea length1 33624
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
 < objects 2
 > font-simple Balanced
 < steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 PruneResources=0 SubsetFonts=1 DownsampleImages=0 RecompressStreams=0 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1
-< font F1 Carlito program 33624 ae22f64e457a39ea length1 33624
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents 2e46605b91f55a96
+< p0 res Font F1
+< p0 font F1 Carlito program 33624 ae22f64e457a39ea length1 33624
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
 < objects 2
 > font-simple HighQuality
 < steps RemoveUnreferenced=0 StripThumbnails=0 PruneResources=0 BilevelImages=0 DownsampleImages=0 RecompressStreams=1 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1
-< font F1 Carlito program 628032 f6418f708baede97 length1 628032
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents 2e46605b91f55a96
+< p0 res Font F1
+< p0 font F1 Carlito program 628032 f6418f708baede97 length1 628032
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
 < objects 2
 > font-unused Small
 < steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 StripPrivateData=0 PruneResources=1 SubsetFonts=1 BilevelImages=0 DownsampleImages=0 RecompressStreams=0 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1
-< font F1 Carlito program 32996 73a5e788450bccbd length1 32996
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents ec5c424c291deed9
+< p0 res Font F1
+< p0 font F1 Carlito program 32996 73a5e788450bccbd length1 32996
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
 < objects 2
 > font-unused Balanced
 < steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 PruneResources=1 SubsetFonts=1 DownsampleImages=0 RecompressStreams=0 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1
-< font F1 Carlito program 32996 73a5e788450bccbd length1 32996
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents ec5c424c291deed9
+< p0 res Font F1
+< p0 font F1 Carlito program 32996 73a5e788450bccbd length1 32996
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
 < objects 2
 > font-unused HighQuality
 < steps RemoveUnreferenced=0 StripThumbnails=0 PruneResources=1 BilevelImages=0 DownsampleImages=0 RecompressStreams=1 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1
-< font F1 Carlito program 628032 f6418f708baede97 length1 628032
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents ec5c424c291deed9
+< p0 res Font F1
+< p0 font F1 Carlito program 628032 f6418f708baede97 length1 628032
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
 < objects 2
 > font-composite Small
 < steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 StripPrivateData=0 PruneResources=0 SubsetFonts=1 BilevelImages=0 DownsampleImages=0 RecompressStreams=0 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1
-< font F1 Carlito program 32996 73a5e788450bccbd length1 32996
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents 1efb275c414ba856
+< p0 res Font F1
+< p0 font F1 Carlito program 32996 73a5e788450bccbd length1 32996
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
 < objects 2
 > font-composite Balanced
 < steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 PruneResources=0 SubsetFonts=1 DownsampleImages=0 RecompressStreams=0 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1
-< font F1 Carlito program 32996 73a5e788450bccbd length1 32996
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents 1efb275c414ba856
+< p0 res Font F1
+< p0 font F1 Carlito program 32996 73a5e788450bccbd length1 32996
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
 < objects 2
 > font-composite HighQuality
 < steps RemoveUnreferenced=0 StripThumbnails=0 PruneResources=0 BilevelImages=0 DownsampleImages=0 RecompressStreams=1 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1
-< font F1 Carlito program 628032 f6418f708baede97 length1 628032
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents 1efb275c414ba856
+< p0 res Font F1
+< p0 font F1 Carlito program 628032 f6418f708baede97 length1 628032
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
 < objects 2
 > font-form-dr Small
 < steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 StripPrivateData=0 PruneResources=0 SubsetFonts=0 BilevelImages=0 DownsampleImages=0 RecompressStreams=1 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
 < notes 1
 < smaller True
-< res Font F1
-< font F1 Carlito program 628032 f6418f708baede97 length1 628032
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents ec5c424c291deed9
+< p0 res Font F1
+< p0 font F1 Carlito program 628032 f6418f708baede97 length1 628032
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
+< dr Font=F1
 < objects 2
 > font-form-dr Balanced
 < steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 PruneResources=0 SubsetFonts=0 DownsampleImages=0 RecompressStreams=1 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
 < notes 1
 < smaller True
-< res Font F1
-< font F1 Carlito program 628032 f6418f708baede97 length1 628032
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents ec5c424c291deed9
+< p0 res Font F1
+< p0 font F1 Carlito program 628032 f6418f708baede97 length1 628032
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
+< dr Font=F1
 < objects 2
 > font-form-dr HighQuality
 < steps RemoveUnreferenced=0 StripThumbnails=0 PruneResources=0 BilevelImages=0 DownsampleImages=0 RecompressStreams=1 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1
-< font F1 Carlito program 628032 f6418f708baede97 length1 628032
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents ec5c424c291deed9
+< p0 res Font F1
+< p0 font F1 Carlito program 628032 f6418f708baede97 length1 628032
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
+< dr Font=F1
 < objects 2
 > streams Small
 < steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 StripPrivateData=0 PruneResources=0 SubsetFonts=0 BilevelImages=0 DownsampleImages=0 RecompressStreams=3 ConvertOldFilters=0 RemoveDuplicates=2 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1
-< font F1 Helvetica
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents 15870c9e8a1b833b
+< p0 res Font F1
+< p0 font F1 Helvetica
+< p0 page Thumb=False PieceInfo=False Private=0
+< p0 annot FlateDecode Font=
+< p0 annot FlateDecode Font=
+< p0 annot FlateDecode Font=
+< p0 annot FlateDecode Font=
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots FlateDecode FlateDecode FlateDecode FlateDecode
 < objects 3
 > streams Balanced
 < steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 PruneResources=0 SubsetFonts=0 DownsampleImages=0 RecompressStreams=3 ConvertOldFilters=0 RemoveDuplicates=2 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1
-< font F1 Helvetica
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents 15870c9e8a1b833b
+< p0 res Font F1
+< p0 font F1 Helvetica
+< p0 page Thumb=False PieceInfo=False Private=0
+< p0 annot FlateDecode Font=
+< p0 annot FlateDecode Font=
+< p0 annot FlateDecode Font=
+< p0 annot FlateDecode Font=
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots FlateDecode FlateDecode FlateDecode FlateDecode
 < objects 3
 > streams HighQuality
 < steps RemoveUnreferenced=0 StripThumbnails=0 PruneResources=0 BilevelImages=0 DownsampleImages=0 RecompressStreams=3 ConvertOldFilters=0 RemoveDuplicates=2 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1
-< font F1 Helvetica
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents 15870c9e8a1b833b
+< p0 res Font F1
+< p0 font F1 Helvetica
+< p0 page Thumb=False PieceInfo=False Private=0
+< p0 annot FlateDecode Font=
+< p0 annot FlateDecode Font=
+< p0 annot FlateDecode Font=
+< p0 annot FlateDecode Font=
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots FlateDecode FlateDecode FlateDecode FlateDecode
 < objects 3
 > resources Small
 < steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 StripPrivateData=0 PruneResources=6 SubsetFonts=0 BilevelImages=1 DownsampleImages=0 RecompressStreams=0 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1
-< res XObject Im1
-< res ExtGState GS1
-< res ColorSpace Cs1,DefaultRGB
-< image Im1 2x2 bpc1 DeviceGray FlateDecode 96a296d224f285c6
-< font F1 Helvetica
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents ff0a753c0b0d41bd
+< p0 res Font F1
+< p0 res XObject Im1
+< p0 res ExtGState GS1
+< p0 res ColorSpace Cs1,DefaultRGB
+< p0 image Im1 2x2 bpc1 DeviceGray FlateDecode 96a296d224f285c6
+< p0 font F1 Helvetica
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
 < objects 1
 > resources Balanced
 < steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 PruneResources=6 SubsetFonts=0 DownsampleImages=0 RecompressStreams=0 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1
-< res XObject Im1
-< res ExtGState GS1
-< res ColorSpace Cs1,DefaultRGB
-< image Im1 2x2 bpc8 DeviceGray FlateDecode 9f64a747e1b97f13
-< font F1 Helvetica
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents ff0a753c0b0d41bd
+< p0 res Font F1
+< p0 res XObject Im1
+< p0 res ExtGState GS1
+< p0 res ColorSpace Cs1,DefaultRGB
+< p0 image Im1 2x2 bpc8 DeviceGray FlateDecode 9f64a747e1b97f13
+< p0 font F1 Helvetica
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
 < objects 1
 > resources HighQuality
 < steps RemoveUnreferenced=0 StripThumbnails=0 PruneResources=6 BilevelImages=0 DownsampleImages=0 RecompressStreams=0 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1
-< res XObject Im1
-< res ExtGState GS1
-< res ColorSpace Cs1,DefaultRGB
-< image Im1 2x2 bpc8 DeviceGray FlateDecode 9f64a747e1b97f13
-< font F1 Helvetica
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents ff0a753c0b0d41bd
+< p0 res Font F1
+< p0 res XObject Im1
+< p0 res ExtGState GS1
+< p0 res ColorSpace Cs1,DefaultRGB
+< p0 image Im1 2x2 bpc8 DeviceGray FlateDecode 9f64a747e1b97f13
+< p0 font F1 Helvetica
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
 < objects 1
 > duplicates Small
 < steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 StripPrivateData=0 PruneResources=0 SubsetFonts=0 BilevelImages=2 DownsampleImages=0 RecompressStreams=1 ConvertOldFilters=0 RemoveDuplicates=2 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1,F2
-< res XObject Im1,Im2
-< image Im1 2x2 bpc1 DeviceGray FlateDecode 96a296d224f285c6
-< image Im2 2x2 bpc1 DeviceGray FlateDecode 96a296d224f285c6
-< font F1 Helvetica
-< font F2 Helvetica
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents 03ec521f1ff47327
+< p0 res Font F1,F2
+< p0 res XObject Im1,Im2
+< p0 image Im1 2x2 bpc1 DeviceGray FlateDecode 96a296d224f285c6
+< p0 image Im2 2x2 bpc1 DeviceGray FlateDecode 96a296d224f285c6
+< p0 font F1 Helvetica
+< p0 font F2 Helvetica
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
 < objects 1
 > duplicates Balanced
 < steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 PruneResources=0 SubsetFonts=0 DownsampleImages=0 RecompressStreams=1 ConvertOldFilters=0 RemoveDuplicates=2 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1,F2
-< res XObject Im1,Im2
-< image Im1 2x2 bpc8 DeviceGray FlateDecode 63d987d1c6d69751
-< image Im2 2x2 bpc8 DeviceGray FlateDecode 63d987d1c6d69751
-< font F1 Helvetica
-< font F2 Helvetica
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents 03ec521f1ff47327
+< p0 res Font F1,F2
+< p0 res XObject Im1,Im2
+< p0 image Im1 2x2 bpc8 DeviceGray FlateDecode 63d987d1c6d69751
+< p0 image Im2 2x2 bpc8 DeviceGray FlateDecode 63d987d1c6d69751
+< p0 font F1 Helvetica
+< p0 font F2 Helvetica
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
 < objects 1
 > duplicates HighQuality
 < steps RemoveUnreferenced=0 StripThumbnails=0 PruneResources=0 BilevelImages=0 DownsampleImages=0 RecompressStreams=1 ConvertOldFilters=0 RemoveDuplicates=2 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1,F2
-< res XObject Im1,Im2
-< image Im1 2x2 bpc8 DeviceGray FlateDecode 63d987d1c6d69751
-< image Im2 2x2 bpc8 DeviceGray FlateDecode 63d987d1c6d69751
-< font F1 Helvetica
-< font F2 Helvetica
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents 03ec521f1ff47327
+< p0 res Font F1,F2
+< p0 res XObject Im1,Im2
+< p0 image Im1 2x2 bpc8 DeviceGray FlateDecode 63d987d1c6d69751
+< p0 image Im2 2x2 bpc8 DeviceGray FlateDecode 63d987d1c6d69751
+< p0 font F1 Helvetica
+< p0 font F2 Helvetica
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
 < objects 1
 > strip Small
 < steps RemoveUnreferenced=1 StripThumbnails=1 StripPieceInfo=3 StripPrivateData=6 PruneResources=0 SubsetFonts=0 BilevelImages=1 DownsampleImages=0 RecompressStreams=0 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1
-< res XObject Im1
-< image Im1 2x2 bpc1 DeviceGray FlateDecode 96a296d224f285c6
-< font F1 Helvetica
-< page Thumb=False PieceInfo=False Private=0
+< pages 1
+< p0 contents 555f690db1d69004
+< p0 res Font F1
+< p0 res XObject Im1
+< p0 image Im1 2x2 bpc1 DeviceGray FlateDecode 96a296d224f285c6
+< p0 font F1 Helvetica
+< p0 page Thumb=False PieceInfo=False Private=0
 < catalog PieceInfo=False Private=0 LastModified=False
-< annots 
 < objects 1
 > strip Balanced
 < steps RemoveUnreferenced=1 StripThumbnails=1 StripPieceInfo=3 PruneResources=0 SubsetFonts=0 DownsampleImages=0 RecompressStreams=0 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1
-< res XObject Im1
-< image Im1 2x2 bpc8 DeviceGray FlateDecode 9f64a747e1b97f13
-< font F1 Helvetica
-< page Thumb=False PieceInfo=False Private=1
+< pages 1
+< p0 contents 555f690db1d69004
+< p0 res Font F1
+< p0 res XObject Im1
+< p0 image Im1 2x2 bpc8 DeviceGray FlateDecode 9f64a747e1b97f13
+< p0 font F1 Helvetica
+< p0 page Thumb=False PieceInfo=False Private=1
 < catalog PieceInfo=False Private=1 LastModified=True
-< annots 
 < objects 1
 > strip HighQuality
 < steps RemoveUnreferenced=1 StripThumbnails=1 PruneResources=0 BilevelImages=0 DownsampleImages=0 RecompressStreams=0 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
 < notes 0
 < smaller True
-< res Font F1
-< res XObject Im1
-< image Im1 2x2 bpc8 DeviceGray FlateDecode 9f64a747e1b97f13
-< font F1 Helvetica
-< page Thumb=False PieceInfo=True Private=1
+< pages 1
+< p0 contents 555f690db1d69004
+< p0 res Font F1
+< p0 res XObject Im1
+< p0 image Im1 2x2 bpc8 DeviceGray FlateDecode 9f64a747e1b97f13
+< p0 font F1 Helvetica
+< p0 page Thumb=False PieceInfo=True Private=1
 < catalog PieceInfo=True Private=1 LastModified=True
-< annots 
 < objects 1
+> inherited Small
+< steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 StripPrivateData=0 PruneResources=2 SubsetFonts=0 BilevelImages=1 DownsampleImages=0 RecompressStreams=1 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
+< notes 0
+< smaller True
+< pages 2
+< p0 contents 519e557ec6d7117d
+< p0 res Font F1,F2
+< p0 res XObject Im1
+< p0 image Im1 2x2 bpc1 DeviceGray FlateDecode 96a296d224f285c6
+< p0 font F1 Helvetica
+< p0 font F2 Courier
+< p0 page Thumb=False PieceInfo=False Private=0
+< p1 contents 4b52a8f5c38dc7f5
+< p1 res Font F1,F2
+< p1 res XObject Im1
+< p1 image Im1 2x2 bpc1 DeviceGray FlateDecode 96a296d224f285c6
+< p1 font F1 Helvetica
+< p1 font F2 Courier
+< p1 page Thumb=False PieceInfo=False Private=0
+< catalog PieceInfo=False Private=0 LastModified=False
+< objects 2
+> inherited Balanced
+< steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 PruneResources=2 SubsetFonts=0 DownsampleImages=0 RecompressStreams=1 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
+< notes 0
+< smaller True
+< pages 2
+< p0 contents 519e557ec6d7117d
+< p0 res Font F1,F2
+< p0 res XObject Im1
+< p0 image Im1 2x2 bpc8 DeviceGray FlateDecode 9f64a747e1b97f13
+< p0 font F1 Helvetica
+< p0 font F2 Courier
+< p0 page Thumb=False PieceInfo=False Private=0
+< p1 contents 4b52a8f5c38dc7f5
+< p1 res Font F1,F2
+< p1 res XObject Im1
+< p1 image Im1 2x2 bpc8 DeviceGray FlateDecode 9f64a747e1b97f13
+< p1 font F1 Helvetica
+< p1 font F2 Courier
+< p1 page Thumb=False PieceInfo=False Private=0
+< catalog PieceInfo=False Private=0 LastModified=False
+< objects 2
+> inherited HighQuality
+< steps RemoveUnreferenced=0 StripThumbnails=0 PruneResources=2 BilevelImages=0 DownsampleImages=0 RecompressStreams=1 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
+< notes 0
+< smaller True
+< pages 2
+< p0 contents 519e557ec6d7117d
+< p0 res Font F1,F2
+< p0 res XObject Im1
+< p0 image Im1 2x2 bpc8 DeviceGray FlateDecode 9f64a747e1b97f13
+< p0 font F1 Helvetica
+< p0 font F2 Courier
+< p0 page Thumb=False PieceInfo=False Private=0
+< p1 contents 4b52a8f5c38dc7f5
+< p1 res Font F1,F2
+< p1 res XObject Im1
+< p1 image Im1 2x2 bpc8 DeviceGray FlateDecode 9f64a747e1b97f13
+< p1 font F1 Helvetica
+< p1 font F2 Courier
+< p1 page Thumb=False PieceInfo=False Private=0
+< catalog PieceInfo=False Private=0 LastModified=False
+< objects 2
+> dr-shared Small
+< steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 StripPrivateData=0 PruneResources=0 SubsetFonts=0 BilevelImages=0 DownsampleImages=0 RecompressStreams=0 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
+< notes 0
+< smaller True
+< pages 1
+< p0 contents eedbc35ea19b679a
+< p0 res Font F1,Helv
+< p0 font F1 Helvetica
+< p0 font Helv Courier
+< p0 page Thumb=False PieceInfo=False Private=0
+< catalog PieceInfo=False Private=0 LastModified=False
+< dr Font=F1,Helv
+< objects 1
+> dr-shared Balanced
+< steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 PruneResources=0 SubsetFonts=0 DownsampleImages=0 RecompressStreams=0 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
+< notes 0
+< smaller True
+< pages 1
+< p0 contents eedbc35ea19b679a
+< p0 res Font F1,Helv
+< p0 font F1 Helvetica
+< p0 font Helv Courier
+< p0 page Thumb=False PieceInfo=False Private=0
+< catalog PieceInfo=False Private=0 LastModified=False
+< dr Font=F1,Helv
+< objects 1
+> dr-shared HighQuality
+< steps RemoveUnreferenced=0 StripThumbnails=0 PruneResources=0 BilevelImages=0 DownsampleImages=0 RecompressStreams=0 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
+< notes 0
+< smaller True
+< pages 1
+< p0 contents eedbc35ea19b679a
+< p0 res Font F1,Helv
+< p0 font F1 Helvetica
+< p0 font Helv Courier
+< p0 page Thumb=False PieceInfo=False Private=0
+< catalog PieceInfo=False Private=0 LastModified=False
+< dr Font=F1,Helv
+< objects 1
+> appearance-bare Small
+< steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 StripPrivateData=0 PruneResources=1 SubsetFonts=0 BilevelImages=0 DownsampleImages=0 RecompressStreams=0 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
+< notes 0
+< smaller True
+< pages 1
+< p0 contents eedbc35ea19b679a
+< p0 res Font F1
+< p0 font F1 Helvetica
+< p0 page Thumb=False PieceInfo=False Private=0
+< p0 annot - Font=F1
+< catalog PieceInfo=False Private=0 LastModified=False
+< objects 2
+> appearance-bare Balanced
+< steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 PruneResources=1 SubsetFonts=0 DownsampleImages=0 RecompressStreams=0 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
+< notes 0
+< smaller True
+< pages 1
+< p0 contents eedbc35ea19b679a
+< p0 res Font F1
+< p0 font F1 Helvetica
+< p0 page Thumb=False PieceInfo=False Private=0
+< p0 annot - Font=F1
+< catalog PieceInfo=False Private=0 LastModified=False
+< objects 2
+> appearance-bare HighQuality
+< steps RemoveUnreferenced=0 StripThumbnails=0 PruneResources=1 BilevelImages=0 DownsampleImages=0 RecompressStreams=0 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
+< notes 0
+< smaller True
+< pages 1
+< p0 contents eedbc35ea19b679a
+< p0 res Font F1
+< p0 font F1 Helvetica
+< p0 page Thumb=False PieceInfo=False Private=0
+< p0 annot - Font=F1
+< catalog PieceInfo=False Private=0 LastModified=False
+< objects 2
+> type3 Small
+< steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 StripPrivateData=0 PruneResources=2 SubsetFonts=0 BilevelImages=1 DownsampleImages=0 RecompressStreams=0 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
+< notes 0
+< smaller True
+< pages 1
+< p0 contents a618d043ec8e42cf
+< p0 res Font F1
+< p0 font F1  type3 Im1,Im2
+< p0 page Thumb=False PieceInfo=False Private=0
+< catalog PieceInfo=False Private=0 LastModified=False
+< objects 2
+> type3 Balanced
+< steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 PruneResources=2 SubsetFonts=0 DownsampleImages=0 RecompressStreams=1 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
+< notes 0
+< smaller True
+< pages 1
+< p0 contents a618d043ec8e42cf
+< p0 res Font F1
+< p0 font F1  type3 Im1,Im2
+< p0 page Thumb=False PieceInfo=False Private=0
+< catalog PieceInfo=False Private=0 LastModified=False
+< objects 2
+> type3 HighQuality
+< steps RemoveUnreferenced=0 StripThumbnails=0 PruneResources=2 BilevelImages=0 DownsampleImages=0 RecompressStreams=1 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
+< notes 0
+< smaller True
+< pages 1
+< p0 contents a618d043ec8e42cf
+< p0 res Font F1
+< p0 font F1  type3 Im1,Im2
+< p0 page Thumb=False PieceInfo=False Private=0
+< catalog PieceInfo=False Private=0 LastModified=False
+< objects 2
+> multipage Small
+< steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 StripPrivateData=0 PruneResources=1 SubsetFonts=0 BilevelImages=0 DownsampleImages=1 RecompressStreams=2 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
+< notes 0
+< smaller True
+< pages 3
+< p0 contents d8daac2fb75935d1
+< p0 res Font F1
+< p0 res XObject Im1
+< p0 image Im1 133x133 bpc8 DeviceRGB FlateDecode 8563a64642227f56
+< p0 font F1 Helvetica
+< p0 page Thumb=False PieceInfo=False Private=0
+< p1 contents 721c7d87ae0e39fb
+< p1 res Font F2
+< p1 res XObject Im1,Im2
+< p1 image Im1 133x133 bpc8 DeviceRGB FlateDecode 8563a64642227f56
+< p1 image Im2 300x300 bpc8 DeviceRGB FlateDecode ea9b510f1a5bfc03
+< p1 font F2 Helvetica
+< p1 page Thumb=False PieceInfo=False Private=0
+< p2 contents 8993fb1176139ffb
+< p2 res XObject Im2
+< p2 image Im2 300x300 bpc8 DeviceRGB FlateDecode ea9b510f1a5bfc03
+< p2 page Thumb=False PieceInfo=False Private=0
+< catalog PieceInfo=False Private=0 LastModified=False
+< objects 4
+> multipage Balanced
+< steps RemoveUnreferenced=0 StripThumbnails=0 StripPieceInfo=0 PruneResources=1 SubsetFonts=0 DownsampleImages=1 RecompressStreams=2 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
+< notes 0
+< smaller True
+< pages 3
+< p0 contents d8daac2fb75935d1
+< p0 res Font F1
+< p0 res XObject Im1
+< p0 image Im1 208x208 bpc8 DeviceRGB FlateDecode 5f779e642cd0f08e
+< p0 font F1 Helvetica
+< p0 page Thumb=False PieceInfo=False Private=0
+< p1 contents 721c7d87ae0e39fb
+< p1 res Font F2
+< p1 res XObject Im1,Im2
+< p1 image Im1 208x208 bpc8 DeviceRGB FlateDecode 5f779e642cd0f08e
+< p1 image Im2 300x300 bpc8 DeviceRGB FlateDecode ea9b510f1a5bfc03
+< p1 font F2 Helvetica
+< p1 page Thumb=False PieceInfo=False Private=0
+< p2 contents 8993fb1176139ffb
+< p2 res XObject Im2
+< p2 image Im2 300x300 bpc8 DeviceRGB FlateDecode ea9b510f1a5bfc03
+< p2 page Thumb=False PieceInfo=False Private=0
+< catalog PieceInfo=False Private=0 LastModified=False
+< objects 4
+> multipage HighQuality
+< steps RemoveUnreferenced=0 StripThumbnails=0 PruneResources=1 BilevelImages=0 DownsampleImages=0 RecompressStreams=3 ConvertOldFilters=0 RemoveDuplicates=0 ObjectStreams=1
+< notes 0
+< smaller True
+< pages 3
+< p0 contents d8daac2fb75935d1
+< p0 res Font F1
+< p0 res XObject Im1
+< p0 image Im1 400x400 bpc8 DeviceRGB FlateDecode 4dcb0e514ffff635
+< p0 font F1 Helvetica
+< p0 page Thumb=False PieceInfo=False Private=0
+< p1 contents 721c7d87ae0e39fb
+< p1 res Font F2
+< p1 res XObject Im1,Im2
+< p1 image Im1 400x400 bpc8 DeviceRGB FlateDecode 4dcb0e514ffff635
+< p1 image Im2 300x300 bpc8 DeviceRGB FlateDecode ea9b510f1a5bfc03
+< p1 font F2 Helvetica
+< p1 page Thumb=False PieceInfo=False Private=0
+< p2 contents 8993fb1176139ffb
+< p2 res XObject Im2
+< p2 image Im2 300x300 bpc8 DeviceRGB FlateDecode ea9b510f1a5bfc03
+< p2 page Thumb=False PieceInfo=False Private=0
+< catalog PieceInfo=False Private=0 LastModified=False
+< objects 4
