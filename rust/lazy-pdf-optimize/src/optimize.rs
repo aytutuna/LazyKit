@@ -1,6 +1,7 @@
 //! The run: a plain rewrite, the steps on a copy opened from it, and the best of the saves.
 
 use std::collections::{HashSet, VecDeque};
+use std::sync::Arc;
 
 use lazy_pdf_fonts::StandardFilters;
 use lazy_pdf_syntax::{Document, Object, ReadError, SaveOptions};
@@ -147,14 +148,14 @@ fn save(
 
 fn unreferenced_count(doc: &mut Document) -> usize {
     let mut reached: HashSet<u32> = HashSet::new();
-    let mut queue: VecDeque<Object> = VecDeque::new();
-    queue.push_back(Object::Dict(doc.trailer().clone()));
+    let mut queue: VecDeque<Arc<Object>> = VecDeque::new();
+    queue.push_back(Arc::new(Object::Dict(doc.trailer().clone())));
     while let Some(item) = queue.pop_front() {
         for r in references(&item) {
             if reached.insert(r.number)
                 && let Some(next) = doc.get(r.number)
             {
-                queue.push_back((*next).clone());
+                queue.push_back(next);
             }
         }
     }

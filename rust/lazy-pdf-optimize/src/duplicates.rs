@@ -3,6 +3,7 @@
 //! never merge, because their identity matters.
 
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::Arc;
 
 use lazy_pdf_syntax::{Document, Object};
 use sha2::{Digest, Sha256};
@@ -60,11 +61,11 @@ pub fn run(doc: &mut Document) -> usize {
 
 fn reachable(doc: &mut Document) -> HashSet<u32> {
     let mut reached = HashSet::new();
-    let mut queue: VecDeque<Object> = VecDeque::new();
-    queue.push_back(Object::Dict(doc.trailer().clone()));
+    let mut queue: VecDeque<Arc<Object>> = VecDeque::new();
+    queue.push_back(Arc::new(Object::Dict(doc.trailer().clone())));
     for page in doc.pages().iter() {
         if let Some(object) = doc.get(page.reference.number) {
-            queue.push_back((*object).clone());
+            queue.push_back(object);
         }
     }
     while let Some(item) = queue.pop_front() {
@@ -72,7 +73,7 @@ fn reachable(doc: &mut Document) -> HashSet<u32> {
             if reached.insert(r.number)
                 && let Some(next) = doc.get(r.number)
             {
-                queue.push_back((*next).clone());
+                queue.push_back(next);
             }
         }
     }

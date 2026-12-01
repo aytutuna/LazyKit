@@ -14,6 +14,8 @@
 //!   uses; the reference decides per dictionary and may drop a name another dictionary still uses.
 //! - The run reads at most 256 MB plus 64 times the file's size of decoded streams in all; a step that cannot read a
 //!   stream leaves it, as it does for one that does not decode. The reference has no such limit.
+//! - A file opened with a password that leaves its permissions binding is refused (`PermissionDenied`): the plain rewrite
+//!   would lift them. The new file is written open unless `Options::security` gives a handler.
 //! - Not ported: the Grayscale step (no preset uses it), linearization, and the sanitizer ("Clean for sharing").
 //!
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
