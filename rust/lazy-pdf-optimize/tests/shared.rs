@@ -217,3 +217,64 @@ fn a_composite_font_with_an_unreadable_glyph_map_is_not_trimmed() {
     .unwrap();
     assert_eq!(step(&result, Step::SubsetFonts), 0);
 }
+
+// One appearance with no /Resources of its own, shown on two pages: each page runs it in its own fonts.
+fn two_pages_one_appearance(shared: bool) -> Vec<u8> {
+    let font = carlito();
+    let mut pdf = TestPdf::new();
+    pdf.obj(1, "<</Type /Catalog /Pages 2 0 R>>");
+    pdf.obj(
+        2,
+        "<</Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 200 200]>>",
+    );
+    let second = if shared { 10 } else { 11 };
+    pdf.obj(3, "<</Type /Page /Parent 2 0 R /Contents 5 0 R /Resources <</Font <</F1 6 0 R>>>> /Annots [<</Type /Annot /Subtype /Stamp /Rect [0 0 100 50] /AP <</N 10 0 R>>>>]>>");
+    pdf.obj(4, &format!("<</Type /Page /Parent 2 0 R /Contents 5 0 R /Resources <</Font <</F1 7 0 R>>>> /Annots [<</Type /Annot /Subtype /Stamp /Rect [0 0 100 50] /AP <</N {second} 0 R>>>>]>>"));
+    pdf.stream(5, "", b"q Q");
+    pdf.obj(6, "<</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>");
+    pdf.obj(7, "<</Type /Font /Subtype /TrueType /BaseFont /Carlito /FirstChar 32 /LastChar 126 /FontDescriptor 8 0 R /Encoding /WinAnsiEncoding>>");
+    pdf.obj(8, "<</Type /FontDescriptor /FontName /Carlito /Flags 32 /FontBBox [-200 -300 1200 1000] /ItalicAngle 0 /Ascent 900 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 9 0 R>>");
+    pdf.stream(
+        9,
+        &format!("/Filter /FlateDecode /Length1 {}", font.len()),
+        &deflate(&font),
+    );
+    pdf.stream(
+        10,
+        "/Type /XObject /Subtype /Form /BBox [0 0 100 50]",
+        b"BT /F1 12 Tf 5 5 Td (Hello) Tj ET",
+    );
+    pdf.stream(
+        11,
+        "/Type /XObject /Subtype /Form /BBox [0 0 100 50] /Matrix [1 0 0 1 0 0]",
+        b"BT /F1 12 Tf 5 5 Td (Hello) Tj ET",
+    );
+    pdf.finish()
+}
+
+fn program_size(bytes: Vec<u8>) -> usize {
+    let mut doc = open(bytes);
+    for number in doc.object_numbers() {
+        if let Some(Object::Stream(s)) = doc.get(number).as_deref()
+            && s.dict.contains_key("Length1")
+        {
+            return doc.stream_data(s).unwrap().len();
+        }
+    }
+    panic!("no font program");
+}
+
+#[test]
+fn an_appearance_shown_on_two_pages_runs_in_each_pages_fonts() {
+    let options = Options {
+        subset_fonts: true,
+        ..off()
+    };
+    let mut apart = open(two_pages_one_appearance(false));
+    let mut together = open(two_pages_one_appearance(true));
+    let apart = program_size(optimize(&mut apart, &options, None).unwrap().bytes);
+    let together = program_size(optimize(&mut together, &options, None).unwrap().bytes);
+    assert_eq!(apart, together);
+    // The letters of "Hello" are kept, so the program is more than an empty shell of the font.
+    assert!(together > 5_000, "{together}");
+}
