@@ -10,6 +10,9 @@ use std::sync::{Arc, Mutex};
 pub struct OrtModel {
     session: Mutex<Session>,
     _environment: Arc<Environment>,
+    /// The model's bytes and thread count while Core ML runs it, so a Core ML that fails to run can be replaced by the CPU.
+    #[cfg(feature = "ort-linked")]
+    cpu_fallback: Mutex<Option<(Arc<Environment>, Vec<u8>, usize)>>,
 }
 
 // ONNX Runtime allows one environment per process, so models loaded later share the first one (and its library).
@@ -31,7 +34,8 @@ impl OrtModel {
     }
 
     /// The model on the ONNX Runtime the program was linked with (iOS: the xcframework of the Microsoft.ML.OnnxRuntime
-    /// package, found through ORT_IOS_XCFWK_LOCATION at build time).
+    /// package, found through ORT_IOS_XCFWK_LOCATION at build time). Core ML (the Neural Engine where there is one) runs it
+    /// when the library has it and takes the model; if not, or if it fails to run, the CPU does, as the Swift copy did.
     #[cfg(feature = "ort-linked")]
     pub fn load_linked(onnx: &[u8], threads: usize) -> Result<Self, ModelError> {
         let environment = shared_environment(|| {
@@ -40,6 +44,13 @@ impl OrtModel {
                 .build()
                 .map_err(load_error)
         })?;
+        if let Ok(session) = Self::session(&environment, onnx, threads, true) {
+            return Ok(OrtModel {
+                session: Mutex::new(session),
+                cpu_fallback: Mutex::new(Some((environment.clone(), onnx.to_vec(), threads))),
+                _environment: environment,
+            });
+        }
         Self::open(environment, onnx, threads)
     }
 
@@ -48,16 +59,37 @@ impl OrtModel {
         onnx: &[u8],
         threads: usize,
     ) -> Result<Self, ModelError> {
-        let session = Session::builder(&environment)
-            .map_err(load_error)?
-            .with_intra_threads(threads)
-            .map_err(load_error)?
-            .commit_from_memory(onnx)
-            .map_err(load_error)?;
+        let session = Self::session(&environment, onnx, threads, false)?;
         Ok(OrtModel {
             session: Mutex::new(session),
+            #[cfg(feature = "ort-linked")]
+            cpu_fallback: Mutex::new(None),
             _environment: environment,
         })
+    }
+
+    #[cfg_attr(not(feature = "ort-linked"), allow(unused_variables))]
+    fn session(
+        environment: &Arc<Environment>,
+        onnx: &[u8],
+        threads: usize,
+        core_ml: bool,
+    ) -> Result<Session, ModelError> {
+        let mut builder = Session::builder(environment)
+            .map_err(load_error)?
+            .with_intra_threads(threads)
+            .map_err(load_error)?;
+        #[cfg(feature = "ort-linked")]
+        if core_ml {
+            let provider = ort::ep::CoreML::default()
+                .with_model_format(ort::ep::coreml::ModelFormat::MLProgram)
+                .build()
+                .error_on_failure();
+            builder = builder
+                .with_execution_providers([provider])
+                .map_err(load_error)?;
+        }
+        builder.commit_from_memory(onnx).map_err(load_error)
     }
 }
 
@@ -80,6 +112,27 @@ impl CornerModel for OrtModel {
         if input.len() != INPUT_VALUES {
             return Err(ModelError::Shape);
         }
+        let first = self.run_once(input);
+        #[cfg(feature = "ort-linked")]
+        if first.is_err() {
+            // Core ML did not run it: the CPU does from now on.
+            let fallback = self
+                .cpu_fallback
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .take();
+            if let Some((environment, onnx, threads)) = fallback {
+                let cpu = Self::session(&environment, &onnx, threads, false)?;
+                *self.session.lock().unwrap_or_else(|e| e.into_inner()) = cpu;
+                return self.run_once(input);
+            }
+        }
+        first
+    }
+}
+
+impl OrtModel {
+    fn run_once(&self, input: &[f32]) -> Result<Heatmaps, ModelError> {
         let run = |e: ort::Error| ModelError::Run(e.to_string());
         let tensor = TensorRef::from_array_view(([1usize, 3, 256, 256], input)).map_err(run)?;
         let mut session = self.session.lock().unwrap_or_else(|e| e.into_inner());

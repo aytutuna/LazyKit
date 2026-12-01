@@ -244,6 +244,25 @@ pub trait ModelSource: Send + Sync {
     fn model(&self) -> Result<Vec<u8>, ScanError>;
 }
 
+#[cfg(feature = "ort")]
+fn load(
+    library: &std::path::Path,
+    onnx: &[u8],
+    threads: usize,
+) -> Result<OrtModel, lazy_scan_model::ModelError> {
+    OrtModel::load(library, onnx, threads)
+}
+
+/// The library is linked in, so `library` names nothing.
+#[cfg(feature = "ort-linked")]
+fn load(
+    _library: &std::path::Path,
+    onnx: &[u8],
+    threads: usize,
+) -> Result<OrtModel, lazy_scan_model::ModelError> {
+    OrtModel::load_linked(onnx, threads)
+}
+
 /// The corner model, loaded on first use and not tried again if it fails.
 struct LazyModel {
     source: Mutex<Option<Arc<dyn ModelSource>>>,
@@ -257,7 +276,7 @@ impl LazyModel {
         let loaded = self.loaded.get_or_init(|| {
             let source = locked(&self.source).clone().ok_or("no model source")?;
             let onnx = source.model().map_err(|e| e.to_string())?;
-            OrtModel::load(&self.library, &onnx, self.threads).map_err(|e| e.to_string())
+            load(&self.library, &onnx, self.threads).map_err(|e| e.to_string())
         });
         loaded.as_ref().map_err(|reason| ScanError::Model {
             reason: reason.clone(),
