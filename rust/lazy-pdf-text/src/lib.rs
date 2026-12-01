@@ -44,7 +44,7 @@ pub use geometry::{DisplayRect, PageGeometry};
 pub use model::{
     PageLine, TextBlock, TextBreak, TextChar, TextHit, TextPageOptions, TextRange, TextWord,
 };
-pub use page::TextPage;
+pub use page::{TextPage, appearances};
 pub use quad::{QuadBox, TextQuad};
 pub use search::{
     BadPattern, HitCut, MAX_PATTERN, SearchLimits, SearchMatch, SearchOutcome, TextSearch,

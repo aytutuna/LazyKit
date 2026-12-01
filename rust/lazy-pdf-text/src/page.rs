@@ -46,9 +46,9 @@ fn union(a: &Rect, b: &Rect) -> Rect {
     }
 }
 
-// The normal appearances of a page's annotations that are shown, each with the matrix that carries it onto the
-// annotation's /Rect. Hidden and no-view annotations and popups are left out.
-fn appearances(doc: &mut Document, page: &Page) -> Vec<(Arc<Object>, Matrix)> {
+/// The normal appearances of a page's annotations that are shown, each with the matrix that carries it onto the
+/// annotation's /Rect. Hidden and no-view annotations and popups are left out.
+pub fn appearances(doc: &mut Document, page: &Page) -> Vec<(Arc<Object>, Matrix)> {
     let mut result = Vec::new();
     let dict = page.dict(doc);
     let items = match doc
