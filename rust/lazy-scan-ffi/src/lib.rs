@@ -193,6 +193,14 @@ impl From<Update> for LiveUpdate {
     }
 }
 
+impl From<uniffi::UnexpectedUniFFICallbackError> for ScanError {
+    fn from(error: uniffi::UnexpectedUniFFICallbackError) -> Self {
+        ScanError::Model {
+            reason: error.reason,
+        }
+    }
+}
+
 fn invalid(reason: &str) -> ScanError {
     ScanError::Invalid {
         reason: reason.to_string(),
@@ -247,7 +255,7 @@ struct LazyModel {
 impl LazyModel {
     fn get(&self) -> Result<&OrtModel, ScanError> {
         let loaded = self.loaded.get_or_init(|| {
-            let source = locked(&self.source).take().ok_or("no model source")?;
+            let source = locked(&self.source).clone().ok_or("no model source")?;
             let onnx = source.model().map_err(|e| e.to_string())?;
             OrtModel::load(&self.library, &onnx, self.threads).map_err(|e| e.to_string())
         });
@@ -289,6 +297,16 @@ impl Scanner {
                 loaded: OnceLock::new(),
             }),
         })
+    }
+
+    /// Loads the corner model now if it is not loaded, so a start-up check can see the model and ONNX Runtime open.
+    pub fn ready(&self) -> Result<(), ScanError> {
+        match &self.model {
+            Some(model) => model.get().map(|_| ()),
+            None => Err(ScanError::Model {
+                reason: "no model".into(),
+            }),
+        }
     }
 
     /// The page in `photo` (upright). A page the model is sure of is moved onto the photo's edges; anything less gives the corner

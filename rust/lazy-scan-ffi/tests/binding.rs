@@ -207,6 +207,7 @@ fn the_model_finds_every_smartdoc_page_through_the_binding() {
     };
     let source = Arc::new(Bytes(onnx, Default::default()));
     let scanner = Scanner::with_model(source, library.to_string_lossy().into_owned(), 2);
+    scanner.ready().unwrap();
     let list: serde_json::Value =
         serde_json::from_slice(&std::fs::read(pages_dir().join("corners.json")).unwrap()).unwrap();
     let mut clear = 0;
@@ -253,4 +254,27 @@ fn the_model_finds_every_smartdoc_page_through_the_binding() {
         clear += usize::from(found.clear);
     }
     assert!(clear > 0, "no page was taken without asking");
+}
+
+struct Broken;
+
+impl ModelSource for Broken {
+    fn model(&self) -> Result<Vec<u8>, ScanError> {
+        Err(ScanError::Model {
+            reason: "the asset is gone".into(),
+        })
+    }
+}
+
+#[test]
+fn a_source_that_fails_keeps_its_reason_on_every_call() {
+    let scanner = Scanner::with_model(Arc::new(Broken), "no-such-library".into(), 0);
+    for _ in 0..2 {
+        match scanner.find_page(image(40, 30, 0)) {
+            Err(ScanError::Model { reason }) => assert!(reason.contains("the asset is gone")),
+            other => panic!("{other:?}"),
+        }
+    }
+    assert!(scanner.ready().is_err());
+    assert!(Scanner::new().ready().is_err());
 }
