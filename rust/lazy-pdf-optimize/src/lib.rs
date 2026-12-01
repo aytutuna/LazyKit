@@ -3,6 +3,7 @@
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 pub mod audit;
+mod budget;
 mod codec;
 mod duplicates;
 mod edit;

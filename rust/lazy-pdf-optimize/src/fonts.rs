@@ -9,6 +9,7 @@ use lazy_pdf_filters::encode;
 use lazy_pdf_fonts::{TrueTypeFont, code_of, mac_roman, standard, unicode_of_glyph_name, win_ansi};
 use lazy_pdf_syntax::{Dict, Document, Object, Stream};
 
+use crate::budget::Budget;
 use crate::edit::{name, set_stream};
 use crate::graph::objects;
 use crate::locate::{Loc, each_located, each_ref, resources_of, table_of};
@@ -28,7 +29,7 @@ fn has_subset_tag(base: &str) -> bool {
 }
 
 /// Returns how many programs were trimmed, and whether some were left whole because their uses could not be traced.
-pub fn run(doc: &mut Document) -> (usize, bool) {
+pub fn run(doc: &mut Document, budget: &Budget) -> (usize, bool) {
     let mut partial = false;
     let (listed, outside) = listed_fonts(doc);
     let mut fonts: Vec<(Loc, Dict, Stream)> = Vec::new();
@@ -56,7 +57,7 @@ pub fn run(doc: &mut Document) -> (usize, bool) {
     if fonts.is_empty() {
         return (0, false);
     }
-    let walk = Walk::run(doc);
+    let walk = Walk::run(doc, budget);
     let mut programs: Vec<(u32, Program)> = Vec::new();
     let mut index: HashMap<u32, usize> = HashMap::new();
     for (loc, font, stream) in &fonts {
@@ -97,7 +98,7 @@ pub fn run(doc: &mut Document) -> (usize, bool) {
         }
         if program.blocked {
             partial = true;
-        } else if trim(doc, *number, program, &codes) {
+        } else if trim(doc, *number, program, &codes, budget) {
             trimmed += 1;
         }
     }
@@ -197,6 +198,7 @@ fn trim(
     number: u32,
     program: &Program,
     codes: &HashMap<Vec<u8>, &HashSet<i64>>,
+    budget: &Budget,
 ) -> bool {
     let Some(shared) = doc.get(number) else {
         return false;
@@ -204,7 +206,7 @@ fn trim(
     let Object::Stream(stream) = &*shared else {
         return false;
     };
-    let Ok(data) = doc.stream_data(stream) else {
+    let Some(data) = budget.data(doc, stream) else {
         return false;
     };
     if data.len() < 12 || data.starts_with(b"ttc") {
@@ -227,7 +229,7 @@ fn trim(
         dict.write_to(&mut key);
         let used = codes.get(&key).copied().unwrap_or(&none);
         if name(doc, dict, "Subtype").as_deref() == Some("Type0") {
-            composite(doc, dict, used, &mut glyphs);
+            composite(doc, dict, used, &mut glyphs, budget);
         } else {
             simple(doc, dict, &font, used, &mut glyphs);
         }
@@ -254,7 +256,13 @@ fn trim(
     true
 }
 
-fn composite(doc: &mut Document, font: &Dict, cids: &HashSet<i64>, glyphs: &mut HashSet<i64>) {
+fn composite(
+    doc: &mut Document,
+    font: &Dict,
+    cids: &HashSet<i64>,
+    glyphs: &mut HashSet<i64>,
+    budget: &Budget,
+) {
     let descendant = doc
         .lookup(font, "DescendantFonts")
         .map(|v| v.into_shared())
@@ -271,7 +279,7 @@ fn composite(doc: &mut Document, font: &Dict, cids: &HashSet<i64>, glyphs: &mut 
             .map(|v| v.into_shared())
             .as_deref()
         {
-            Some(Object::Stream(s)) => doc.stream_data(s).ok(),
+            Some(Object::Stream(s)) => budget.data(doc, s),
             _ => None,
         }
     });

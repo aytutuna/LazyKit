@@ -2,8 +2,9 @@
 
 use lazy_pdf_filters::encode;
 use lazy_pdf_fonts::StandardFilters;
-use lazy_pdf_syntax::{DEFAULT_MAX_SIZE, Dict, Document, Filters, Name, Object, Parm, Stream};
+use lazy_pdf_syntax::{Dict, Document, Filters, Name, Object, Parm, Stream};
 
+use crate::budget::Budget;
 use crate::edit::{name, parm_to_object};
 use crate::graph::objects;
 
@@ -24,7 +25,7 @@ const PREDICTOR_KEYS: [&str; 4] = ["Predictor", "Colors", "BitsPerComponent", "C
 pub const LEVEL: i32 = 9;
 
 /// Returns (streams recompressed, streams converted from the old filters).
-pub fn run(doc: &mut Document, recompress: bool, convert: bool) -> (usize, usize) {
+pub fn run(doc: &mut Document, recompress: bool, convert: bool, budget: &Budget) -> (usize, usize) {
     let mut recompressed = 0;
     let mut converted = 0;
     for (number, value) in objects(doc) {
@@ -47,7 +48,7 @@ pub fn run(doc: &mut Document, recompress: bool, convert: bool) -> (usize, usize
         ) {
             continue;
         }
-        if encode_stream(doc, number, stream) {
+        if encode_stream(doc, number, stream, budget) {
             if old {
                 converted += 1;
             } else {
@@ -68,7 +69,7 @@ fn filters_of(doc: &mut Document, stream: &Stream) -> Option<Vec<Vec<u8>>> {
         .then_some(names)
 }
 
-fn encode_stream(doc: &mut Document, number: u32, stream: &Stream) -> bool {
+fn encode_stream(doc: &mut Document, number: u32, stream: &Stream, budget: &Budget) -> bool {
     let Ok(chain) = doc.filter_chain(stream) else {
         return false;
     };
@@ -103,8 +104,11 @@ fn encode_stream(doc: &mut Document, number: u32, stream: &Stream) -> bool {
     let raw = doc.raw_data(stream);
     let mut data = raw.clone();
     for (filter, parms) in &stages {
-        match StandardFilters.decode(filter, parms, &data, DEFAULT_MAX_SIZE, true) {
-            Ok(next) => data = next,
+        match StandardFilters.decode(filter, parms, &data, budget.limit(), true) {
+            Ok(next) => {
+                budget.spend(next.len());
+                data = next;
+            }
             Err(_) => return false,
         }
     }

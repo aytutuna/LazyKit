@@ -5,8 +5,9 @@
 use std::collections::HashSet;
 
 use lazy_pdf_filters::encode;
-use lazy_pdf_syntax::{DEFAULT_MAX_SIZE, Dict, Document, Object, Stream};
+use lazy_pdf_syntax::{Dict, Document, Object, Stream};
 
+use crate::budget::Budget;
 use crate::codec::{ImageCodec, Rgba};
 use crate::edit::{name, set_stream};
 use crate::graph::objects;
@@ -23,6 +24,7 @@ const MAX_ROW_SAMPLES: usize = 1 << 26;
 
 pub struct Images<'a> {
     options: &'a Options,
+    budget: &'a Budget,
     codec: Option<&'a dyn ImageCodec>,
     done: HashSet<u32>,
     pub bilevel: usize,
@@ -33,9 +35,14 @@ pub struct Images<'a> {
 }
 
 impl<'a> Images<'a> {
-    pub fn new(options: &'a Options, codec: Option<&'a dyn ImageCodec>) -> Images<'a> {
+    pub fn new(
+        options: &'a Options,
+        codec: Option<&'a dyn ImageCodec>,
+        budget: &'a Budget,
+    ) -> Images<'a> {
         Images {
             options,
+            budget,
             codec,
             done: HashSet::new(),
             bilevel: 0,
@@ -65,7 +72,7 @@ impl<'a> Images<'a> {
         if self.options.image_dpi == 0 {
             return;
         }
-        let walk = Walk::run(doc);
+        let walk = Walk::run(doc, self.budget);
         if !walk.complete {
             self.partial = images.iter().any(|n| match walk.images.get(n) {
                 Some(seen) => self.exceeds(seen),
@@ -127,7 +134,7 @@ impl<'a> Images<'a> {
         {
             return false;
         }
-        let Some(samples) = samples_of(doc, &stream) else {
+        let Some(samples) = samples_of(doc, &stream, self.budget) else {
             return false;
         };
         let mut plain = Dict::new();
@@ -258,9 +265,10 @@ impl<'a> Images<'a> {
         if doc.integer_of(dict, "BitsPerComponent") == Some(1) {
             return false;
         }
-        let Ok(decoded) = doc.stream_data_to_codec(stream, DEFAULT_MAX_SIZE) else {
+        let Ok(decoded) = doc.stream_data_to_codec(stream, self.budget.limit()) else {
             return false;
         };
+        self.budget.spend(decoded.data.len());
         let (family, mut components) = describe(doc, dict.get("ColorSpace"));
         let bpc = doc.integer_of(dict, "BitsPerComponent").unwrap_or(8);
         // The coded writer makes RGB, which a soft mask must not be, so a coded one stays as stored.
@@ -446,8 +454,9 @@ fn has_matte(doc: &mut Document, image: &Dict) -> bool {
 }
 
 // The data with every filter undone; none for an image codec, which the caller handles.
-fn samples_of(doc: &mut Document, stream: &Stream) -> Option<Vec<u8>> {
-    let decoded = doc.stream_data_to_codec(stream, DEFAULT_MAX_SIZE).ok()?;
+fn samples_of(doc: &mut Document, stream: &Stream, budget: &Budget) -> Option<Vec<u8>> {
+    let decoded = doc.stream_data_to_codec(stream, budget.limit()).ok()?;
+    budget.spend(decoded.data.len());
     decoded.codec.is_none().then_some(decoded.data)
 }
 

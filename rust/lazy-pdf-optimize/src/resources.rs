@@ -7,6 +7,7 @@ use std::sync::Arc;
 use lazy_pdf_fonts::{ContentOperation, parse_content};
 use lazy_pdf_syntax::{Dict, Document, Name, Object, Stream};
 
+use crate::budget::Budget;
 use crate::edit::name;
 use crate::graph::objects;
 use crate::locate::{Loc, each_located, page_resources, replace_at, resources_of, table_of};
@@ -41,12 +42,14 @@ type Owner = (Loc, Dict, HashMap<&'static str, HashSet<Vec<u8>>>, bool);
 
 struct Pruner<'a> {
     doc: &'a mut Document,
+    budget: &'a Budget,
     usage: HashMap<Loc, (Dict, Usage)>,
 }
 
-pub fn run(doc: &mut Document) -> usize {
+pub fn run(doc: &mut Document, budget: &Budget) -> usize {
     let mut pruner = Pruner {
         doc,
+        budget,
         usage: HashMap::new(),
     };
     pruner.run()
@@ -205,9 +208,9 @@ impl Pruner<'_> {
     }
 
     fn collect_stream(&mut self, stream: &Stream, resources: &Dict, usage: &mut Usage) {
-        match self.doc.stream_data(stream) {
-            Ok(data) => self.collect(&data, resources, usage, 0, &mut HashSet::new()),
-            Err(_) => usage.unsafe_ = true,
+        match self.budget.data(self.doc, stream) {
+            Some(data) => self.collect(&data, resources, usage, 0, &mut HashSet::new()),
+            None => usage.unsafe_ = true,
         }
     }
 
@@ -227,12 +230,12 @@ impl Pruner<'_> {
             let Object::Stream(part) = &*part else {
                 continue;
             };
-            match self.doc.stream_data(part) {
-                Ok(data) => {
+            match self.budget.data(self.doc, part) {
+                Some(data) => {
                     joined.extend_from_slice(&data);
                     joined.push(b'\n');
                 }
-                Err(_) => {
+                None => {
                     usage.unsafe_ = true;
                     return;
                 }
@@ -319,9 +322,9 @@ impl Pruner<'_> {
                             usage.unsafe_ = true;
                             continue;
                         }
-                        match self.doc.stream_data(form) {
-                            Ok(data) => self.collect(&data, resources, usage, depth + 1, seen),
-                            Err(_) => usage.unsafe_ = true,
+                        match self.budget.data(self.doc, form) {
+                            Some(data) => self.collect(&data, resources, usage, depth + 1, seen),
+                            None => usage.unsafe_ = true,
                         }
                     }
                 }

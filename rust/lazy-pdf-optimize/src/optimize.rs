@@ -5,6 +5,7 @@ use std::collections::{HashSet, VecDeque};
 use lazy_pdf_fonts::StandardFilters;
 use lazy_pdf_syntax::{Document, Object, ReadError, SaveOptions};
 
+use crate::budget::Budget;
 use crate::codec::ImageCodec;
 use crate::graph::references;
 use crate::images::Images;
@@ -39,6 +40,7 @@ pub fn optimize(
     codec: Option<&dyn ImageCodec>,
 ) -> Result<OptimizeResult, ReadError> {
     let space = audit::run(doc);
+    let budget = Budget::new(doc.length());
     let unreferenced = unreferenced_count(doc);
     let plain = doc.save_rewrite(&SaveOptions::default())?;
     let mut working = Document::open(plain.bytes.clone(), Box::new(StandardFilters))?;
@@ -57,7 +59,7 @@ pub fn optimize(
         results.push((Step::StripPrivateData, strip::private_data(&mut working)));
     }
     if options.prune_resources {
-        results.push((Step::PruneResources, resources::run(&mut working)));
+        results.push((Step::PruneResources, resources::run(&mut working, &budget)));
     }
     let merged = if options.remove_duplicates {
         duplicates::run(&mut working)
@@ -65,14 +67,14 @@ pub fn optimize(
         0
     };
     if options.subset_fonts {
-        let (trimmed, partial) = fonts::run(&mut working);
+        let (trimmed, partial) = fonts::run(&mut working, &budget);
         results.push((Step::SubsetFonts, trimmed));
         if partial {
             notes.push(Note::LeftPartialFonts);
         }
     }
     if options.bilevel_tolerance >= 0 || options.image_dpi > 0 {
-        let mut images = Images::new(options, codec);
+        let mut images = Images::new(options, codec, &budget);
         images.run(&mut working);
         if options.bilevel_tolerance >= 0 {
             results.push((Step::BilevelImages, images.bilevel));
@@ -91,6 +93,7 @@ pub fn optimize(
         &mut working,
         options.recompress_streams,
         options.convert_old_filters,
+        &budget,
     );
     if options.recompress_streams {
         results.push((Step::RecompressStreams, recompressed));

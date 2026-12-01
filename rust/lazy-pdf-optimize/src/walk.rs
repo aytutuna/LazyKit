@@ -14,6 +14,7 @@ use lazy_pdf_fonts::{
 use lazy_pdf_syntax::{Dict, Document, Object, Stream};
 use lazy_pdf_text::appearances;
 
+use crate::budget::Budget;
 use crate::edit::name;
 use crate::graph::objects;
 use crate::locate::{Loc, each_located, page_resources, resources_of};
@@ -177,7 +178,7 @@ impl Walk {
         self.reached.contains(resources) && !self.unrun.contains(resources)
     }
 
-    pub fn run(doc: &mut Document) -> Walk {
+    pub fn run(doc: &mut Document, budget: &Budget) -> Walk {
         let mut walk = Walk {
             complete: true,
             ..Walk::default()
@@ -185,13 +186,17 @@ impl Walk {
         let mut collector = Collector::default();
         let pages = doc.pages();
         for page in pages.iter() {
+            if budget.limit() == 0 {
+                walk.complete = false;
+                break;
+            }
             collector.user_unit = page.user_unit(doc);
             collector.pattern_bases.clear();
             let page_loc = page_resources(doc, page.reference.number);
             if let Some((loc, _)) = &page_loc {
                 walk.reached.insert(loc.clone());
             }
-            if !readable(doc, page) {
+            if !readable(doc, page, budget) {
                 walk.complete = false;
             }
             let shown = appearances(doc, page);
@@ -225,17 +230,17 @@ impl Walk {
             if let Some((loc, _)) = resources_of(doc, &Loc::object(*number), &stream.dict) {
                 walk.reached.insert(loc);
             }
-            match doc.stream_data_limited(stream, MAX_FORM_SIZE, false) {
-                Ok(data) => {
+            match form_data(doc, stream, budget) {
+                Some(data) => {
                     if parse_content_limited(&data, MAX_FORM_OPERATIONS).is_err() {
                         walk.complete = false;
                     }
                 }
-                Err(_) => walk.complete = false,
+                None => walk.complete = false,
             }
         }
         for shared in std::mem::take(&mut collector.withheld) {
-            walk.withhold(doc, &shared);
+            walk.withhold(doc, &shared, budget);
         }
 
         let groups = soft_mask_groups(doc);
@@ -244,7 +249,7 @@ impl Walk {
                 && is_form(doc, stream)
                 && (!walk.forms.contains(&number) || groups.contains(&number))
             {
-                walk.withhold(doc, &value);
+                walk.withhold(doc, &value, budget);
             }
         }
         // Glyph procedures are never run, so their resources and their caller's are both unseen.
@@ -268,7 +273,7 @@ impl Walk {
                         continue;
                     };
                     if let Object::Stream(s) = &*proc
-                        && uses_resources(doc, s)
+                        && uses_resources(doc, s, budget)
                     {
                         walk.complete = false;
                     }
@@ -278,14 +283,14 @@ impl Walk {
         walk
     }
 
-    fn withhold(&mut self, doc: &mut Document, value: &Object) {
+    fn withhold(&mut self, doc: &mut Document, value: &Object, budget: &Budget) {
         let Object::Stream(stream) = value else {
             return;
         };
         let owner = Loc::object(stream.number);
         if let Some((loc, _)) = resources_of(doc, &owner, &stream.dict) {
             self.unrun.insert(loc);
-        } else if uses_resources(doc, stream) {
+        } else if uses_resources(doc, stream, budget) {
             self.complete = false;
         }
     }
@@ -309,7 +314,7 @@ fn borrow_resources(form: &Arc<Object>, page: Option<&Dict>) -> Arc<Object> {
     Arc::new(Object::Stream(copy))
 }
 
-fn readable(doc: &mut Document, page: &lazy_pdf_syntax::Page) -> bool {
+fn readable(doc: &mut Document, page: &lazy_pdf_syntax::Page, budget: &Budget) -> bool {
     let dict = page.dict(doc);
     let Some(contents) = doc.lookup(&dict, "Contents").map(|v| v.into_shared()) else {
         return true;
@@ -318,7 +323,7 @@ fn readable(doc: &mut Document, page: &lazy_pdf_syntax::Page) -> bool {
         Object::Array(list) => list.clone(),
         other => vec![other.clone()],
     };
-    let mut room = MAX_CONTENT_SIZE;
+    let mut room = MAX_CONTENT_SIZE.min(budget.limit());
     for item in &items {
         let Some(part) = doc.resolve(item).map(|v| v.into_shared()) else {
             continue;
@@ -327,7 +332,10 @@ fn readable(doc: &mut Document, page: &lazy_pdf_syntax::Page) -> bool {
             continue;
         };
         match doc.stream_data_limited(stream, room, false) {
-            Ok(data) => room = room.saturating_sub(data.len() + 1),
+            Ok(data) => {
+                budget.spend(data.len());
+                room = room.saturating_sub(data.len() + 1);
+            }
             Err(_) => return false,
         }
     }
@@ -362,8 +370,8 @@ fn soft_mask_groups(doc: &mut Document) -> HashSet<u32> {
 
 // Whether content that never ran names a font, XObject or graphics state, which it would look up in its caller's
 // resources.
-fn uses_resources(doc: &mut Document, stream: &Stream) -> bool {
-    let Ok(data) = doc.stream_data_limited(stream, MAX_FORM_SIZE, false) else {
+fn uses_resources(doc: &mut Document, stream: &Stream, budget: &Budget) -> bool {
+    let Some(data) = form_data(doc, stream, budget) else {
         return true;
     };
     match parse_content_limited(&data, MAX_FORM_OPERATIONS) {
@@ -372,4 +380,12 @@ fn uses_resources(doc: &mut Document, stream: &Stream) -> bool {
             .any(|op| matches!(op.operator.as_str(), "Tf" | "Do" | "gs")),
         Err(_) => true,
     }
+}
+
+fn form_data(doc: &mut Document, stream: &Stream, budget: &Budget) -> Option<Vec<u8>> {
+    let data = doc
+        .stream_data_limited(stream, MAX_FORM_SIZE.min(budget.limit()), false)
+        .ok()?;
+    budget.spend(data.len());
+    Some(data)
 }
