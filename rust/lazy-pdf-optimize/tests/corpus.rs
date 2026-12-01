@@ -25,7 +25,10 @@ const CASES: [&str; 9] = [
 ];
 
 fn sha(data: &[u8]) -> String {
-    Sha256::digest(data)[..8].iter().map(|b| format!("{b:02x}")).collect()
+    Sha256::digest(data)[..8]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 fn spell(doc: &mut Document, value: Option<&Object>) -> String {
@@ -64,7 +67,11 @@ fn image_facts(doc: &mut Document, stream: &Stream) -> String {
 
 fn sorted(table: Option<Dict>) -> Vec<(String, Object)> {
     let mut list: Vec<(String, Object)> = table
-        .map(|t| t.live_entries().map(|(k, v)| (k.text(), v.clone())).collect())
+        .map(|t| {
+            t.live_entries()
+                .map(|(k, v)| (k.text(), v.clone()))
+                .collect()
+        })
         .unwrap_or_default();
     list.sort_by(|a, b| a.0.cmp(&b.0));
     list
@@ -84,7 +91,13 @@ fn facts(bytes: Vec<u8>) -> Vec<String> {
     let page = &pages[0];
     let resources = page.resources(&mut doc);
     for category in [
-        "Font", "XObject", "ExtGState", "ColorSpace", "Pattern", "Shading", "Properties",
+        "Font",
+        "XObject",
+        "ExtGState",
+        "ColorSpace",
+        "Pattern",
+        "Shading",
+        "Properties",
     ] {
         let table = resources.as_ref().and_then(|r| doc.dict_of(r, category));
         if let Some(t) = table.filter(|t| !t.is_empty()) {
@@ -101,7 +114,11 @@ fn facts(bytes: Vec<u8>) -> Vec<String> {
         if common::name(&mut doc, &stream.dict, "Subtype").as_deref() == Some("Image") {
             let line = image_facts(&mut doc, &stream);
             lines.push(format!("image {name} {line}"));
-            if let Some(mask) = stream.dict.get("SMask").and_then(|m| resolve_stream(&mut doc, m)) {
+            if let Some(mask) = stream
+                .dict
+                .get("SMask")
+                .and_then(|m| resolve_stream(&mut doc, m))
+            {
                 let line = image_facts(&mut doc, &mask);
                 lines.push(format!("mask {name} {line}"));
             }
@@ -132,10 +149,12 @@ fn facts(bytes: Vec<u8>) -> Vec<String> {
                 .lookup(font, "DescendantFonts")
                 .and_then(|d| d.as_array().and_then(|a| a.first().cloned()));
             first
-                .and_then(|f| match doc.resolve(&f).map(|v| v.into_shared()).as_deref() {
-                    Some(Object::Dict(d)) => Some(d.clone()),
-                    _ => None,
-                })
+                .and_then(
+                    |f| match doc.resolve(&f).map(|v| v.into_shared()).as_deref() {
+                        Some(Object::Dict(d)) => Some(d.clone()),
+                        _ => None,
+                    },
+                )
                 .unwrap_or_default()
         } else {
             font.clone()
@@ -154,14 +173,21 @@ fn facts(bytes: Vec<u8>) -> Vec<String> {
         lines.push(format!("font {name} {base}{detail}"));
     }
     let page_dict = page.dict(&mut doc);
-    let private = |d: &Dict, prefix: &str| d.live_entries().filter(|(k, _)| k.as_bytes().starts_with(prefix.as_bytes())).count();
+    let private = |d: &Dict, prefix: &str| {
+        d.live_entries()
+            .filter(|(k, _)| k.as_bytes().starts_with(prefix.as_bytes()))
+            .count()
+    };
     lines.push(format!(
         "page Thumb={} PieceInfo={} Private={}",
         title(page_dict.contains_key("Thumb")),
         title(page_dict.contains_key("PieceInfo")),
         private(&page_dict, "ACME_")
     ));
-    let catalog = doc.catalog().and_then(|c| c.as_dict().cloned()).unwrap_or_default();
+    let catalog = doc
+        .catalog()
+        .and_then(|c| c.as_dict().cloned())
+        .unwrap_or_default();
     lines.push(format!(
         "catalog PieceInfo={} Private={} LastModified={}",
         title(catalog.contains_key("PieceInfo")),
@@ -169,7 +195,11 @@ fn facts(bytes: Vec<u8>) -> Vec<String> {
         title(catalog.contains_key("LastModified"))
     ));
     let mut annots = Vec::new();
-    if let Some(Object::Array(items)) = doc.lookup(&page_dict, "Annots").map(|v| v.into_shared()).as_deref() {
+    if let Some(Object::Array(items)) = doc
+        .lookup(&page_dict, "Annots")
+        .map(|v| v.into_shared())
+        .as_deref()
+    {
         for item in items {
             if let Some(Object::Dict(a)) = doc.resolve(item).map(|v| v.into_shared()).as_deref() {
                 let normal = doc
@@ -187,7 +217,10 @@ fn facts(bytes: Vec<u8>) -> Vec<String> {
     let mut streams = 0;
     for number in doc.object_numbers() {
         if let Some(Object::Stream(s)) = doc.get(number).as_deref()
-            && !matches!(common::name(&mut doc, &s.dict, "Type").as_deref(), Some("XRef" | "ObjStm"))
+            && !matches!(
+                common::name(&mut doc, &s.dict, "Type").as_deref(),
+                Some("XRef" | "ObjStm")
+            )
             && !s.dict.contains_key("Width")
         {
             streams += 1;
@@ -244,8 +277,6 @@ fn the_corpus_matches() {
             ];
             got.extend(facts(result.bytes));
             let key = format!("{case} {label}");
-{}", got.join("
-")); }
             if got != blocks[&key] {
                 let diff: Vec<String> = got
                     .iter()
@@ -253,7 +284,12 @@ fn the_corpus_matches() {
                     .filter(|(a, b)| a != b)
                     .map(|(a, b)| format!("  got  {a}\n  want {b}"))
                     .collect();
-                failures.push(format!("{key} ({} lines against {})\n{}", got.len(), blocks[&key].len(), diff.join("\n")));
+                failures.push(format!(
+                    "{key} ({} lines against {})\n{}",
+                    got.len(),
+                    blocks[&key].len(),
+                    diff.join("\n")
+                ));
             }
         }
     }
