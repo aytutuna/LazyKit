@@ -12,7 +12,7 @@ use lazy_pdf_syntax::{Dict, Document, Object, Stream};
 use crate::budget::Budget;
 use crate::edit::{name, set_stream};
 use crate::graph::objects;
-use crate::locate::{Loc, each_located, each_ref, resources_of, table_of};
+use crate::locate::{Loc, each_located, each_ref, table_of};
 use crate::streams::LEVEL;
 use crate::truetrim;
 use crate::walk::Walk;
@@ -113,23 +113,26 @@ fn listed_fonts(doc: &mut Document) -> (HashMap<Loc, Vec<Loc>>, HashSet<u32>) {
     let mut owners: Vec<(Loc, Dict)> = Vec::new();
     for (number, value) in &all {
         each_located(*number, value, &mut |d, loc| {
-            if d.contains_key("Resources") {
+            if d.contains_key("Resources") || d.contains_key("DR") {
                 owners.push((loc.clone(), d.clone()));
             }
         });
     }
     for (loc, dict) in owners {
-        let Some((rloc, resources)) = resources_of(doc, &loc, &dict) else {
-            continue;
-        };
-        let Some((table_loc, table)) = table_of(doc, &rloc, &resources, "Font") else {
-            continue;
-        };
-        tables
-            .entry(table_loc)
-            .or_insert_with(|| (Vec::new(), table))
-            .0
-            .push(rloc);
+        // A /DR is never reached by a page, so the fonts of its table are never trimmed.
+        for key in ["Resources", "DR"] {
+            let Some((rloc, resources)) = table_of(doc, &loc, &dict, key) else {
+                continue;
+            };
+            let Some((table_loc, table)) = table_of(doc, &rloc, &resources, "Font") else {
+                continue;
+            };
+            tables
+                .entry(table_loc)
+                .or_insert_with(|| (Vec::new(), table))
+                .0
+                .push(rloc);
+        }
     }
     let mut listed: HashMap<Loc, Vec<Loc>> = HashMap::new();
     let mut outside: HashSet<u32> = HashSet::new();

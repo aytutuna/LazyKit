@@ -11,6 +11,7 @@ use crate::budget::Budget;
 use crate::edit::name;
 use crate::graph::objects;
 use crate::locate::{Loc, each_located, page_resources, replace_at, resources_of, table_of};
+use crate::walk::is_form;
 
 const CATEGORIES: [&str; 7] = [
     "Font",
@@ -116,15 +117,32 @@ impl Pruner<'_> {
             let Some((loc, resources)) = resources_of(self.doc, &owner, &stream.dict) else {
                 continue;
             };
-            let is_form = name(self.doc, &stream.dict, "Subtype").as_deref() == Some("Form")
-                || self.doc.integer_of(&stream.dict, "PatternType") == Some(1);
-            if !is_form {
+            if !is_form(self.doc, stream) {
                 continue;
             }
             self.usage_of(loc.clone(), resources.clone());
             let mut usage = std::mem::take(&mut self.usage.get_mut(&loc).unwrap().1);
             self.collect_stream(stream, &resources, &mut usage);
             self.usage.get_mut(&loc).unwrap().1 = usage;
+        }
+        // Resources nobody here reads (a form's /DR, a field's or annotation's own) may be used by what they say; they and
+        // every table they share with another dictionary are left whole.
+        for (number, value) in &all {
+            let mut holders: Vec<(Loc, Dict)> = Vec::new();
+            each_located(*number, value, &mut |d, loc| {
+                if d.contains_key("Resources") || d.contains_key("DR") {
+                    holders.push((loc.clone(), d.clone()));
+                }
+            });
+            for (loc, dict) in holders {
+                for key in ["Resources", "DR"] {
+                    if let Some((held, resources)) = table_of(self.doc, &loc, &dict, key)
+                        && !self.usage.contains_key(&held)
+                    {
+                        self.usage_of(held, resources).unsafe_ = true;
+                    }
+                }
+            }
         }
         self.remove()
     }
