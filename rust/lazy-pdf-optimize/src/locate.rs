@@ -25,6 +25,15 @@ impl Loc {
         }
     }
 
+    pub fn index(&self, at: usize) -> Loc {
+        let mut path = self.path.clone();
+        path.push(Step::Index(at));
+        Loc {
+            number: self.number,
+            path,
+        }
+    }
+
     pub fn key(&self, key: &str) -> Loc {
         let mut path = self.path.clone();
         path.push(Step::Key(key.as_bytes().to_vec()));
@@ -218,4 +227,59 @@ pub fn each_ref(number: u32, root: &Object, visit: &mut dyn FnMut(&Loc, &lazy_pd
     }
     let mut loc = Loc::object(number);
     go(root, &mut loc, 0, visit);
+}
+
+/// The value at `path` inside `root`, through direct containers only.
+pub fn value_at<'a>(root: &'a Object, path: &[Step]) -> Option<&'a Object> {
+    let mut current = root;
+    for step in path {
+        current = match (current, step) {
+            (Object::Dict(d), Step::Key(k)) => d.get_bytes(k)?,
+            (Object::Stream(s), Step::Key(k)) => s.dict.get_bytes(k)?,
+            (Object::Array(items), Step::Index(i)) => items.get(*i)?,
+            _ => return None,
+        };
+    }
+    Some(current)
+}
+
+/// The dictionary at `loc`, read through the document.
+pub fn dict_at(doc: &mut Document, loc: &Loc) -> Option<Dict> {
+    let object = doc.get(loc.number)?;
+    match value_at(&object, &loc.path)? {
+        Object::Dict(d) => Some(d.clone()),
+        Object::Stream(s) => Some(s.dict.clone()),
+        _ => None,
+    }
+}
+
+/// A dictionary with the place it sits at.
+#[derive(Debug, Clone)]
+pub struct Node {
+    pub loc: Loc,
+    pub dict: Dict,
+}
+
+impl Node {
+    /// The dictionary under `key`, followed through a reference.
+    pub fn child(&self, doc: &mut Document, key: &str) -> Option<Node> {
+        table_of(doc, &self.loc, &self.dict, key).map(|(loc, dict)| Node { loc, dict })
+    }
+
+    /// Changes the dictionary where it sits; this node is out of date afterwards.
+    pub fn edit(&self, doc: &mut Document, change: impl FnOnce(&mut Dict)) -> bool {
+        replace_at(doc, &self.loc, |d| {
+            let mut copy = d.clone();
+            change(&mut copy);
+            copy
+        })
+    }
+}
+
+/// The catalog.
+pub fn catalog(doc: &mut Document) -> Option<Node> {
+    let number = crate::edit::root_number(doc)?;
+    let loc = Loc::object(number);
+    let dict = dict_at(doc, &loc)?;
+    Some(Node { loc, dict })
 }

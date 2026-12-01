@@ -355,7 +355,7 @@ impl Walk {
 
 // An appearance without /Resources runs in the page's (7.8.3), which the interpreter does not know for a form run on
 // its own.
-fn borrow_resources(form: &Arc<Object>, page: Option<&Dict>) -> Arc<Object> {
+pub(crate) fn borrow_resources(form: &Arc<Object>, page: Option<&Dict>) -> Arc<Object> {
     let Object::Stream(stream) = &**form else {
         return form.clone();
     };
@@ -449,7 +449,7 @@ fn form_data(doc: &mut Document, stream: &Stream, budget: &Budget) -> Option<Vec
 
 // The interpreter reads every font's program, ToUnicode map and encoding itself, once for each font it meets. Charging
 // those streams here, once each, bounds that work by the budget: a file of many fonts that expand cannot ask for more.
-fn charge_font_streams(doc: &mut Document, budget: &Budget) -> bool {
+pub(crate) fn charge_font_streams(doc: &mut Document, budget: &Budget) -> bool {
     const KEYS: [&str; 6] = [
         "ToUnicode",
         "FontFile",

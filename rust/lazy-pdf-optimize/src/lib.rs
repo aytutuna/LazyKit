@@ -19,7 +19,7 @@
 //!   stream leaves it, as it does for one that does not decode. The reference has no such limit.
 //! - A file opened with a password that leaves its permissions binding is refused (`PermissionDenied`): the plain rewrite
 //!   would lift them. The new file is written open unless `Options::security` gives a handler.
-//! - Not ported: the Grayscale step (no preset uses it), linearization, and the sanitizer ("Clean for sharing").
+//! - Not ported: the Grayscale step (no preset uses it) and linearization.
 //!
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
@@ -35,6 +35,7 @@ mod imaging;
 mod locate;
 mod optimize;
 mod resources;
+pub mod sanitize;
 mod streams;
 mod strip;
 mod truetrim;
