@@ -639,6 +639,21 @@ impl LiveQuadTracker {
         clamped.usable().then_some(clamped)
     }
 
+    /// Whether `begin` would take in a frame from `t` ms: not while the search is off or when it comes too soon after the last
+    /// one searched. Lets a caller pass a frame over before it spends anything on it.
+    pub fn is_due(&self, t: f64) -> bool {
+        if self.search == LiveSearch::Off {
+            return false;
+        }
+        let gap = if self.search != LiveSearch::Page || self.reduced {
+            MIN_OBJECT_GAP_MS
+        } else {
+            MIN_FRAME_GAP_MS
+        };
+        self.last_searched
+            .is_none_or(|last| t < last || t - last >= gap)
+    }
+
     /// Takes in a frame: `None` while the search is off or when the frame came too soon after the last one searched. A frame
     /// from an earlier time than the last one (the camera started again) or of another size starts over.
     pub fn begin(&mut self, frame: &LiveFrame) -> Option<FrameTicket> {

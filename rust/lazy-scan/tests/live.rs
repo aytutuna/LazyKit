@@ -5,7 +5,8 @@ mod common;
 use common::scenes::quality_frame;
 use lazy_image::Rgba;
 use lazy_scan::{
-    CaptureState, Detection, Found, LiveFrame, LiveQuadFilter, LiveQuadTracker, LiveUpdate, Quad,
+    CaptureState, Detection, Found, LiveFrame, LiveQuadFilter, LiveQuadTracker, LiveSearch,
+    LiveUpdate, Quad,
 };
 use std::cell::Cell;
 use std::sync::Arc;
@@ -204,6 +205,23 @@ fn a_frame_too_soon_is_passed_over_and_a_new_clock_starts_again() {
     // a frame of another size starts over too
     assert!(step(&mut t, &plain(48, 64), 200.0, counting).is_some());
     assert_eq!(asked.get(), 4);
+}
+
+#[test]
+fn is_due_says_what_begin_would_do() {
+    let plain = Rgba::filled(64, 48, 90, 90, 90);
+    let mut t = LiveQuadTracker::default();
+    assert!(t.is_due(1000.0));
+    assert!(step(&mut t, &plain, 1000.0, nothing).is_some());
+    assert!(!t.is_due(1033.0));
+    assert!(t.is_due(1090.0));
+    // an earlier time is a camera that started again
+    assert!(t.is_due(20.0));
+    t.set_reduced(true);
+    assert!(!t.is_due(1200.0));
+    assert!(t.is_due(1225.0));
+    t.set_search(LiveSearch::Off);
+    assert!(!t.is_due(5000.0));
 }
 
 #[test]
