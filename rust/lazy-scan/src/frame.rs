@@ -13,10 +13,13 @@ pub fn downscaled(
     max_long_side: usize,
     bgra: bool,
 ) -> Option<Rgba> {
-    if width == 0 || height == 0 || max_long_side == 0 || bytes_per_row < width * 4 {
+    if width == 0 || height == 0 || max_long_side == 0 || bytes_per_row < width.checked_mul(4)? {
         return None;
     }
-    if frame.len() < bytes_per_row * (height - 1) + width * 4 {
+    let needed = bytes_per_row
+        .checked_mul(height - 1)?
+        .checked_add(width.checked_mul(4)?)?;
+    if frame.len() < needed {
         return None;
     }
     let step = width.max(height).div_ceil(max_long_side).max(1);
@@ -79,5 +82,10 @@ mod tests {
         assert!(downscaled(&[0; 16], 2, 2, 4, 480, false).is_none());
         assert!(downscaled(&[0; 4], 2, 2, 8, 480, false).is_none());
         assert!(downscaled(&[0; 16], 0, 2, 8, 480, false).is_none());
+        // sizes that overflow are refused, not wrapped
+        let huge = usize::MAX / 2;
+        assert!(downscaled(&[0; 16], huge, 2, huge, 480, false).is_none());
+        assert!(downscaled(&[0; 16], 2, huge, 8, 480, false).is_none());
+        assert!(downscaled(&[0; 16], usize::MAX, 2, usize::MAX, 480, false).is_none());
     }
 }
