@@ -81,6 +81,13 @@ fn checked_device(id: &str) -> Result<(), SendFailure> {
     }
 }
 
+fn checked_send_id(send_id: &Option<String>) -> Result<(), SendFailure> {
+    match send_id {
+        Some(id) if !lazy_send_link::proto::is_valid_send_id(id) => Err(invalid("not a send id")),
+        _ => Ok(()),
+    }
+}
+
 fn invalid(e: impl std::fmt::Display) -> SendFailure {
     SendFailure::Invalid {
         reason: e.to_string(),
@@ -824,15 +831,48 @@ impl SendSession {
     }
 
     pub async fn send_text(&self, text: String, clip: bool) -> Result<SendItemState, SendFailure> {
+        self.send_text_as(text, clip, None).await
+    }
+
+    pub async fn send_link(&self, url: String, clip: bool) -> Result<SendItemState, SendFailure> {
+        self.send_link_as(url, clip, None).await
+    }
+
+    /// `send_text` under the send id of a row the app keeps: sending that row again, also after a restart, is not stored twice.
+    pub async fn send_text_as(
+        &self,
+        text: String,
+        clip: bool,
+        send_id: Option<String>,
+    ) -> Result<SendItemState, SendFailure> {
+        checked_send_id(&send_id)?;
         let state = self
-            .until_cancelled(async { self.sender.lock().await.send_text(&text, clip).await })
+            .until_cancelled(async {
+                self.sender
+                    .lock()
+                    .await
+                    .send_text_as(&text, clip, send_id.as_deref())
+                    .await
+            })
             .await?;
         Ok(state.into())
     }
 
-    pub async fn send_link(&self, url: String, clip: bool) -> Result<SendItemState, SendFailure> {
+    pub async fn send_link_as(
+        &self,
+        url: String,
+        clip: bool,
+        send_id: Option<String>,
+    ) -> Result<SendItemState, SendFailure> {
+        checked_send_id(&send_id)?;
         let state = self
-            .until_cancelled(async { self.sender.lock().await.send_link(&url, clip).await })
+            .until_cancelled(async {
+                self.sender
+                    .lock()
+                    .await
+                    .send_link_as(&url, clip, send_id.as_deref())
+                    .await
+            })
             .await?;
         Ok(state.into())
     }
@@ -1322,7 +1362,24 @@ mod tests {
 
         let session = SendSession::new(record.clone(), guest.id.clone()).unwrap();
         session.send_text("kept".into(), false).await.unwrap();
-        assert_eq!(host.history()[0].text.as_deref(), Some("kept"));
+        // The same row sent twice under its id is stored once.
+        let id = lazy_send_link::proto::new_send_id();
+        session
+            .send_text_as("twice".into(), false, Some(id.clone()))
+            .await
+            .unwrap();
+        session
+            .send_text_as("twice".into(), false, Some(id))
+            .await
+            .unwrap();
+        assert!(
+            session
+                .send_text_as("bad".into(), false, Some("short".into()))
+                .await
+                .is_err()
+        );
+        let texts: Vec<_> = host.history().into_iter().map(|i| i.text).collect();
+        assert_eq!(texts, [Some("twice".into()), Some("kept".into())]);
 
         let id = host
             .queue_text(guest.id.clone(), "waiting".into(), false)
