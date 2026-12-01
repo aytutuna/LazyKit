@@ -420,30 +420,22 @@ impl LiveScanner {
         rotation_degrees: i32,
         timestamp_ms: f64,
     ) -> Result<Option<LiveUpdate>, ScanError> {
-        let small = lazy_scan::frame::downscaled(
-            &frame,
-            width as usize,
-            height as usize,
-            row_stride as usize,
-            lazy_scan::ANALYSIS_LONG_SIDE,
-            false,
-        )
-        .ok_or_else(|| invalid("the frame does not match its size"))?;
-        let mut live = LiveFrame {
-            image: Arc::new(small),
-            timestamp_ms,
-            model: None,
-        };
-        let Some(ticket) = locked(&self.tracker).begin(&live) else {
-            return Ok(None);
-        };
-        // The model runs outside the lock: a reset meanwhile makes the answer be dropped.
-        if let Some(Ok(model)) = self.scanner.model.as_ref().map(LazyModel::get) {
-            live.model = frame_found(&live.image, rotation_degrees.rem_euclid(360), model);
-        }
-        let read = ticket.read_page(&live, |_, _| Detection::default());
-        let update = locked(&self.tracker).finish_page(&ticket, &live, read);
-        Ok(update.map(Into::into))
+        let size = (width, height, row_stride);
+        self.read_frame(&frame, size, rotation_degrees, timestamp_ms, false)
+    }
+
+    /// `process` for a frame whose bytes come blue first (an iPhone's camera).
+    pub fn process_bgra(
+        &self,
+        frame: Vec<u8>,
+        width: u32,
+        height: u32,
+        row_stride: u32,
+        rotation_degrees: i32,
+        timestamp_ms: f64,
+    ) -> Result<Option<LiveUpdate>, ScanError> {
+        let size = (width, height, row_stride);
+        self.read_frame(&frame, size, rotation_degrees, timestamp_ms, true)
     }
 
     /// Judges the page afresh: how steady it is and whether it was taken start over with the next frame.
@@ -469,5 +461,41 @@ impl LiveScanner {
     pub fn pause(&self) -> Result<(), ScanError> {
         locked(&self.tracker).pause();
         Ok(())
+    }
+}
+
+impl LiveScanner {
+    fn read_frame(
+        &self,
+        frame: &[u8],
+        (width, height, row_stride): (u32, u32, u32),
+        rotation_degrees: i32,
+        timestamp_ms: f64,
+        bgra: bool,
+    ) -> Result<Option<LiveUpdate>, ScanError> {
+        let small = lazy_scan::frame::downscaled(
+            frame,
+            width as usize,
+            height as usize,
+            row_stride as usize,
+            lazy_scan::ANALYSIS_LONG_SIDE,
+            bgra,
+        )
+        .ok_or_else(|| invalid("the frame does not match its size"))?;
+        let mut live = LiveFrame {
+            image: Arc::new(small),
+            timestamp_ms,
+            model: None,
+        };
+        let Some(ticket) = locked(&self.tracker).begin(&live) else {
+            return Ok(None);
+        };
+        // The model runs outside the lock: a reset meanwhile makes the answer be dropped.
+        if let Some(Ok(model)) = self.scanner.model.as_ref().map(LazyModel::get) {
+            live.model = frame_found(&live.image, rotation_degrees.rem_euclid(360), model);
+        }
+        let read = ticket.read_page(&live, |_, _| Detection::default());
+        let update = locked(&self.tracker).finish_page(&ticket, &live, read);
+        Ok(update.map(Into::into))
     }
 }
