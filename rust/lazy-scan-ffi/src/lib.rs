@@ -229,10 +229,16 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The corner model, loaded on first use and not tried again if it fails: a session is made on a 13 MB model, which must not
-/// hold up the screen that makes the scanner.
+/// Where the corner model's bytes come from, asked once, on the first photo or frame that needs the model, on whichever thread
+/// that is: the file is 13 MB, which must not be read where the scanner is made.
+#[uniffi::export(with_foreign)]
+pub trait ModelSource: Send + Sync {
+    fn model(&self) -> Result<Vec<u8>, ScanError>;
+}
+
+/// The corner model, loaded on first use and not tried again if it fails.
 struct LazyModel {
-    onnx: Mutex<Option<Vec<u8>>>,
+    source: Mutex<Option<Arc<dyn ModelSource>>>,
     library: PathBuf,
     threads: usize,
     loaded: OnceLock<Result<OrtModel, String>>,
@@ -241,7 +247,8 @@ struct LazyModel {
 impl LazyModel {
     fn get(&self) -> Result<&OrtModel, ScanError> {
         let loaded = self.loaded.get_or_init(|| {
-            let onnx = locked(&self.onnx).take().unwrap_or_default();
+            let source = locked(&self.source).take().ok_or("no model source")?;
+            let onnx = source.model().map_err(|e| e.to_string())?;
             OrtModel::load(&self.library, &onnx, self.threads).map_err(|e| e.to_string())
         });
         loaded.as_ref().map_err(|reason| ScanError::Model {
@@ -265,14 +272,18 @@ impl Scanner {
         Arc::new(Scanner { model: None })
     }
 
-    /// `onnx` is the DocAligner model file; `ort_library` names the ONNX Runtime library to load (the app ships it), `threads` 0
-    /// lets the runtime choose. Both are read when the first photo or frame needs the model; one that does not load fails
+    /// `source` gives the DocAligner model file; `ort_library` names the ONNX Runtime library to load (the app ships it), `threads`
+    /// 0 lets the runtime choose. Both are read when the first photo or frame needs the model; one that does not load fails
     /// `find_page` with a model error every time and leaves live frames without a page.
     #[uniffi::constructor]
-    pub fn with_model(onnx: Vec<u8>, ort_library: String, threads: u32) -> Arc<Self> {
+    pub fn with_model(
+        source: Arc<dyn ModelSource>,
+        ort_library: String,
+        threads: u32,
+    ) -> Arc<Self> {
         Arc::new(Scanner {
             model: Some(LazyModel {
-                onnx: Mutex::new(Some(onnx)),
+                source: Mutex::new(Some(source)),
                 library: PathBuf::from(ort_library),
                 threads: threads as usize,
                 loaded: OnceLock::new(),

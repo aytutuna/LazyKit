@@ -1,9 +1,21 @@
 // The calls the apps make, on pictures drawn here and on the SmartDoc frames of testdata/scan/pages. The model test needs
 // rust/lazy-scan-model/scripts/fetch.sh to have run; it is skipped without the files unless LAZY_SCAN_REQUIRE_MODEL=1, which CI sets.
 use lazy_scan_ffi::{
-    CaptureState, LiveScanner, ScanError, ScanFilter, ScanImage, ScanPoint, ScanQuad, Scanner,
+    CaptureState, LiveScanner, ModelSource, ScanError, ScanFilter, ScanImage, ScanPoint, ScanQuad,
+    Scanner,
 };
 use std::path::PathBuf;
+use std::sync::Arc;
+
+/// A model file read when it is asked for, and how often that was.
+struct Bytes(Vec<u8>, std::sync::atomic::AtomicUsize);
+
+impl ModelSource for Bytes {
+    fn model(&self) -> Result<Vec<u8>, ScanError> {
+        self.1.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(self.0.clone())
+    }
+}
 
 fn image(width: u32, height: u32, shade: u8) -> ScanImage {
     ScanImage {
@@ -99,13 +111,17 @@ fn the_whole_photo_is_a_page_and_a_gray_filter_says_so() {
 
 #[test]
 fn a_model_that_does_not_load_says_so() {
-    let scanner = Scanner::with_model(vec![1, 2, 3], "no-such-library".into(), 0);
+    let source = Arc::new(Bytes(vec![1, 2, 3], Default::default()));
+    let scanner = Scanner::with_model(source.clone(), "no-such-library".into(), 0);
+    // nothing is read until a photo or frame needs the model, and then once
+    assert_eq!(source.1.load(std::sync::atomic::Ordering::SeqCst), 0);
     for _ in 0..2 {
         assert!(matches!(
             scanner.find_page(image(40, 30, 0)),
             Err(ScanError::Model { .. })
         ));
     }
+    assert_eq!(source.1.load(std::sync::atomic::Ordering::SeqCst), 1);
     // live frames go on without a page
     let live = LiveScanner::new(scanner);
     let update = live
@@ -189,7 +205,8 @@ fn the_model_finds_every_smartdoc_page_through_the_binding() {
         eprintln!("the model or ONNX Runtime is not fetched, skipping");
         return;
     };
-    let scanner = Scanner::with_model(onnx, library.to_string_lossy().into_owned(), 2);
+    let source = Arc::new(Bytes(onnx, Default::default()));
+    let scanner = Scanner::with_model(source, library.to_string_lossy().into_owned(), 2);
     let list: serde_json::Value =
         serde_json::from_slice(&std::fs::read(pages_dir().join("corners.json")).unwrap()).unwrap();
     let mut clear = 0;
