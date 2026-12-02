@@ -201,29 +201,36 @@ struct Applied {
 
 // Counts everything and removes what the options choose; returns the counts, the number of invisible shows taken out
 // and, for the kinds of action, how many were taken (a rendition with a script goes under either option).
-fn apply(original: &mut Document, working: &mut Document, o: &Options) -> Applied {
+fn apply(
+    original: &mut Document,
+    working: &mut Document,
+    o: &Options,
+    strict: bool,
+) -> std::result::Result<Applied, ReadError> {
     let budget = Budget::new(original.length());
     let mut found = BTreeMap::new();
     found.insert(Item::Signatures, sig::strip(working));
-    // Interpreting needs every font the file holds read once; a file that asks for more than the budget is not looked
-    // at, and its hidden text and layers are neither counted nor cut.
+    // Counting hidden and invisible text needs every font the file holds read once; a file that asks for more than the
+    // budget is not looked at, and its hidden text is not counted. Cutting is done on the streams and does not need it.
     let interpret = crate::walk::charge_font_streams(working, &budget);
-    let (hidden, invisible) = if interpret {
+    let (hidden, mut invisible) = if interpret {
         text::count(working, &budget)
     } else {
         (0, 0)
     };
-    found.insert(Item::HiddenText, hidden);
-    found.insert(Item::InvisibleText, invisible);
-    let stripped = if interpret && o.invisible_text && invisible > 0 {
+    let stripped = if o.invisible_text && (invisible > 0 || !interpret) {
         text::strip(working, &budget)
     } else {
         0
     };
-    let layers_found = if interpret {
-        layers::run(working, o.hidden_layers, &budget)
-    } else {
-        0
+    invisible = invisible.max(stripped);
+    found.insert(Item::HiddenText, hidden);
+    found.insert(Item::InvisibleText, invisible);
+    // A scan only counts: when the layers cannot be cut it still says how many there are.
+    let layers_found = match layers::run(working, o.hidden_layers, &budget) {
+        Ok(n) => n,
+        Err(e) if strict => return Err(e),
+        Err(_) => layers::run(working, false, &budget)?,
     };
     found.insert(Item::HiddenLayers, layers_found);
     let (acts, taken) = actions::run(working, o.java_script, o.launch_actions, o.external_links);
@@ -254,11 +261,11 @@ fn apply(original: &mut Document, working: &mut Document, o: &Options) -> Applie
         (Item::LaunchActions, taken.launch),
         (Item::ExternalLinks, taken.uri),
     ]);
-    Applied {
+    Ok(Applied {
         found,
         stripped,
         taken: gone,
-    }
+    })
 }
 
 fn working_copy(doc: &mut Document) -> std::result::Result<Document, ReadError> {
@@ -273,13 +280,13 @@ pub fn scan(doc: &mut Document) -> std::result::Result<Vec<Finding>, ReadError> 
         invisible_text: true,
         ..Options::default()
     };
-    let applied = apply(doc, &mut working, &everything);
+    let applied = apply(doc, &mut working, &everything, false)?;
     Ok(findings(&applied.found))
 }
 
 pub fn sanitize(doc: &mut Document, options: &Options) -> std::result::Result<Result, ReadError> {
     let mut working = working_copy(doc)?;
-    let applied = apply(doc, &mut working, options);
+    let applied = apply(doc, &mut working, options, true)?;
     let mut removed = BTreeMap::new();
     let mut kept = BTreeMap::new();
     for (item, count) in &applied.found {
