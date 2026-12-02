@@ -173,3 +173,88 @@ fn many_fonts_with_big_maps_are_read_up_to_the_budget() {
     optimize(&mut doc, &Options::preset(Preset::Small), Some(&JpegCodec)).unwrap();
     assert!(started.elapsed().as_secs() < 40, "{:?}", started.elapsed());
 }
+
+fn actions_file(body: &str, count: u32) -> Vec<u8> {
+    let mut pdf = TestPdf::new();
+    pdf.obj(1, "<</Type /Catalog /Pages 2 0 R /OpenAction 20 0 R>>");
+    pdf.obj(
+        2,
+        "<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200]>>",
+    );
+    pdf.obj(3, "<</Type /Page /Parent 2 0 R /Contents 4 0 R>>");
+    pdf.stream(4, "", b"q Q");
+    for n in 0..count {
+        pdf.obj(
+            20 + n,
+            &body
+                .replace("{n}", &n.to_string())
+                .replace("{next}", &(20 + (n + 1) % count).to_string()),
+        );
+    }
+    pdf.finish()
+}
+
+#[test]
+fn action_chains_that_loop_or_run_long_are_cleaned() {
+    use lazy_pdf_optimize::sanitize;
+    // Each action names the next, the last names the first.
+    let looped = actions_file("<</S /JavaScript /JS (MARKERLOOP{n}) /Next {next} 0 R>>", 6);
+    let mut doc = open(looped);
+    let result = sanitize::sanitize(&mut doc, &sanitize::Options::default()).unwrap();
+    let mut after = open(result.bytes);
+    let catalog = after.catalog().and_then(|c| c.as_dict().cloned()).unwrap();
+    assert!(!catalog.contains_key("OpenAction"));
+    // A long chain with a different action at every other place: the work stays linear.
+    let long = actions_file(
+        "<</S /GoTo /D [3 0 R /Fit] /Next {next} 0 R /Pad {n}>>",
+        3000,
+    );
+    let started = std::time::Instant::now();
+    let mut doc = open(long);
+    sanitize::sanitize(&mut doc, &sanitize::Options::default()).unwrap();
+    assert!(started.elapsed().as_secs() < 60, "{:?}", started.elapsed());
+}
+
+#[test]
+fn damaged_copies_of_the_sanitizer_corpus_do_not_panic() {
+    use lazy_pdf_optimize::sanitize;
+    let mut state = 29;
+    for case in [
+        "actions",
+        "layers",
+        "forms",
+        "signed",
+        "hidden-text",
+        "attachments",
+        "comments",
+        "paths",
+        "metadata",
+        "other",
+    ] {
+        let original = golden_bytes(&format!("sanitize/corpus/{case}.pdf"));
+        for round in 0..12 {
+            let mut bytes = original.clone();
+            if round % 4 == 3 {
+                bytes.truncate(lcg(&mut state) as usize % original.len());
+            } else {
+                for _ in 0..1 + round {
+                    let at = lcg(&mut state) as usize % bytes.len();
+                    bytes[at] = lcg(&mut state) as u8;
+                }
+            }
+            let Ok(mut doc) =
+                lazy_pdf_syntax::Document::open(bytes, Box::new(lazy_pdf_fonts::StandardFilters))
+            else {
+                continue;
+            };
+            let _ = sanitize::scan(&mut doc);
+            let _ = sanitize::sanitize(
+                &mut doc,
+                &sanitize::Options {
+                    invisible_text: true,
+                    ..sanitize::Options::default()
+                },
+            );
+        }
+    }
+}

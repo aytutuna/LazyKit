@@ -1,0 +1,73 @@
+%PDF-1.4
+1 0 obj
+<</Type /Catalog /Pages 2 0 R /OCProperties <</OCGs [5 0 R 6 0 R] /D <</OFF [5 0 R] /Order [5 0 R 6 0 R]>>>>>>
+endobj
+2 0 obj
+<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200]>>
+endobj
+3 0 obj
+<</Type /Page /Parent 2 0 R /Contents 4 0 R /Resources <</Font <</F1 8 0 R>> /Properties <</L1 5 0 R /L2 6 0 R /M1 7 0 R>> /XObject <</Fm0 9 0 R /Fm1 10 0 R /Im0 11 0 R>>>> /Annots [12 0 R 13 0 R]>>
+endobj
+4 0 obj
+<< /Length 310>>
+stream
+/OC /L1 BDC 1 0 0 rg 0 0 50 50 re f BT /F1 12 Tf 10 10 Td (MARKERHIDDENTEXT) Tj ET EMC BT /F1 12 Tf 10 100 Td (VISIBLETEXT) Tj ET /OC /L2 BDC BT /F1 12 Tf 10 120 Td (SHOWNLAYER) Tj ET EMC /OC /M1 BDC BT /F1 12 Tf 10 140 Td (MARKERHIDDENMEMBER) Tj ET EMC q /Fm0 Do Q q /Fm1 Do Q q 20 0 0 20 100 100 cm /Im0 Do Q
+endstream
+endobj
+5 0 obj
+<</Type /OCG /Name (MARKERLAYER)>>
+endobj
+6 0 obj
+<</Type /OCG /Name (Shown)>>
+endobj
+7 0 obj
+<</Type /OCMD /OCGs [5 0 R]>>
+endobj
+8 0 obj
+<</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>
+endobj
+9 0 obj
+<</Type /XObject /Subtype /Form /BBox [0 0 100 100] /OC 5 0 R /Length 37>>
+stream
+BT /F1 12 Tf (MARKERHIDDENFORM) Tj ET
+endstream
+endobj
+10 0 obj
+<</Type /XObject /Subtype /Form /BBox [0 0 200 200] /Resources <</Font <</F1 8 0 R>> /Properties <</L1 5 0 R>>>> /Length 99>>
+stream
+BT /F1 12 Tf 10 60 Td (INSIDEVISIBLE) Tj ET /OC /L1 BDC BT /F1 12 Tf (MARKERINSIDEHIDDEN) Tj ET EMC
+endstream
+endobj
+11 0 obj
+<</Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /OC 5 0 R /Length 1>>
+stream
+H
+endstream
+endobj
+12 0 obj
+<</Type /Annot /Subtype /Stamp /Rect [0 0 10 10] /OC 5 0 R /Contents (MARKERHIDDENNOTE)>>
+endobj
+13 0 obj
+<</Type /Annot /Subtype /Stamp /Rect [10 0 20 10] /OC 6 0 R /Contents (SHOWNNOTE)>>
+endobj
+xref
+0 14
+0000000000 65535 f 
+0000000009 00000 n 
+0000000135 00000 n 
+0000000214 00000 n 
+0000000428 00000 n 
+0000000788 00000 n 
+0000000838 00000 n 
+0000000882 00000 n 
+0000000927 00000 n 
+0000000995 00000 n 
+0000001140 00000 n 
+0000001399 00000 n 
+0000001552 00000 n 
+0000001658 00000 n 
+trailer
+<</Size 14 /Root 1 0 R>>
+startxref
+1758
+%%EOF
