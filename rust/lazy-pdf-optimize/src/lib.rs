@@ -43,14 +43,19 @@
 //! - What stays: text in render mode 3 goes only when asked and not from a text object that also shows visible text;
 //!   second-class private keys, named destinations, /Lang, structure /T, the /Contents of a link, a push button's caption
 //!   and the path of a web address always stay.
-//! - Off unless asked, and kept identical to the reference: `hidden_text` replaces a show whose every glyph cannot be seen
-//!   (covered by a later picture, white on blank, fully transparent, too small, off the page or clip) with a kerning
-//!   number that moves the text by as much, so what follows keeps its place; text in render modes 3 and 7, vertical text and
-//!   a show of a form that is hidden in one drawing and not in another stay. `outline_titles` empties each bookmark title and
-//!   keeps the tree. `alt_text` takes /Alt and /ActualText out of every dictionary and out of inline BDC and DP property lists.
-//!   `form_hints` takes /TU out of every field and cuts a choice field's /Opt to the entries its value holds (with /I and /TI,
-//!   or all of /Opt when none is held). `page_labels` drops /PageLabels. `layer_names` calls the layers "Layer 1", "Layer 2" in
-//!   the order of /OCGs and removes the configurations' /Name, /Creator and the labels in /Order.
+//! - Off unless asked, and kept identical to the reference: `hidden_text` replaces a show that is certainly hidden with a
+//!   kerning number that moves the text by as much, so what follows keeps its place. Certain means every glyph is fully
+//!   transparent, too small, or off the page or clip; or covered by a later picture that is fully opaque, upright, unmasked,
+//!   in the normal blend, on no layer and clipped by nothing but rectangles; or white in a plain colour space with nothing
+//!   inked under it on a page without annotations. Render modes 3 to 7, vertical text, a page that hit a cap or was cut
+//!   short, and a form unless every drawing of it (annotation appearances included) was walked stay, as does a show in a
+//!   form hidden in one drawing and not in another; what is not certain is only reported. `outline_titles` empties each
+//!   bookmark title and keeps the tree. `alt_text` takes /Alt and /ActualText out of every dictionary and out of inline BDC
+//!   and DP property lists. `form_hints` takes /TU out of every field and cuts a choice field's /Opt to the entries its
+//!   value held before the form data is reset (all of /Opt when none was held), with /I and /TI, and drops the /AP of the
+//!   field and its kids so the removed entries are not drawn. `page_labels` drops /PageLabels. `layer_names` calls the
+//!   layers "Layer 1", "Layer 2" in the order of /OCGs, removes their /Usage user and creator names, and removes the
+//!   configurations' /Name, /Creator and the labels in /Order.
 //!
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 

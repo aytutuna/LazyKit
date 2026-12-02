@@ -37,6 +37,8 @@ pub struct GraphicsState {
     pub ctm: Matrix,
     /// The bounding box of the clipping path, in the space the content started in.
     pub clip: Rect,
+    /// Whether the clipping path is exactly that box: every clip so far was one upright rectangle.
+    pub clip_exact: bool,
     pub fill_color: PdfColor,
     pub stroke_color: PdfColor,
     pub line_width: f64,
@@ -72,6 +74,7 @@ impl GraphicsState {
                 right: 0.0,
                 top: 0.0,
             },
+            clip_exact: true,
             fill_color: PdfColor::black(),
             stroke_color: PdfColor::black(),
             line_width: 1.0,
@@ -246,6 +249,33 @@ pub struct PathSegment {
     pub y2: f64,
     pub x3: f64,
     pub y3: f64,
+}
+
+// One subpath of four corners (a fifth that closes it is allowed) with every side along an axis.
+fn is_upright_rectangle(path: &[PathSegment]) -> bool {
+    let mut corners: Vec<(f64, f64)> = Vec::new();
+    let mut closed = false;
+    for segment in path {
+        match segment.kind {
+            PathSegmentKind::Move if corners.is_empty() && !closed => {
+                corners.push((segment.x1, segment.y1))
+            }
+            PathSegmentKind::Line if !corners.is_empty() && !closed => {
+                corners.push((segment.x1, segment.y1))
+            }
+            PathSegmentKind::Close => closed = true,
+            _ => return false,
+        }
+    }
+    if corners.len() == 5 && corners[4] == corners[0] {
+        corners.pop();
+    }
+    let near = |a: f64, b: f64| (a - b).abs() <= 1e-6 * (1.0 + a.abs());
+    let [p0, p1, p2, p3] = corners[..] else {
+        return false;
+    };
+    (near(p0.0, p1.0) && near(p1.1, p2.1) && near(p2.0, p3.0) && near(p3.1, p0.1))
+        || (near(p0.1, p1.1) && near(p1.0, p2.0) && near(p2.1, p3.1) && near(p3.0, p0.0))
 }
 
 /// A path painted or turned into a clip.
@@ -990,7 +1020,10 @@ impl<'a> ContentInterpreter<'a> {
                 }
             }
             if self.pending_clip != 0 {
-                self.context.state.clip = self.context.state.clip.intersect(&bounds);
+                let exact = is_upright_rectangle(&self.path);
+                let state = &mut self.context.state;
+                state.clip_exact = state.clip_exact && exact;
+                state.clip = state.clip.intersect(&bounds);
             }
         }
         self.reset_path();
@@ -1548,6 +1581,7 @@ impl<'a> ContentInterpreter<'a> {
         };
         if bbox.is_some() {
             inner.clip = inner.clip.intersect(&area);
+            inner.clip_exact = inner.clip_exact && inner.ctm.is_upright();
         }
         self.base = inner.ctm;
         let matrix = inner.ctm;

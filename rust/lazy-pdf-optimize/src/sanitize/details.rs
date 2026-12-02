@@ -192,6 +192,7 @@ pub fn form_hints(doc: &mut Document, remove: bool) -> usize {
                 choices = Some(kept);
             }
         }
+        let drop_look = choices.is_some();
         if !remove || (!tip && choices.is_none()) {
             continue;
         }
@@ -213,8 +214,35 @@ pub fn form_hints(doc: &mut Document, remove: bool) -> usize {
             }
             copy
         });
+        if drop_look {
+            // The old look of a list box still draws the entries that went.
+            drop_appearances(doc, &loc, 0);
+        }
     }
     count
+}
+
+fn drop_appearances(doc: &mut Document, loc: &Loc, depth: usize) {
+    let Some(dict) = dict_at(doc, loc) else {
+        return;
+    };
+    let node = Node {
+        loc: loc.clone(),
+        dict,
+    };
+    node.edit(doc, |d| {
+        d.remove("AP");
+    });
+    if depth >= MAX_DEPTH {
+        return;
+    }
+    if let Some((array, kids)) = array_at(doc, &node, "Kids") {
+        for (index, kid) in kids.iter().enumerate() {
+            if let Some(widget) = entry_node(doc, &array, index, kid) {
+                drop_appearances(doc, &widget.loc, depth + 1);
+            }
+        }
+    }
 }
 
 fn inherited(doc: &mut Document, field: &Dict, key: &str) -> Option<Object> {
@@ -348,6 +376,23 @@ pub fn layer_names(doc: &mut Document, remove: bool) -> usize {
             };
             number += 1;
             let generic = format!("Layer {number}");
+            // The names a layer carries in its usage: who it is for and who made it.
+            if let Some(usage) = group.child(doc, "Usage") {
+                for (part, key) in [("User", "Name"), ("CreatorInfo", "Creator")] {
+                    let Some(details) = usage.child(doc, part) else {
+                        continue;
+                    };
+                    if !details.dict.contains_key(key) {
+                        continue;
+                    }
+                    count += 1;
+                    if remove {
+                        details.edit(doc, |d| {
+                            d.remove(key);
+                        });
+                    }
+                }
+            }
             if let Some(Object::String(current)) = doc
                 .lookup(&group.dict, "Name")
                 .map(|v| v.into_shared())

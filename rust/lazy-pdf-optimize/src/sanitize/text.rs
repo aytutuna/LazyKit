@@ -34,6 +34,7 @@ struct Glyph {
     vertical: bool,
     element: usize,
     offset: usize,
+    plain_white: bool,
 }
 
 struct Paint {
@@ -43,10 +44,42 @@ struct Paint {
     order: usize,
 }
 
+// Everything that puts ink on the page, for the judging that removal depends on: what a picture covers (only a picture
+// that is fully opaque, upright and not clipped by anything but rectangles covers anything) and what a light glyph could be
+// seen against.
+struct Solid {
+    bounds: Rect,
+    light: bool,
+    order: usize,
+    cover: Option<Rect>,
+}
+
+const PLAIN_SPACES: [&str; 6] = [
+    "DeviceGray",
+    "DeviceRGB",
+    "DeviceCMYK",
+    "CalGray",
+    "CalRGB",
+    "ICCBased",
+];
+
+fn plain_light(color: &lazy_pdf_fonts::PdfColor) -> bool {
+    let rgb = color.rgb();
+    PLAIN_SPACES.contains(&color.space.family.as_str())
+        && rgb.r >= LIGHT
+        && rgb.g >= LIGHT
+        && rgb.b >= LIGHT
+}
+
 #[derive(Default)]
 struct Scan {
     glyphs: Vec<Glyph>,
     paints: Vec<Paint>,
+    solids: Vec<Solid>,
+    /// Set when a cap was reached, so that the lists are not the whole page.
+    capped: bool,
+    /// The first glyph in a clipping render mode: what it clips is not known, so no picture after it counts as covering.
+    clip_text: Option<usize>,
     order: usize,
 }
 
@@ -60,6 +93,7 @@ fn form_of(context: &ContentContext) -> u32 {
 impl ContentVisitor for Scan {
     fn show_glyph(&mut self, context: &ContentContext, glyph: &GlyphInfo) {
         if self.glyphs.len() >= MAX_GLYPHS {
+            self.capped = true;
             return;
         }
         let state = &context.state;
@@ -87,6 +121,9 @@ impl ContentVisitor for Scan {
             || bounds.bottom > clip.top;
         let order = self.order;
         self.order += 1;
+        if state.render_mode >= 4 && self.clip_text.is_none() {
+            self.clip_text = Some(order);
+        }
         self.glyphs.push(Glyph {
             run: (form_of(context), context.operator_index),
             bounds,
@@ -99,48 +136,103 @@ impl ContentVisitor for Scan {
             vertical: glyph.font.is_vertical,
             element: glyph.element,
             offset: glyph.offset,
+            plain_white: white && PLAIN_SPACES.contains(&color.space.family.as_str()),
         });
     }
 
     fn paint_path(&mut self, context: &ContentContext, path: &PathInfo) {
-        if !path.fill || self.paints.len() >= MAX_PAINTS {
+        if !path.fill && !path.stroke {
             return;
         }
-        let rgb = context.state.fill_color.rgb();
         let order = self.order;
         self.order += 1;
-        self.paints.push(Paint {
-            bounds: path.bounds,
-            light: rgb.r >= LIGHT && rgb.g >= LIGHT && rgb.b >= LIGHT,
-            image: false,
+        if path.fill {
+            if self.paints.len() < MAX_PAINTS {
+                let rgb = context.state.fill_color.rgb();
+                self.paints.push(Paint {
+                    bounds: path.bounds,
+                    light: rgb.r >= LIGHT && rgb.g >= LIGHT && rgb.b >= LIGHT,
+                    image: false,
+                    order,
+                });
+            } else {
+                self.capped = true;
+            }
+        }
+        if self.solids.len() >= MAX_PAINTS {
+            self.capped = true;
+            return;
+        }
+        let light = (!path.fill || plain_light(&context.state.fill_color))
+            && (!path.stroke || plain_light(&context.state.stroke_color));
+        self.solids.push(Solid {
+            bounds: if path.stroke {
+                path.ink_bounds
+            } else {
+                path.bounds
+            },
+            light,
             order,
+            cover: None,
         });
     }
 
-    fn paint_image(&mut self, _: &ContentContext, image: &ImageInfo) {
-        if self.paints.len() < MAX_PAINTS {
-            let order = self.order;
-            self.order += 1;
-            self.paints.push(Paint {
-                bounds: image.bounds,
-                light: false,
-                image: !image.is_mask && !image.dictionary.contains_key("SMask"),
-                order,
-            });
+    fn paint_image(&mut self, context: &ContentContext, image: &ImageInfo) {
+        if self.paints.len() >= MAX_PAINTS || self.solids.len() >= MAX_PAINTS {
+            self.capped = true;
+            return;
         }
+        let order = self.order;
+        self.order += 1;
+        self.paints.push(Paint {
+            bounds: image.bounds,
+            light: false,
+            image: !image.is_mask && !image.dictionary.contains_key("SMask"),
+            order,
+        });
+        let state = &context.state;
+        let opaque = context.forms.is_empty()
+            && !image.is_mask
+            && state.fill_alpha >= 1.0
+            && matches!(state.blend_mode.as_str(), "Normal" | "Compatible")
+            && state.soft_mask.is_none()
+            && state.clip_exact
+            && image.matrix.is_upright()
+            && image.optional_content.is_none()
+            && !context
+                .marked
+                .iter()
+                .any(|m| m.optional_content.is_some() || m.tag == "OC")
+            && !["Mask", "SMask", "SMaskInData"]
+                .iter()
+                .any(|k| image.dictionary.contains_key(k));
+        self.solids.push(Solid {
+            bounds: image.bounds,
+            light: false,
+            order,
+            cover: opaque.then(|| image.bounds.intersect(&state.clip)),
+        });
     }
 
     fn paint_shading(&mut self, _: &ContentContext, shading: &ShadingInfo) {
-        if self.paints.len() < MAX_PAINTS {
-            let order = self.order;
-            self.order += 1;
-            self.paints.push(Paint {
-                bounds: shading.bounds,
-                light: false,
-                image: false,
-                order,
-            });
+        if self.paints.len() >= MAX_PAINTS || self.solids.len() >= MAX_PAINTS {
+            self.capped = true;
+            return;
         }
+        let order = self.order;
+        self.order += 1;
+        self.paints.push(Paint {
+            bounds: shading.bounds,
+            light: false,
+            image: false,
+            order,
+        });
+        self.solids.push(Solid {
+            bounds: shading.bounds,
+            light: false,
+            order,
+            cover: None,
+        });
     }
 }
 
@@ -155,16 +247,17 @@ fn holds(outer: &Rect, inner: &Rect) -> bool {
         && inner.top <= outer.top + 0.5
 }
 
-fn scan_pages(doc: &mut Document, budget: &Budget) -> Vec<Scan> {
+// What each page and, when asked, the appearances shown on it paint, with whether any of those runs was cut short.
+fn scan_pages(doc: &mut Document, budget: &Budget, with_appearances: bool) -> Vec<(Scan, bool)> {
     let scan = Rc::new(RefCell::new(Scan::default()));
-    let mut pages: Vec<Scan> = Vec::new();
+    let mut pages: Vec<(Scan, bool)> = Vec::new();
     run_pages(
         doc,
-        false,
+        with_appearances,
         &scan,
         budget,
         |_, _, _| {},
-        |visitor, _| pages.push(std::mem::take(visitor)),
+        |visitor, _, cut| pages.push((std::mem::take(visitor), cut)),
     );
     pages
 }
@@ -175,8 +268,8 @@ pub fn count(doc: &mut Document, budget: &Budget) -> (usize, usize) {
     let mut hidden: HashSet<(usize, (u32, usize))> = HashSet::new();
     let mut invisible: HashSet<(usize, (u32, usize))> = HashSet::new();
     let mut shown: HashSet<(usize, (u32, usize))> = HashSet::new();
-    let pages = scan_pages(doc, budget);
-    for (index, scan) in pages.iter().enumerate() {
+    let pages = scan_pages(doc, budget, false);
+    for (index, (scan, _)) in pages.iter().enumerate() {
         let images: Vec<&Paint> = scan.paints.iter().filter(|p| p.image).collect();
         for glyph in &scan.glyphs {
             let key = (index, glyph.run);
@@ -267,36 +360,43 @@ fn shows(glyphs: &[Glyph]) -> Vec<&[Glyph]> {
     shows
 }
 
-/// The shows whose every glyph is hidden: covered by a picture painted later, white where nothing is under it, fully
-/// transparent, too small to read or outside the page or the clip. A show with one glyph a reader can see stays, as
-/// does text in render modes 3 and 7, vertical text, and a show in a form that is hidden where it is drawn once and not
-/// where it is drawn again. The value is the kerning number that stands in the place of the show.
+/// The shows that are certainly hidden, which is less than the shows [`count`] reports: every glyph is fully
+/// transparent, too small to read or outside the page or the clip; or covered by a picture painted later that is fully
+/// opaque, upright, not masked, in the normal blend, not on a layer and clipped by nothing but rectangles; or white in a
+/// plain colour space with nothing inked under it on a page without annotations. Text in the render modes 3 to 7,
+/// vertical text, a page that hit a cap or was cut short, and a form unless every drawing of it on every page and
+/// annotation was walked (and the file has no Type 3 font) are left. A show in a form that is hidden in one drawing and
+/// not in another stays. The value is the kerning number that stands in the place of the show.
 fn hidden_runs(doc: &mut Document, budget: &Budget) -> HashMap<RunKey, Option<f64>> {
     let mut runs: HashMap<RunKey, Option<f64>> = HashMap::new();
-    let pages = scan_pages(doc, budget);
-    for (index, scan) in pages.iter().enumerate() {
-        let images: Vec<&Paint> = scan.paints.iter().filter(|p| p.image).collect();
+    let pages = doc.pages();
+    let scans = scan_pages(doc, budget, true);
+    let mut annotated = Vec::new();
+    for page in pages.iter().take(scans.len()) {
+        let dict = page.dict(doc);
+        annotated.push(matches!(
+            doc.lookup(&dict, "Annots").map(|v| v.into_shared()).as_deref(),
+            Some(Object::Array(items)) if !items.is_empty()
+        ));
+    }
+    let mut has_type3 = false;
+    for (_, value) in crate::graph::objects(doc) {
+        crate::graph::each_dict(&value, &mut |d| {
+            has_type3 |= matches!(d.get("Subtype"), Some(Object::Name(n)) if n.is("Type3"));
+        });
+    }
+    let complete = scans.len() == pages.len()
+        && scans.iter().all(|(scan, cut)| !scan.capped && !cut)
+        && !has_type3;
+    for (index, (scan, cut)) in scans.iter().enumerate() {
+        let page_ok = !scan.capped && !cut;
         for show in shows(&scan.glyphs) {
             let (form, op) = show[0].run;
-            let mut removable = true;
+            let mut removable = if form == 0 { page_ok } else { complete };
             let mut total = 0.0;
             let mut scale = 0.0;
             for glyph in show {
-                let cx = (glyph.bounds.left + glyph.bounds.right) / 2.0;
-                let cy = (glyph.bounds.bottom + glyph.bounds.top) / 2.0;
-                let covered = images
-                    .iter()
-                    .any(|p| p.order > glyph.order && holds(&p.bounds, &glyph.bounds));
-                let blank = !covered
-                    && glyph.white
-                    && !scan
-                        .paints
-                        .iter()
-                        .any(|p| p.order < glyph.order && !p.light && contains(&p.bounds, cx, cy));
-                if glyph.mode == 3
-                    || glyph.mode == 7
-                    || glyph.vertical
-                    || !(covered || blank || glyph.unseen)
+                if !certain(scan, glyph, annotated[index])
                     || glyph.scale.is_nan()
                     || glyph.scale <= 0.0
                 {
@@ -320,6 +420,37 @@ fn hidden_runs(doc: &mut Document, budget: &Budget) -> HashMap<RunKey, Option<f6
         }
     }
     runs
+}
+
+fn certain(scan: &Scan, glyph: &Glyph, annotated: bool) -> bool {
+    if !(0..=2).contains(&glyph.mode) || glyph.vertical {
+        return false;
+    }
+    if glyph.unseen {
+        return true;
+    }
+    let b = &glyph.bounds;
+    let covered = scan.solids.iter().any(|p| {
+        p.cover.is_some_and(|c| {
+            p.order > glyph.order
+                && scan.clip_text.is_none_or(|clip| p.order < clip)
+                && b.left >= c.left
+                && b.right <= c.right
+                && b.bottom >= c.bottom
+                && b.top <= c.top
+        })
+    });
+    covered
+        || (glyph.plain_white
+            && !annotated
+            && !scan.solids.iter().any(|p| {
+                p.order < glyph.order
+                    && !p.light
+                    && p.bounds.left <= b.right
+                    && p.bounds.right >= b.left
+                    && p.bounds.bottom <= b.top
+                    && p.bounds.top >= b.bottom
+            }))
 }
 
 /// Takes the hidden shows out of pages and forms; returns how many went.

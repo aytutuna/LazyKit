@@ -528,3 +528,23 @@ fn page_labels_and_bookmark_titles_go_but_the_outline_stays() {
     assert!(has(&out, "/Title ()"));
     assert!(has(&out, "/Outlines"));
 }
+
+#[test]
+fn a_run_of_text_past_the_glyph_cap_is_not_judged() {
+    let content = format!(
+        "BT /F1 1 Tf 1 g 10 100 Td ({}) Tj 0 g (MARKERLATE) Tj ET",
+        "a".repeat(100_001)
+    );
+    let bytes = file("", "/Resources <</Font <</F1 5 0 R>>>>", |pdf| {
+        pdf.obj(5, "<</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>");
+        pdf.stream(4, "", content.as_bytes());
+    });
+    let out = run_with(
+        bytes,
+        &Options {
+            hidden_text: true,
+            ..Options::default()
+        },
+    );
+    assert!(contents(out).contains("MARKERLATE"));
+}

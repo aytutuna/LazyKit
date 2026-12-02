@@ -317,6 +317,8 @@ fn apply(
         data::embedded_files(working, o.embedded_files),
     );
     found.insert(Item::Comments, data::comments(working, o.comments));
+    // The choices a field holds are judged by what it holds now, so they go before form data is reset.
+    found.insert(Item::FormHints, details::form_hints(working, o.form_hints));
     found.insert(Item::FormData, data::form_data(working, o.form_data));
     found.insert(Item::Metadata, data::metadata(working, o.metadata));
     found.insert(Item::PieceInfo, data::piece_info(working, o.piece_info));
@@ -337,7 +339,6 @@ fn apply(
         Err(_) => 0,
     };
     found.insert(Item::AltText, alt);
-    found.insert(Item::FormHints, details::form_hints(working, o.form_hints));
     found.insert(
         Item::PageLabels,
         details::page_labels(working, o.page_labels),

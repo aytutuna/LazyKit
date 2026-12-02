@@ -13,7 +13,7 @@ use lazy_pdf_optimize::sanitize::{self, Finding, Options};
 use lazy_pdf_syntax::{Dict, Document, Object};
 use sha2::{Digest, Sha256};
 
-const CASES: [&str; 31] = [
+const CASES: [&str; 48] = [
     "dirty",
     "actions",
     "layers",
@@ -45,6 +45,23 @@ const CASES: [&str; 31] = [
     "opt-alt",
     "opt-form",
     "opt-hidden",
+    "hid-alpha",
+    "hid-annotated",
+    "hid-background",
+    "hid-capped",
+    "hid-clipmode",
+    "hid-cropped",
+    "hid-cropped-shape",
+    "hid-form-annotation",
+    "hid-layer-picture",
+    "hid-mask",
+    "hid-multiply",
+    "hid-oc-around",
+    "hid-spacing",
+    "hid-spot",
+    "hid-stroke-background",
+    "opt-form-ap",
+    "opt-usage",
 ];
 
 fn spell(findings: &[Finding]) -> String {
