@@ -360,66 +360,73 @@ impl Chains {
             .filter(|l| !gone.contains(*l))
             .cloned()
             .collect();
-        let mut rebuilt: HashMap<Loc, Dict> = HashMap::new();
+        // What each survivor that chains to an action that goes names instead: the survivors behind it.
+        let mut next: HashMap<Loc, Vec<Loc>> = HashMap::new();
         for at in &survivors {
             let links = graph.chained(doc, at);
             if links.iter().any(|l| gone.contains(&l.target)) {
-                let mut next: Vec<Loc> = Vec::new();
+                let mut list: Vec<Loc> = Vec::new();
                 for l in &links {
                     if gone.contains(&l.target) {
-                        next.extend(self.surviving(doc, &mut graph, &l.target, &gone, &mut known));
+                        list.extend(self.surviving(doc, &mut graph, &l.target, &gone, &mut known));
                     } else {
-                        next.push(l.target.clone());
+                        list.push(l.target.clone());
                     }
                 }
-                let dict = graph.dicts[at].clone();
-                let updated = self.with_next(doc, &dict, &next, &raw);
-                rebuilt.insert(at.clone(), updated);
+                let list = self.distinct(list);
+                next.insert(at.clone(), list);
             }
         }
-        // Every survivor that is an object of its own is written back, and a direct one is carried inside what names it.
-        let mut emit = Emitter {
-            rebuilt: &rebuilt,
+        let rebuild = Rebuild {
             raw: &raw,
-            gone: &gone,
+            next: &next,
         };
+        // Every survivor that is an object of its own is written back, and a direct one is carried inside what names it.
         for at in &survivors {
-            if at.path.is_empty()
-                && let Some(new) = emit.dict_of(doc, &mut graph, at)
-                && Some(&new) != graph.dicts.get(at)
-            {
-                replace_at(doc, at, |_| new);
+            if at.path.is_empty() {
+                let new = rebuild.dict(doc, &mut graph, at, None, 0);
+                if Some(&new) != graph.dicts.get(at) {
+                    replace_at(doc, at, |_| new);
+                }
             }
         }
         if !gone.contains(&root.0) {
-            return Outcome::Keep(match item {
-                Object::Ref(_) => item.clone(),
-                _ => Object::Dict(emit.dict_of(doc, &mut graph, &root.0).unwrap_or(root.1)),
-            });
+            return Outcome::Keep(rebuild.render(doc, &mut graph, &root.0, 0));
         }
         let left = self.surviving(doc, &mut graph, &root.0, &gone, &mut known);
         match left.len() {
             0 => Outcome::Remove,
-            1 => Outcome::Replace(emit.object_of(doc, &mut graph, &left[0])),
+            1 => Outcome::Replace(rebuild.render(doc, &mut graph, &left[0], 0)),
             _ => {
                 // A holder names one action. The first survivor may be named elsewhere too, so a copy carries the others.
                 let first = left[0].clone();
-                let mut head = emit
-                    .dict_of(doc, &mut graph, &first)
-                    .unwrap_or_else(|| graph.dicts[&first].clone());
-                let mut next: Vec<Loc> = graph
+                let mut list: Vec<Loc> = graph
                     .chained(doc, &first)
                     .into_iter()
                     .map(|l| l.target)
                     .collect();
-                next.extend(left.into_iter().skip(1));
-                head = self.with_next(doc, &head, &next, &raw);
+                list.extend(left.into_iter().skip(1));
+                let list = self.distinct(list);
+                let head = rebuild.dict(doc, &mut graph, &first, Some(&list), 0);
                 match doc.add(Object::Dict(head)) {
                     Ok(r) => Outcome::Replace(Object::Ref(r)),
                     Err(_) => Outcome::Remove,
                 }
             }
         }
+    }
+
+    // Each action once, as many as the budget for links allows.
+    fn distinct(&mut self, list: Vec<Loc>) -> Vec<Loc> {
+        let mut out: Vec<Loc> = Vec::new();
+        for l in list {
+            if !out.contains(&l) {
+                out.push(l);
+            }
+        }
+        out.truncate(self.budget);
+        self.budget -= out.len();
+        out
     }
 
     // The actions that stay among those chained after this one, looking through the ones that go.
@@ -468,64 +475,14 @@ impl Chains {
             pending.push(l.target.clone());
         }
     }
-
-    // The action with its /Next naming `next`: one entry as the single action it was, several as an array.
-    fn with_next(
-        &mut self,
-        doc: &mut Document,
-        action: &Dict,
-        next: &[Loc],
-        raw: &HashMap<Loc, Object>,
-    ) -> Dict {
-        let mut distinct: Vec<&Loc> = Vec::new();
-        for n in next {
-            if !distinct.contains(&n) {
-                distinct.push(n);
-            }
-        }
-        distinct.truncate(self.budget);
-        self.budget -= distinct.len();
-        let items: Vec<Object> = distinct
-            .iter()
-            .filter_map(|n| raw.get(*n).cloned())
-            .collect();
-        let was_array = matches!(
-            action
-                .get("Next")
-                .and_then(|n| doc.resolve(n))
-                .map(|v| v.into_shared())
-                .as_deref(),
-            Some(Object::Array(_))
-        );
-        let mut copy = Dict::new();
-        let mut placed = false;
-        for (k, v) in action.live_entries() {
-            if k.is("Next") {
-                if items.len() == 1 && !was_array {
-                    copy.add(k.clone(), items[0].clone());
-                } else if !items.is_empty() {
-                    copy.add(k.clone(), Object::Array(items.clone()));
-                }
-                placed = true;
-            } else {
-                copy.add(k.clone(), v.clone());
-            }
-        }
-        if !placed && !items.is_empty() {
-            if items.len() == 1 && !was_array {
-                copy.insert("Next", items[0].clone());
-            } else {
-                copy.insert("Next", Object::Array(items));
-            }
-        }
-        copy
-    }
 }
 
 #[derive(Default)]
 struct Graph {
     dicts: HashMap<Loc, Dict>,
     links: HashMap<Loc, Vec<(Object, Loc)>>,
+    /// The actions whose /Next is an array, written directly or as an object of its own.
+    array_next: HashSet<Loc>,
 }
 
 impl Graph {
@@ -552,6 +509,7 @@ impl Graph {
                 }
                 Some((number, value)) => {
                     if let Object::Array(items) = &*value {
+                        self.array_next.insert(at.clone());
                         let base = number.map_or(own, Loc::object);
                         for (i, item) in items.iter().enumerate() {
                             if let Some((loc, dict)) = resolve_node(doc, item, Some(base.index(i)))
@@ -573,82 +531,74 @@ impl Graph {
     }
 }
 
-struct Emitter<'a> {
-    rebuilt: &'a HashMap<Loc, Dict>,
+struct Rebuild<'a> {
     raw: &'a HashMap<Loc, Object>,
-    gone: &'a HashSet<Loc>,
+    next: &'a HashMap<Loc, Vec<Loc>>,
 }
 
-impl Emitter<'_> {
-    // What a survivor looks like with its own /Next and those of the direct actions inside it rewritten.
-    fn dict_of(&mut self, doc: &mut Document, graph: &mut Graph, at: &Loc) -> Option<Dict> {
-        let base = self
-            .rebuilt
-            .get(at)
-            .cloned()
-            .or_else(|| graph.dicts.get(at).cloned())?;
-        let Some(next) = base.get("Next").cloned() else {
-            return Some(base);
-        };
-        let replaced = match &next {
-            Object::Dict(_) => self.direct(doc, graph, &next, at, None),
-            Object::Array(items) => {
-                let mut out = Vec::with_capacity(items.len());
-                let mut changed = false;
-                for (i, item) in items.iter().enumerate() {
-                    match self.direct(doc, graph, item, at, Some(i)) {
-                        Some(new) => {
-                            changed = true;
-                            out.push(new);
-                        }
-                        None => out.push(item.clone()),
-                    }
-                }
-                changed.then_some(Object::Array(out))
-            }
-            _ => None,
-        };
-        let mut copy = Dict::new();
-        for (k, v) in base.live_entries() {
-            match (&replaced, k.is("Next")) {
-                (Some(new), true) => copy.add(k.clone(), new.clone()),
-                _ => copy.add(k.clone(), v.clone()),
-            }
-        }
-        Some(copy)
-    }
+const MAX_NEST: usize = 64;
 
-    // A direct action carried in a /Next is rebuilt too; the place it sat at is found among the links by its value.
-    fn direct(
-        &mut self,
-        doc: &mut Document,
-        graph: &mut Graph,
-        item: &Object,
-        owner: &Loc,
-        index: Option<usize>,
-    ) -> Option<Object> {
-        if !matches!(item, Object::Dict(_)) {
-            return None;
-        }
-        let loc = match index {
-            Some(i) => owner.key("Next").index(i),
-            None => owner.key("Next"),
-        };
-        if self.gone.contains(&loc) || !graph.dicts.contains_key(&loc) {
-            return None;
-        }
-        self.dict_of(doc, graph, &loc).map(Object::Dict)
-    }
-
-    fn object_of(&mut self, doc: &mut Document, graph: &mut Graph, at: &Loc) -> Object {
+impl Rebuild<'_> {
+    // What a link to the action is written as: an object stays a reference (it is written back on its own), a direct
+    // action is rebuilt where it sits.
+    fn render(&self, doc: &mut Document, graph: &mut Graph, at: &Loc, depth: usize) -> Object {
         match self.raw.get(at) {
             Some(Object::Ref(r)) => Object::Ref(*r),
-            Some(Object::Dict(_)) | Some(_) | None => self
-                .dict_of(doc, graph, at)
-                .map(Object::Dict)
-                .or_else(|| self.raw.get(at).cloned())
-                .unwrap_or(Object::Null),
+            _ => Object::Dict(self.dict(doc, graph, at, None, depth)),
         }
+    }
+
+    // The action with its /Next naming what the survivors behind it are; `list` names them when the caller knows them.
+    fn dict(
+        &self,
+        doc: &mut Document,
+        graph: &mut Graph,
+        at: &Loc,
+        list: Option<&[Loc]>,
+        depth: usize,
+    ) -> Dict {
+        let base = graph.dicts.get(at).cloned().unwrap_or_default();
+        if depth > MAX_NEST {
+            return base;
+        }
+        let links = graph.chained(doc, at);
+        let targets: Vec<Loc> = match list.or_else(|| self.next.get(at).map(Vec::as_slice)) {
+            Some(list) => list.to_vec(),
+            None => {
+                if links.iter().all(|l| matches!(l.item, Object::Ref(_))) {
+                    return base;
+                }
+                links.iter().map(|l| l.target.clone()).collect()
+            }
+        };
+        let items: Vec<Object> = targets
+            .iter()
+            .map(|t| self.render(doc, graph, t, depth + 1))
+            .collect();
+        let was_array = graph.array_next.contains(at);
+        let value = if items.is_empty() {
+            None
+        } else if items.len() == 1 && !was_array {
+            Some(items[0].clone())
+        } else {
+            Some(Object::Array(items))
+        };
+        let mut copy = Dict::new();
+        let mut placed = false;
+        for (k, v) in base.live_entries() {
+            if k.is("Next") {
+                if let Some(value) = &value {
+                    copy.add(k.clone(), value.clone());
+                }
+                placed = true;
+            } else {
+                copy.add(k.clone(), v.clone());
+            }
+        }
+        if !placed && let Some(value) = value {
+            copy.insert("Next", value);
+        }
+        copy
     }
 }
 
