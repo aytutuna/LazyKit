@@ -845,7 +845,7 @@
 > names-glyph default
 < removed HiddenLayers=1
 < kept HiddenText=1
-< leaks 
+< leaks MARKERGLYPH
 < pages 2
 < catalog OCProperties,Pages,Type
 < names 
@@ -863,7 +863,7 @@
 > names-glyph text
 < removed HiddenLayers=1
 < kept HiddenText=1
-< leaks 
+< leaks MARKERGLYPH
 < pages 2
 < catalog OCProperties,Pages,Type
 < names 
@@ -881,7 +881,7 @@
 > names-glyph keep
 < removed 
 < kept HiddenLayers=1 HiddenText=1
-< leaks MARKERHIDDENNAME,MARKERPAGEONE
+< leaks MARKERGLYPH,MARKERHIDDENNAME,MARKERPAGEONE
 < pages 2
 < catalog OCProperties,Pages,Type
 < names 
@@ -991,6 +991,205 @@
 < p0 keys Annots,Contents,Parent,Resources,Type
 < p0 annots Widget
 < field go PushButton value=- dv=-
+< actions 
+< files 0
+> smask-group scan
+< HiddenLayers=1
+> smask-group default
+< removed HiddenLayers=1
+< kept 
+< leaks 
+< pages 1
+< catalog Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 26daf773844ff9a3
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< actions 
+< files 0
+> smask-group text
+< removed HiddenLayers=1
+< kept 
+< leaks 
+< pages 1
+< catalog Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 26daf773844ff9a3
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< actions 
+< files 0
+> smask-group keep
+< removed 
+< kept HiddenLayers=1
+< leaks MARKERLAYERNAME,MARKERSMASK
+< pages 1
+< catalog OCProperties,Pages,Type
+< names 
+< acroform 
+< ocproperties True layers 1
+< trailer 
+< p0 contents 26daf773844ff9a3
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< actions 
+< files 0
+> mk-icon scan
+< HiddenLayers=1
+> mk-icon default
+< removed HiddenLayers=1
+< kept 
+< leaks 
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform Fields
+< ocproperties False layers 0
+< trailer 
+< p0 contents 746cd9fede87e9a4
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget
+< field go PushButton value=- dv=-
+< actions 
+< files 0
+> mk-icon text
+< removed HiddenLayers=1
+< kept 
+< leaks 
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform Fields
+< ocproperties False layers 0
+< trailer 
+< p0 contents 746cd9fede87e9a4
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget
+< field go PushButton value=- dv=-
+< actions 
+< files 0
+> mk-icon keep
+< removed 
+< kept HiddenLayers=1
+< leaks MARKERICON,MARKERLAYERNAME
+< pages 1
+< catalog AcroForm,OCProperties,Pages,Type
+< names 
+< acroform Fields
+< ocproperties True layers 1
+< trailer 
+< p0 contents 746cd9fede87e9a4
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget
+< field go PushButton value=- dv=-
+< actions 
+< files 0
+> state-font scan
+< HiddenLayers=1
+> state-font default
+< removed HiddenLayers=1
+< kept 
+< leaks MARKERGLYPHTEXT
+< pages 1
+< catalog Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 9b6fe61a180290b8
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< actions 
+< files 0
+> state-font text
+< removed HiddenLayers=1
+< kept 
+< leaks MARKERGLYPHTEXT
+< pages 1
+< catalog Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 9b6fe61a180290b8
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< actions 
+< files 0
+> state-font keep
+< removed 
+< kept HiddenLayers=1
+< leaks MARKERGLYPHTEXT,MARKERLAYERNAME
+< pages 1
+< catalog OCProperties,Pages,Type
+< names 
+< acroform 
+< ocproperties True layers 1
+< trailer 
+< p0 contents 60de31cbb3a23b48
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< actions 
+< files 0
+> no-caller scan
+< HiddenLayers=1 HiddenText=1 PieceInfo=1
+> no-caller default
+< error
+> no-caller text
+< error
+> no-caller keep
+< removed 
+< kept HiddenLayers=1 HiddenText=1 PieceInfo=1
+< leaks MARKERLAYERNAME,MARKERLOST
+< pages 1
+< catalog OCProperties,Pages,PieceInfo,Type
+< names 
+< acroform 
+< ocproperties True layers 1
+< trailer 
+< p0 contents 15108884a823b17b
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< actions 
+< files 0
+> scan-damaged-form scan
+< InvisibleText=1
+> scan-damaged-form default
+< removed 
+< kept InvisibleText=1
+< leaks MARKEROCR
+< pages 1
+< catalog Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 9cee4a77d5a19d3e
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< actions 
+< files 0
+> scan-damaged-form text
+< error
+> scan-damaged-form keep
+< removed 
+< kept InvisibleText=1
+< leaks MARKEROCR
+< pages 1
+< catalog Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 9cee4a77d5a19d3e
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
 < actions 
 < files 0
 > other scan
