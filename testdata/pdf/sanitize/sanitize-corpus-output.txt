@@ -704,6 +704,295 @@
 < p0 annots Link,Link
 < actions GoToR,Launch
 < files 0
+> names-form scan
+< HiddenLayers=1 HiddenText=2
+> names-form default
+< removed HiddenLayers=1
+< kept HiddenText=2
+< leaks 
+< pages 2
+< catalog OCProperties,Pages,Type
+< names 
+< acroform 
+< ocproperties True layers 1
+< trailer 
+< p0 contents 51ed135f5c54d83a
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< p1 contents 2c1c8e85a3e12ac7
+< p1 keys Contents,Parent,Resources,Type
+< p1 annots 
+< actions 
+< files 0
+> names-form text
+< removed HiddenLayers=1
+< kept HiddenText=2
+< leaks 
+< pages 2
+< catalog OCProperties,Pages,Type
+< names 
+< acroform 
+< ocproperties True layers 1
+< trailer 
+< p0 contents 51ed135f5c54d83a
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< p1 contents 2c1c8e85a3e12ac7
+< p1 keys Contents,Parent,Resources,Type
+< p1 annots 
+< actions 
+< files 0
+> names-form keep
+< removed 
+< kept HiddenLayers=1 HiddenText=2
+< leaks MARKERHIDDENNAME,MARKERPAGEONE
+< pages 2
+< catalog OCProperties,Pages,Type
+< names 
+< acroform 
+< ocproperties True layers 2
+< trailer 
+< p0 contents 607ae34d767fd7d9
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< p1 contents 2c1c8e85a3e12ac7
+< p1 keys Contents,Parent,Resources,Type
+< p1 annots 
+< actions 
+< files 0
+> names-hidden-form scan
+< HiddenLayers=1 HiddenText=4
+> names-hidden-form default
+< removed HiddenLayers=1
+< kept HiddenText=4
+< leaks 
+< pages 2
+< catalog OCProperties,Pages,Type
+< names 
+< acroform 
+< ocproperties True layers 1
+< trailer 
+< p0 contents ef4d644ff0b480c6
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< p1 contents 304f1ee80b1cdca5
+< p1 keys Contents,Parent,Resources,Type
+< p1 annots 
+< actions 
+< files 0
+> names-hidden-form text
+< removed HiddenLayers=1
+< kept HiddenText=4
+< leaks 
+< pages 2
+< catalog OCProperties,Pages,Type
+< names 
+< acroform 
+< ocproperties True layers 1
+< trailer 
+< p0 contents ef4d644ff0b480c6
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< p1 contents 304f1ee80b1cdca5
+< p1 keys Contents,Parent,Resources,Type
+< p1 annots 
+< actions 
+< files 0
+> names-hidden-form keep
+< removed 
+< kept HiddenLayers=1 HiddenText=4
+< leaks MARKERFORM,MARKERHIDDENNAME,MARKERPAGEONE
+< pages 2
+< catalog OCProperties,Pages,Type
+< names 
+< acroform 
+< ocproperties True layers 2
+< trailer 
+< p0 contents 176112c15ead2856
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< p1 contents 304f1ee80b1cdca5
+< p1 keys Contents,Parent,Resources,Type
+< p1 annots 
+< actions 
+< files 0
+> names-mixed scan
+< HiddenLayers=1 HiddenText=3
+> names-mixed default
+< error
+> names-mixed text
+< error
+> names-mixed keep
+< removed 
+< kept HiddenLayers=1 HiddenText=3
+< leaks MARKERHIDDENNAME,MARKERPAGEONE,MARKERSHAREDFORM
+< pages 2
+< catalog OCProperties,Pages,Type
+< names 
+< acroform 
+< ocproperties True layers 2
+< trailer 
+< p0 contents 176112c15ead2856
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< p1 contents 2c1c8e85a3e12ac7
+< p1 keys Contents,Parent,Resources,Type
+< p1 annots 
+< actions 
+< files 0
+> names-glyph scan
+< HiddenLayers=1 HiddenText=1
+> names-glyph default
+< removed HiddenLayers=1
+< kept HiddenText=1
+< leaks 
+< pages 2
+< catalog OCProperties,Pages,Type
+< names 
+< acroform 
+< ocproperties True layers 1
+< trailer 
+< p0 contents 51ed135f5c54d83a
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< p1 contents 31fa9bc64e3b4f17
+< p1 keys Contents,Parent,Resources,Type
+< p1 annots 
+< actions 
+< files 0
+> names-glyph text
+< removed HiddenLayers=1
+< kept HiddenText=1
+< leaks 
+< pages 2
+< catalog OCProperties,Pages,Type
+< names 
+< acroform 
+< ocproperties True layers 1
+< trailer 
+< p0 contents 51ed135f5c54d83a
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< p1 contents 31fa9bc64e3b4f17
+< p1 keys Contents,Parent,Resources,Type
+< p1 annots 
+< actions 
+< files 0
+> names-glyph keep
+< removed 
+< kept HiddenLayers=1 HiddenText=1
+< leaks MARKERHIDDENNAME,MARKERPAGEONE
+< pages 2
+< catalog OCProperties,Pages,Type
+< names 
+< acroform 
+< ocproperties True layers 2
+< trailer 
+< p0 contents 607ae34d767fd7d9
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< p1 contents 31fa9bc64e3b4f17
+< p1 keys Contents,Parent,Resources,Type
+< p1 annots 
+< actions 
+< files 0
+> actions-deep scan
+< JavaScript=1
+> actions-deep default
+< removed JavaScript=1
+< kept 
+< leaks 
+< pages 1
+< catalog OpenAction,Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents fe7ebd6a92dbaf3c
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< actions Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named
+< files 0
+> actions-deep text
+< removed JavaScript=1
+< kept 
+< leaks 
+< pages 1
+< catalog OpenAction,Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents fe7ebd6a92dbaf3c
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< actions Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named
+< files 0
+> actions-deep keep
+< removed 
+< kept JavaScript=1
+< leaks MARKERDEEPJS
+< pages 1
+< catalog OpenAction,Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents fe7ebd6a92dbaf3c
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< actions Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named,Named
+< files 0
+> button-hidden-look scan
+< HiddenLayers=1
+> button-hidden-look default
+< removed HiddenLayers=1
+< kept 
+< leaks 
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform Fields
+< ocproperties False layers 0
+< trailer 
+< p0 contents 2540bb513df8ac82
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget
+< field go PushButton value=- dv=-
+< actions 
+< files 0
+> button-hidden-look text
+< removed HiddenLayers=1
+< kept 
+< leaks 
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform Fields
+< ocproperties False layers 0
+< trailer 
+< p0 contents 2540bb513df8ac82
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget
+< field go PushButton value=- dv=-
+< actions 
+< files 0
+> button-hidden-look keep
+< removed 
+< kept HiddenLayers=1
+< leaks MARKERLAYERNAME,MARKERPRESSEDLOOK
+< pages 1
+< catalog AcroForm,OCProperties,Pages,Type
+< names 
+< acroform Fields
+< ocproperties True layers 1
+< trailer 
+< p0 contents 2540bb513df8ac82
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget
+< field go PushButton value=- dv=-
+< actions 
+< files 0
 > other scan
 < 
 > other default
