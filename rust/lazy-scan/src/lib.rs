@@ -19,6 +19,7 @@ pub mod frame_quality;
 mod geometry;
 mod glare;
 pub mod gray_image;
+pub mod id_card;
 mod live;
 pub mod mask_ops;
 pub mod multi_quad;
