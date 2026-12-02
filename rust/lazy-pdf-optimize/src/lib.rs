@@ -30,7 +30,11 @@
 //! - Hidden layers are cut by parsing every stream that holds content (pages, forms, patterns, glyph procedures,
 //!   appearances in every state) against its own resources, not by what an interpreter reached; a stream that cannot be
 //!   read stops the clean up with an error and nothing is removed, and a scan still counts the layers. An annotation
-//!   whose appearance is on a hidden layer is removed, as one with a hidden /OC is.
+//!   whose appearance is on a hidden layer is removed, as one with a hidden /OC is; an appearance on a hidden layer that it
+//!   does not show now (the pressed look of a button) is only taken out of its /AP. A stream with no resources of its own
+//!   is judged by the resource dictionaries of the pages, forms and fonts that use it, and a name that means a hidden
+//!   layer in some of them and not in others stops the clean up. Page contents are read strictly: a part that cannot be
+//!   read is an error, where `Page::contents` leaves it out. Past 128 direct actions in a row the rest of a chain is dropped.
 //! - Counting hidden text needs an interpreter and is charged to the same budget as the optimizer's, fonts once and
 //!   pages as they are read; past it, hidden text is not counted. Invisible text and layers do not depend on it.
 //! - What stays, as in the reference: hidden text is only reported; text in render mode 3 goes only when asked and not

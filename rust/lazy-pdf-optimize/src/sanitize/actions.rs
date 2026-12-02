@@ -536,7 +536,7 @@ struct Rebuild<'a> {
     next: &'a HashMap<Loc, Vec<Loc>>,
 }
 
-const MAX_NEST: usize = 64;
+const MAX_NEST: usize = 128;
 
 impl Rebuild<'_> {
     // What a link to the action is written as: an object stays a reference (it is written back on its own), a direct

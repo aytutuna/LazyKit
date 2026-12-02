@@ -347,6 +347,13 @@ fn a_script_deep_in_a_chain_of_direct_actions_goes() {
     let bytes = file(&format!("/OpenAction {chain}"), "", |_| {});
     let out = clean(bytes);
     assert!(!has(&out, "MARKER"));
+    // Past what the rebuild follows, the rest of a chain is dropped and not kept.
+    let mut chain = String::from("<</S /JavaScript /JS (MARKERFARJS)>>");
+    for _ in 0..200 {
+        chain = format!("<</S /Named /N /NextPage /Next {chain}>>");
+    }
+    let out = clean(file(&format!("/OpenAction {chain}"), "", |_| {}));
+    assert!(!has(&out, "MARKER"));
 }
 
 #[test]
