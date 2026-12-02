@@ -12,7 +12,7 @@ tract = ["dep:tract-onnx"]
 # ort loads an ONNX Runtime library the app ships (api-24 matches the pinned 1.24.2)
 ort = ["dep:ort", "ort/load-dynamic"]
 # ort-linked links the ONNX Runtime iOS xcframework instead (ORT_IOS_XCFWK_LOCATION points at the unzipped package folder)
-ort-linked = ["dep:ort"]
+ort-linked = ["dep:ort", "ort/coreml"]
 
 [dependencies]
 tract-onnx = { version = "0.23", optional = true }
