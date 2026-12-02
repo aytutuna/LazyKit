@@ -58,14 +58,15 @@ struct Job {
 }
 
 /// Runs the content of every page through `visitor`; `begin_run` is told the page about to run, with the visitor, and
-/// whether the run is of an appearance shown on it. `end_page` is told when the page and its appearances have run. Returns whether some run was cut short.
+/// whether the run is of an appearance shown on it. `end_page` is told when the page and its appearances have run, and
+/// whether any of those runs was cut short. Returns whether some run was cut short.
 pub fn run_pages<V: ContentVisitor>(
     doc: &mut Document,
     with_appearances: bool,
     visitor: &Rc<RefCell<V>>,
     budget: &Budget,
     mut begin_run: impl FnMut(&mut V, &Page, bool),
-    mut end_page: impl FnMut(&mut V, &Page),
+    mut end_page: impl FnMut(&mut V, &Page, bool),
 ) -> bool {
     let mut jobs = Vec::new();
     let pages = doc.pages();
@@ -98,13 +99,14 @@ pub fn run_pages<V: ContentVisitor>(
     for job in &jobs {
         begin_run(&mut visitor.borrow_mut(), &job.page, false);
         interpreter.run_page(&job.page);
-        truncated |= interpreter.is_truncated();
+        let mut cut = interpreter.is_truncated();
         for (form, matrix) in &job.forms {
             begin_run(&mut visitor.borrow_mut(), &job.page, true);
             interpreter.run_form(form, Some(*matrix));
-            truncated |= interpreter.is_truncated();
+            cut |= interpreter.is_truncated();
         }
-        end_page(&mut visitor.borrow_mut(), &job.page);
+        truncated |= cut;
+        end_page(&mut visitor.borrow_mut(), &job.page, cut);
     }
     truncated
 }

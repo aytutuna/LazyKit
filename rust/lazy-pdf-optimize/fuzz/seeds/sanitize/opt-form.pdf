@@ -1,0 +1,74 @@
+%PDF-1.4
+1 0 obj
+<</Type /Catalog /Pages 2 0 R /AcroForm <</Fields [20 0 R 21 0 R 22 0 R 23 0 R 24 0 R 26 0 R] /DA (/Helv 0 Tf 0 g) /DR <</Font <</Helv 8 0 R>>>>>>>>
+endobj
+2 0 obj
+<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200]>>
+endobj
+3 0 obj
+<</Type /Page /Parent 2 0 R /Contents 4 0 R /Resources <</Font <</F1 8 0 R>>>> /Annots [20 0 R 21 0 R 22 0 R 23 0 R 25 0 R 26 0 R]>>
+endobj
+4 0 obj
+<< /Length 38>>
+stream
+BT /F1 12 Tf 10 190 Td (Choices) Tj ET
+endstream
+endobj
+8 0 obj
+<</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>
+endobj
+20 0 obj
+<</Type /Annot /Subtype /Widget /FT /Ch /Ff 131072 /T (combo) /TU (MARKERTIPONE) /Opt [[(a) (MARKERDISPLAYA)] [(b) (MARKERDISPLAYB)] [(c) (MARKERDISPLAYC)]] /V (b) /I [1] /TI 1 /Rect [10 150 100 170] /P 3 0 R /DA (/Helv 0 Tf 0 g)>>
+endobj
+21 0 obj
+<</Type /Annot /Subtype /Widget /FT /Ch /T (list) /Ff 2097152 /Opt [(MARKERONE) (MARKERTWO) (MARKERTHREE)] /V [(MARKERONE) (MARKERTHREE)] /I [0 2] /Rect [10 100 100 140] /P 3 0 R /DA (/Helv 0 Tf 0 g)>>
+endobj
+22 0 obj
+<</Type /Annot /Subtype /Widget /FT /Ch /Ff 393216 /T (edit) /Opt [(MARKEREDITA) (MARKEREDITB)] /V (typed by hand) /Rect [10 60 100 90] /P 3 0 R /DA (/Helv 0 Tf 0 g)>>
+endobj
+23 0 obj
+<</Type /Annot /Subtype /Widget /FT /Tx /T (text) /TU (MARKERTIPTWO) /Rect [10 20 100 40] /P 3 0 R /DA (/Helv 0 Tf 0 g)>>
+endobj
+24 0 obj
+<</T (group) /FT /Ch /V (MARKERPARENTB) /Opt [(MARKERPARENTA) (MARKERPARENTB)] /Kids [25 0 R]>>
+endobj
+25 0 obj
+<</Type /Annot /Subtype /Widget /T (kid) /Parent 24 0 R /Rect [110 20 200 40] /P 3 0 R /DA (/Helv 0 Tf 0 g)>>
+endobj
+26 0 obj
+<</Type /Annot /Subtype /Widget /FT /Btn /Ff 32768 /T (radio) /Opt [(MARKERRADIOONE) (MARKERRADIOTWO)] /V /0 /Rect [110 60 130 80] /P 3 0 R>>
+endobj
+xref
+0 27
+0000000000 65535 f 
+0000000009 00000 n 
+0000000173 00000 n 
+0000000252 00000 n 
+0000000400 00000 n 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000487 00000 n 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000555 00000 n 
+0000000803 00000 n 
+0000001021 00000 n 
+0000001205 00000 n 
+0000001343 00000 n 
+0000001455 00000 n 
+0000001581 00000 n 
+trailer
+<</Size 27 /Root 1 0 R>>
+startxref
+1739
+%%EOF

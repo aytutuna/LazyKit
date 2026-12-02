@@ -31,6 +31,13 @@ fn nan_max(a: f64, b: f64) -> f64 {
 }
 
 impl Matrix {
+    /// Whether a rectangle stays upright under it: no turn or skew, or a quarter turn.
+    pub fn is_upright(&self) -> bool {
+        let near = |v: f64, scale: f64| v.abs() <= 1e-9 * scale;
+        let big = self.a.abs() + self.b.abs() + self.c.abs() + self.d.abs();
+        (near(self.b, big) && near(self.c, big)) || (near(self.a, big) && near(self.d, big))
+    }
+
     pub const IDENTITY: Matrix = Matrix::new(1.0, 0.0, 0.0, 1.0, 0.0, 0.0);
 
     pub const fn new(a: f64, b: f64, c: f64, d: f64, e: f64, f: f64) -> Matrix {

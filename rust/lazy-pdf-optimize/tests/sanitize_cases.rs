@@ -452,3 +452,99 @@ fn the_two_refusals_say_what_is_wrong_in_plain_words() {
     );
     assert!(!error.detail.contains("  "));
 }
+
+fn run_with(bytes: Vec<u8>, options: &Options) -> Vec<u8> {
+    let mut doc = open(bytes);
+    sanitize::sanitize(&mut doc, options).unwrap().bytes
+}
+
+fn contents(bytes: Vec<u8>) -> String {
+    let mut doc = open(bytes);
+    let pages = doc.pages();
+    String::from_utf8_lossy(&pages[0].contents(&mut doc)).into_owned()
+}
+
+#[test]
+fn the_new_options_are_off_unless_asked_for() {
+    let o = Options::default();
+    assert!(
+        !(o.hidden_text
+            || o.outline_titles
+            || o.alt_text
+            || o.form_hints
+            || o.page_labels
+            || o.layer_names)
+    );
+}
+
+#[test]
+fn hidden_text_goes_and_what_follows_it_keeps_its_place() {
+    let bytes = file("", "/Resources <</Font <</F1 5 0 R>>>>", |pdf| {
+        pdf.obj(5, "<</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>");
+        pdf.stream(
+            4,
+            "",
+            b"BT /F1 12 Tf 10 100 Td 1 g (MARKERWHITE) Tj 0 g (AFTER) Tj ET",
+        );
+    });
+    let kept = run_with(bytes.clone(), &Options::default());
+    assert!(contents(kept).contains("MARKERWHITE"));
+    let gone = run_with(
+        bytes,
+        &Options {
+            hidden_text: true,
+            ..Options::default()
+        },
+    );
+    let text = contents(gone);
+    assert!(!text.contains("MARKERWHITE"));
+    assert!(text.contains("(AFTER) Tj"));
+    assert!(text.contains("] TJ"));
+}
+
+#[test]
+fn page_labels_and_bookmark_titles_go_but_the_outline_stays() {
+    let bytes = file(
+        "/PageLabels <</Nums [0 <</S /r>>]>> /Outlines 5 0 R",
+        "",
+        |pdf| {
+            pdf.obj(5, "<</Type /Outlines /First 6 0 R /Last 6 0 R /Count 1>>");
+            pdf.obj(
+                6,
+                "<</Title (MARKERTITLE) /Parent 5 0 R /Dest [3 0 R /Fit]>>",
+            );
+        },
+    );
+    let out = run_with(
+        bytes,
+        &Options {
+            outline_titles: true,
+            page_labels: true,
+            ..Options::default()
+        },
+    );
+    assert!(!has(&out, "MARKERTITLE"));
+    assert!(!has(&out, "PageLabels"));
+    assert!(has(&out, "/Title ()"));
+    assert!(has(&out, "/Outlines"));
+}
+
+#[test]
+fn a_run_of_text_past_the_glyph_cap_is_not_judged() {
+    let content = format!(
+        "BT /F1 1 Tf 1 g 10 100 Td ({}) Tj 0 g (MARKERLATE) Tj ET",
+        "a".repeat(100_001)
+    );
+    let bytes = file("", "/Resources <</Font <</F1 5 0 R>>>>", |pdf| {
+        pdf.obj(5, "<</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>");
+        pdf.stream(4, "", content.as_bytes());
+    });
+    let out = run_with(
+        bytes,
+        &Options {
+            hidden_text: true,
+            ..Options::default()
+        },
+    );
+    assert!(contents(out).contains("MARKERLATE"));
+}

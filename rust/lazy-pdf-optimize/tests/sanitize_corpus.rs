@@ -13,7 +13,7 @@ use lazy_pdf_optimize::sanitize::{self, Finding, Options};
 use lazy_pdf_syntax::{Dict, Document, Object};
 use sha2::{Digest, Sha256};
 
-const CASES: [&str; 27] = [
+const CASES: [&str; 50] = [
     "dirty",
     "actions",
     "layers",
@@ -41,6 +41,29 @@ const CASES: [&str; 27] = [
     "state-font",
     "no-caller",
     "scan-damaged-form",
+    "opt-labels",
+    "opt-alt",
+    "opt-form",
+    "opt-hidden",
+    "hid-alpha",
+    "hid-annotated",
+    "hid-background",
+    "hid-capped",
+    "hid-clipmode",
+    "hid-cropped",
+    "hid-cropped-shape",
+    "hid-form-annotation",
+    "hid-layer-picture",
+    "hid-mask",
+    "hid-multiply",
+    "hid-oc-around",
+    "hid-spacing",
+    "hid-spot",
+    "hid-stroke-background",
+    "opt-form-ap",
+    "opt-usage",
+    "opt-form-held",
+    "hid-form-look",
 ];
 
 fn spell(findings: &[Finding]) -> String {
@@ -176,6 +199,44 @@ fn facts(bytes: &[u8], markers: &BTreeSet<String>) -> Vec<String> {
         .filter(|k| k == "Info" || k == "Encrypt")
         .collect();
     kept.sort();
+    lines.push(format!(
+        "layer names {}",
+        found
+            .layers
+            .iter()
+            .map(|l| l.name.as_str())
+            .collect::<Vec<_>>()
+            .join("|")
+    ));
+    let mut titles: Vec<String> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut pending: Vec<Dict> = Vec::new();
+    if let Some(outlines) = doc.dict_of(&catalog, "Outlines")
+        && let Some(first) = doc.dict_of(&outlines, "First")
+    {
+        pending.push(first);
+    }
+    while let Some(item) = pending.pop() {
+        if !seen.insert(format!("{item:?}")) {
+            continue;
+        }
+        let title = match doc
+            .lookup(&item, "Title")
+            .map(|v| v.into_shared())
+            .as_deref()
+        {
+            Some(Object::String(s)) => Some(lazy_pdf_annots::pdf_text::decode(&s.bytes)),
+            _ => None,
+        };
+        titles.push(title.unwrap_or_else(|| "-".into()));
+        if let Some(next) = doc.dict_of(&item, "Next") {
+            pending.push(next);
+        }
+        if let Some(child) = doc.dict_of(&item, "First") {
+            pending.push(child);
+        }
+    }
+    lines.push(format!("outlines {}", titles.join("|")));
     lines.push(format!("trailer {}", kept.join(",")));
     for (index, page) in pages.iter().enumerate() {
         let dict = page.dict(&mut doc);
@@ -211,17 +272,45 @@ fn facts(bytes: &[u8], markers: &BTreeSet<String>) -> Vec<String> {
             }
         }
         lines.push(format!("p{index} annots {}", kinds.join(",")));
+        let resources = doc.dict_of(&dict, "Resources");
+        let xobjects = resources.and_then(|r| doc.dict_of(&r, "XObject"));
+        let mut forms: Vec<(String, Object)> = xobjects
+            .map(|x| {
+                x.live_entries()
+                    .map(|(k, v)| (k.text(), v.clone()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        forms.sort_by(|a, b| a.0.as_bytes().cmp(b.0.as_bytes()));
+        for (key, value) in forms {
+            if let Some(Object::Stream(form)) =
+                doc.resolve(&value).map(|v| v.into_shared()).as_deref()
+                && common::name(&mut doc, &form.dict, "Subtype").as_deref() == Some("Form")
+            {
+                let hash = match doc.stream_data(form) {
+                    Ok(data) => sha(&data),
+                    Err(_) => "unreadable".into(),
+                };
+                lines.push(format!("p{index} form {key} {hash}"));
+            }
+        }
     }
     let form = Form::read(&mut doc);
     let mut fields: Vec<&lazy_pdf_forms::Field> = form.fields.iter().collect();
     fields.sort_by(|a, b| a.name.cmp(&b.name));
     for field in fields {
         lines.push(format!(
-            "field {} {} value={} dv={}",
+            "field {} {} value={} dv={} opt={}",
             field.name,
             field.kind.name(),
             field.value.as_deref().unwrap_or("-"),
-            field.default_value.as_deref().unwrap_or("-")
+            field.default_value.as_deref().unwrap_or("-"),
+            field
+                .options
+                .iter()
+                .map(|o| o.export.as_str())
+                .collect::<Vec<_>>()
+                .join("|")
         ));
     }
     let mut actions = Vec::new();
@@ -265,7 +354,7 @@ fn expected() -> BTreeMap<String, Vec<String>> {
 #[test]
 fn the_corpus_matches() {
     let blocks = expected();
-    assert_eq!(blocks.len(), CASES.len() * 4);
+    assert_eq!(blocks.len(), CASES.len() * 6);
     let mut failures = Vec::new();
     for case in CASES {
         let file = golden_bytes(&format!("sanitize/corpus/{case}.pdf"));
@@ -300,6 +389,26 @@ fn the_corpus_matches() {
                 "text",
                 Options {
                     invisible_text: true,
+                    ..Options::default()
+                },
+            ),
+            (
+                "more",
+                Options {
+                    hidden_text: true,
+                    outline_titles: true,
+                    alt_text: true,
+                    form_hints: true,
+                    page_labels: true,
+                    layer_names: true,
+                    ..Options::default()
+                },
+            ),
+            (
+                "hints",
+                Options {
+                    form_data: false,
+                    form_hints: true,
                     ..Options::default()
                 },
             ),
