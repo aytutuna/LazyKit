@@ -13,7 +13,7 @@ use lazy_pdf_optimize::sanitize::{self, Finding, Options};
 use lazy_pdf_syntax::{Dict, Document, Object};
 use sha2::{Digest, Sha256};
 
-const CASES: [&str; 48] = [
+const CASES: [&str; 50] = [
     "dirty",
     "actions",
     "layers",
@@ -62,6 +62,8 @@ const CASES: [&str; 48] = [
     "hid-stroke-background",
     "opt-form-ap",
     "opt-usage",
+    "opt-form-held",
+    "hid-form-look",
 ];
 
 fn spell(findings: &[Finding]) -> String {

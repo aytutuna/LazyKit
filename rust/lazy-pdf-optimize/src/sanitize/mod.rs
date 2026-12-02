@@ -318,7 +318,8 @@ fn apply(
     );
     found.insert(Item::Comments, data::comments(working, o.comments));
     // The choices a field holds are judged by what it holds now, so they go before form data is reset.
-    found.insert(Item::FormHints, details::form_hints(working, o.form_hints));
+    let (hints_found, hints_gone) = details::form_hints(working, o.form_hints, o.form_data);
+    found.insert(Item::FormHints, hints_found);
     found.insert(Item::FormData, data::form_data(working, o.form_data));
     found.insert(Item::Metadata, data::metadata(working, o.metadata));
     found.insert(Item::PieceInfo, data::piece_info(working, o.piece_info));
@@ -359,6 +360,9 @@ fn apply(
     ]);
     if o.hidden_text {
         gone.insert(Item::HiddenText, hidden_removed);
+    }
+    if o.form_hints {
+        gone.insert(Item::FormHints, hints_gone);
     }
     Ok(Applied {
         found,

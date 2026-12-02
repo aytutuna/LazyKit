@@ -319,9 +319,9 @@
 < actions 
 < files 0
 > forms more
-< removed FormData=5 FormHints=1
-< kept 
-< leaks MARKERBUTTON,MARKEROPT2
+< removed FormData=5
+< kept FormHints=1
+< leaks MARKERBUTTON,MARKEROPT1,MARKEROPT2
 < pages 1
 < catalog AcroForm,Pages,Type
 < names 
@@ -337,7 +337,7 @@
 < field group.a Text value= dv=- opt=
 < field group.b Text value= dv=- opt=
 < field name Text value=- dv=- opt=
-< field pick ComboBox value=- dv=- opt=MARKEROPT2
+< field pick ComboBox value=- dv=- opt=MARKEROPT1|MARKEROPT2
 < field push PushButton value=- dv=- opt=
 < actions 
 < files 0
@@ -2407,9 +2407,9 @@
 < actions 
 < files 0
 > opt-form more
-< removed FormData=5 FormHints=6
-< kept 
-< leaks MARKERDISPLAYB,MARKERONE,MARKERPARENTB,MARKERRADIOONE,MARKERRADIOTWO,MARKERTHREE
+< removed FormData=5 FormHints=2
+< kept FormHints=4
+< leaks MARKERDISPLAYA,MARKERDISPLAYB,MARKERDISPLAYC,MARKEREDITA,MARKEREDITB,MARKERONE,MARKERPARENTA,MARKERPARENTB,MARKERRADIOONE,MARKERRADIOTWO,MARKERTHREE,MARKERTWO
 < pages 1
 < catalog AcroForm,Pages,Type
 < names 
@@ -2421,10 +2421,10 @@
 < p0 contents 30163ccfd6d531aa
 < p0 keys Annots,Contents,Parent,Resources,Type
 < p0 annots Widget,Widget,Widget,Widget,Widget,Widget
-< field combo ComboBox value=- dv=- opt=b
-< field edit ComboBox value=- dv=- opt=
-< field group.kid ListBox value= dv=- opt=MARKERPARENTB
-< field list ListBox value=- dv=- opt=MARKERONE|MARKERTHREE
+< field combo ComboBox value=- dv=- opt=a|b|c
+< field edit ComboBox value=- dv=- opt=MARKEREDITA|MARKEREDITB
+< field group.kid ListBox value= dv=- opt=MARKERPARENTA|MARKERPARENTB
+< field list ListBox value=- dv=- opt=MARKERONE|MARKERTWO|MARKERTHREE
 < field radio Radio value=Off dv=- opt=MARKERRADIOONE|MARKERRADIOTWO
 < field text Text value=- dv=- opt=
 < actions 
@@ -2518,9 +2518,9 @@
 < actions 
 < files 0
 > opt-form-ap more
-< removed FormData=2 FormHints=3
-< kept 
-< leaks 
+< removed FormData=2
+< kept FormHints=3
+< leaks MARKERBLUE,MARKERLISTTWO,MARKERNOTHELD,MARKERTOO
 < pages 1
 < catalog AcroForm,Pages,Type
 < names 
@@ -2532,9 +2532,9 @@
 < p0 contents b74c2a262eb75386
 < p0 keys Annots,Contents,Parent,Resources,Type
 < p0 annots Widget,Widget,Widget
-< field combo ComboBox value=- dv=- opt=Green
-< field list ListBox value=- dv=- opt=One
-< field none ListBox value=- dv=- opt=
+< field combo ComboBox value=- dv=- opt=Red|Green|MARKERBLUE
+< field list ListBox value=- dv=- opt=One|MARKERLISTTWO
+< field none ListBox value=- dv=- opt=MARKERNOTHELD|MARKERTOO
 < actions 
 < files 0
 > opt-form-ap hints
@@ -2575,6 +2575,103 @@
 < field combo ComboBox value=Green dv=- opt=Red|Green|MARKERBLUE
 < field list ListBox value=One dv=- opt=One|MARKERLISTTWO
 < field none ListBox value=- dv=- opt=MARKERNOTHELD|MARKERTOO
+< actions 
+< files 0
+> opt-form-held scan
+< FormData=2 FormHints=3
+> opt-form-held default
+< removed FormData=2
+< kept FormHints=3
+< leaks MARKERHELDCOMBO,MARKERHELDLIST,MARKERHELDTIP
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform DA,Fields
+< ocproperties False layers 0
+< layer names 
+< outlines 
+< trailer 
+< p0 contents 9de2d4ebeca4333f
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget,Widget
+< field combo ComboBox value=- dv=- opt=Red|MARKERHELDCOMBO|Blue
+< field list ListBox value=- dv=- opt=One|MARKERHELDLIST|Two
+< actions 
+< files 0
+> opt-form-held text
+< removed FormData=2
+< kept FormHints=3
+< leaks MARKERHELDCOMBO,MARKERHELDLIST,MARKERHELDTIP
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform DA,Fields
+< ocproperties False layers 0
+< layer names 
+< outlines 
+< trailer 
+< p0 contents 9de2d4ebeca4333f
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget,Widget
+< field combo ComboBox value=- dv=- opt=Red|MARKERHELDCOMBO|Blue
+< field list ListBox value=- dv=- opt=One|MARKERHELDLIST|Two
+< actions 
+< files 0
+> opt-form-held more
+< removed FormData=2 FormHints=1
+< kept FormHints=2
+< leaks MARKERHELDCOMBO,MARKERHELDLIST
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform DA,Fields
+< ocproperties False layers 0
+< layer names 
+< outlines 
+< trailer 
+< p0 contents 9de2d4ebeca4333f
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget,Widget
+< field combo ComboBox value=- dv=- opt=Red|MARKERHELDCOMBO|Blue
+< field list ListBox value=- dv=- opt=One|MARKERHELDLIST|Two
+< actions 
+< files 0
+> opt-form-held hints
+< removed FormHints=3
+< kept FormData=2
+< leaks MARKERHELDCOMBO,MARKERHELDLIST
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform DA,Fields
+< ocproperties False layers 0
+< layer names 
+< outlines 
+< trailer 
+< p0 contents 9de2d4ebeca4333f
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget,Widget
+< field combo ComboBox value=MARKERHELDCOMBO dv=- opt=MARKERHELDCOMBO
+< field list ListBox value=MARKERHELDLIST dv=- opt=MARKERHELDLIST
+< actions 
+< files 0
+> opt-form-held keep
+< removed 
+< kept FormData=2 FormHints=3
+< leaks MARKERHELDCOMBO,MARKERHELDLIST,MARKERHELDTIP
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform DA,Fields
+< ocproperties False layers 0
+< layer names 
+< outlines 
+< trailer 
+< p0 contents 9de2d4ebeca4333f
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget,Widget
+< field combo ComboBox value=MARKERHELDCOMBO dv=- opt=Red|MARKERHELDCOMBO|Blue
+< field list ListBox value=MARKERHELDLIST dv=- opt=One|MARKERHELDLIST|Two
 < actions 
 < files 0
 > opt-usage scan
@@ -3895,6 +3992,103 @@
 < p0 keys Annots,Contents,Parent,Resources,Type
 < p0 annots Stamp
 < p0 form Fm0 5a4c6cb965bf6adf
+< actions 
+< files 0
+> hid-form-look scan
+< HiddenText=1
+> hid-form-look default
+< removed 
+< kept HiddenText=1
+< leaks MARKERFORMLOOK
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform Fields
+< ocproperties False layers 0
+< layer names 
+< outlines 
+< trailer 
+< p0 contents cfcc0b0b4df37049
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget
+< p0 form Fm0 ecc48c9b8410ce5b
+< field go PushButton value=- dv=- opt=
+< actions 
+< files 0
+> hid-form-look text
+< removed 
+< kept HiddenText=1
+< leaks MARKERFORMLOOK
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform Fields
+< ocproperties False layers 0
+< layer names 
+< outlines 
+< trailer 
+< p0 contents cfcc0b0b4df37049
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget
+< p0 form Fm0 ecc48c9b8410ce5b
+< field go PushButton value=- dv=- opt=
+< actions 
+< files 0
+> hid-form-look more
+< removed 
+< kept HiddenText=1
+< leaks MARKERFORMLOOK
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform Fields
+< ocproperties False layers 0
+< layer names 
+< outlines 
+< trailer 
+< p0 contents cfcc0b0b4df37049
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget
+< p0 form Fm0 ecc48c9b8410ce5b
+< field go PushButton value=- dv=- opt=
+< actions 
+< files 0
+> hid-form-look hints
+< removed 
+< kept HiddenText=1
+< leaks MARKERFORMLOOK
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform Fields
+< ocproperties False layers 0
+< layer names 
+< outlines 
+< trailer 
+< p0 contents cfcc0b0b4df37049
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget
+< p0 form Fm0 ecc48c9b8410ce5b
+< field go PushButton value=- dv=- opt=
+< actions 
+< files 0
+> hid-form-look keep
+< removed 
+< kept HiddenText=1
+< leaks MARKERFORMLOOK
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform Fields
+< ocproperties False layers 0
+< layer names 
+< outlines 
+< trailer 
+< p0 contents cfcc0b0b4df37049
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget
+< p0 form Fm0 ecc48c9b8410ce5b
+< field go PushButton value=- dv=- opt=
 < actions 
 < files 0
 > hid-spacing scan

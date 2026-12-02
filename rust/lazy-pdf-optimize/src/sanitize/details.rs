@@ -157,9 +157,12 @@ fn rewrite(data: &[u8]) -> Option<(Vec<u8>, usize)> {
     Some((output, count))
 }
 
-/// Takes /TU (tooltips) out of every field, and the choices of a choice field that it does not hold now.
-pub fn form_hints(doc: &mut Document, remove: bool) -> usize {
+/// Takes /TU (tooltips) out of every field, and the choices of a choice field that it does not hold now. With the form
+/// data going too, a list cut to the held value would give that value away as its only entry, so lists stay whole (the
+/// full list tells nothing) and only their selection marks go. Returns what the file holds and how much of it went.
+pub fn form_hints(doc: &mut Document, remove: bool, form_data_goes: bool) -> (usize, usize) {
     let mut count = 0;
+    let mut gone = 0;
     let mut places: Vec<(Loc, Dict)> = Vec::new();
     for (number, value) in objects(doc) {
         each_located(number, &value, &mut |d, loc| {
@@ -172,8 +175,12 @@ pub fn form_hints(doc: &mut Document, remove: bool) -> usize {
         let tip = field.contains_key("TU");
         if tip {
             count += 1;
+            if remove {
+                gone += 1;
+            }
         }
         let mut choices: Option<Vec<Object>> = None;
+        let mut whole_list = false;
         if field.contains_key("Opt")
             && matches!(inherited(doc, &field, "FT"), Some(Object::Name(n)) if n.is("Ch"))
             && let Some(Object::Array(options)) = doc
@@ -181,6 +188,7 @@ pub fn form_hints(doc: &mut Document, remove: bool) -> usize {
                 .map(|v| v.into_shared())
                 .as_deref()
         {
+            whole_list = form_data_goes;
             let held = held(doc, &field);
             let kept: Vec<Object> = options
                 .iter()
@@ -189,17 +197,24 @@ pub fn form_hints(doc: &mut Document, remove: bool) -> usize {
                 .collect();
             if kept.len() != options.len() {
                 count += 1;
-                choices = Some(kept);
+                if remove && !form_data_goes {
+                    gone += 1;
+                    choices = Some(kept);
+                }
             }
         }
         let drop_look = choices.is_some();
-        if !remove || (!tip && choices.is_none()) {
+        if !remove || (!tip && choices.is_none() && !whole_list) {
             continue;
         }
         replace_at(doc, &loc, |d| {
             let mut copy = d.clone();
             if tip {
                 copy.remove("TU");
+            }
+            if whole_list {
+                copy.remove("I");
+                copy.remove("TI");
             }
             if let Some(kept) = choices {
                 // What the field shows now stays in the list; the indices of the selected entries and the top entry no
@@ -219,7 +234,7 @@ pub fn form_hints(doc: &mut Document, remove: bool) -> usize {
             drop_appearances(doc, &loc, 0);
         }
     }
-    count
+    (count, gone)
 }
 
 fn drop_appearances(doc: &mut Document, loc: &Loc, depth: usize) {

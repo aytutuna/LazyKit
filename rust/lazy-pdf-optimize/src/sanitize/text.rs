@@ -9,7 +9,7 @@ use std::rc::Rc;
 use lazy_pdf_fonts::{
     ContentContext, ContentVisitor, GlyphInfo, ImageInfo, PathInfo, ShadingInfo, parse_content,
 };
-use lazy_pdf_syntax::{Document, Object, ReadError, Rect};
+use lazy_pdf_syntax::{Dict, Document, Object, ReadError, Rect};
 
 use crate::budget::Budget;
 use crate::edit::name;
@@ -388,11 +388,16 @@ fn hidden_runs(doc: &mut Document, budget: &Budget) -> HashMap<RunKey, Option<f6
     let complete = scans.len() == pages.len()
         && scans.iter().all(|(scan, cut)| !scan.capped && !cut)
         && !has_type3;
+    let unwalked = unwalked_forms(doc);
     for (index, (scan, cut)) in scans.iter().enumerate() {
         let page_ok = !scan.capped && !cut;
         for show in shows(&scan.glyphs) {
             let (form, op) = show[0].run;
-            let mut removable = if form == 0 { page_ok } else { complete };
+            let mut removable = if form == 0 {
+                page_ok
+            } else {
+                complete && !unwalked.contains(&form)
+            };
             let mut total = 0.0;
             let mut scale = 0.0;
             for glyph in show {
@@ -420,6 +425,90 @@ fn hidden_runs(doc: &mut Document, budget: &Budget) -> HashMap<RunKey, Option<f6
         }
     }
     runs
+}
+
+// The forms an annotation keeps for a look that is not shown (its down and rollover looks, the other states) are never
+// walked, and neither are the forms they draw.
+fn unwalked_forms(doc: &mut Document) -> HashSet<u32> {
+    let mut annotations: Vec<Dict> = Vec::new();
+    for (_, value) in crate::graph::objects(doc) {
+        crate::graph::each_dict(&value, &mut |d| {
+            if d.contains_key("AP") {
+                annotations.push(d.clone());
+            }
+        });
+    }
+    let mut found: HashSet<u32> = HashSet::new();
+    let mut queue: Vec<u32> = Vec::new();
+    fn add(doc: &mut Document, value: &Object, found: &mut HashSet<u32>, queue: &mut Vec<u32>) {
+        if let Some(resolved) = doc.resolve(value).map(|v| v.into_shared())
+            && let Object::Stream(s) = &*resolved
+            && found.insert(s.number)
+        {
+            queue.push(s.number);
+        }
+    }
+    for annotation in &annotations {
+        let Some(looks) = doc.dict_of(annotation, "AP") else {
+            continue;
+        };
+        let normal = looks
+            .get("N")
+            .and_then(|n| doc.resolve(n))
+            .map(|v| v.into_shared());
+        let shown = match normal.as_deref() {
+            Some(Object::Stream(s)) => Some(s.number),
+            Some(Object::Dict(states)) => doc.name_of(annotation, "AS").and_then(|state| {
+                let state = String::from_utf8_lossy(&state).into_owned();
+                let entry = states.get(&state)?;
+                match doc.resolve(entry).map(|v| v.into_shared()).as_deref() {
+                    Some(Object::Stream(s)) => Some(s.number),
+                    _ => None,
+                }
+            }),
+            _ => None,
+        };
+        for (_, value) in looks.entries() {
+            let Some(entry) = doc.resolve(value).map(|v| v.into_shared()) else {
+                continue;
+            };
+            match &*entry {
+                Object::Dict(many) => {
+                    for (_, member) in many.entries() {
+                        let number = match doc.resolve(member).map(|v| v.into_shared()).as_deref() {
+                            Some(Object::Stream(s)) => Some(s.number),
+                            _ => None,
+                        };
+                        if number.is_none() || number != shown {
+                            add(doc, member, &mut found, &mut queue);
+                        }
+                    }
+                }
+                Object::Stream(s) if Some(s.number) != shown => {
+                    add(doc, value, &mut found, &mut queue)
+                }
+                _ => {}
+            }
+        }
+    }
+    while let Some(number) = queue.pop() {
+        let Some(form) = doc.get(number) else {
+            continue;
+        };
+        let Object::Stream(stream) = &*form else {
+            continue;
+        };
+        let Some(resources) = doc.dict_of(&stream.dict, "Resources") else {
+            continue;
+        };
+        let Some(xobjects) = doc.dict_of(&resources, "XObject") else {
+            continue;
+        };
+        for (_, value) in xobjects.entries() {
+            add(doc, value, &mut found, &mut queue);
+        }
+    }
+    found
 }
 
 fn certain(scan: &Scan, glyph: &Glyph, annotated: bool) -> bool {

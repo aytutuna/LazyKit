@@ -1,0 +1,62 @@
+%PDF-1.4
+1 0 obj
+<</Type /Catalog /Pages 2 0 R /AcroForm <</Fields [21 0 R 22 0 R] /DA (/Helv 0 Tf 0 g) /DR <</Font <</Helv 8 0 R>>>>>>>>
+endobj
+2 0 obj
+<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200]>>
+endobj
+3 0 obj
+<</Type /Page /Parent 2 0 R /Contents 4 0 R /Resources <</Font <</F1 8 0 R>>>> /Annots [21 0 R 22 0 R]>>
+endobj
+4 0 obj
+<< /Length 35>>
+stream
+BT /F1 12 Tf 10 190 Td (Held) Tj ET
+endstream
+endobj
+8 0 obj
+<</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>
+endobj
+21 0 obj
+<</Type /Annot /Subtype /Widget /FT /Ch /Ff 131072 /T (combo) /TU (MARKERHELDTIP) /Opt [(Red) (MARKERHELDCOMBO) (Blue)] /V (MARKERHELDCOMBO) /I [1] /TI 1 /Rect [0 0 100 20] /P 3 0 R>>
+endobj
+22 0 obj
+<</Type /Annot /Subtype /Widget /FT /Ch /T (list) /Opt [(One) (MARKERHELDLIST) (Two)] /V [(MARKERHELDLIST)] /I [1] /Rect [0 30 100 80] /P 3 0 R /AP <</N 23 0 R>>>>
+endobj
+23 0 obj
+<</Type /XObject /Subtype /Form /BBox [0 0 100 50] /Resources <</Font <</Helv 8 0 R>>>> /Length 57>>
+stream
+/Tx BMC BT /Helv 10 Tf 2 30 Td (MARKERHELDLIST) Tj ET EMC
+endstream
+endobj
+xref
+0 24
+0000000000 65535 f 
+0000000009 00000 n 
+0000000145 00000 n 
+0000000224 00000 n 
+0000000344 00000 n 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000428 00000 n 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000496 00000 n 
+0000000696 00000 n 
+0000000876 00000 n 
+trailer
+<</Size 24 /Root 1 0 R>>
+startxref
+1068
+%%EOF
