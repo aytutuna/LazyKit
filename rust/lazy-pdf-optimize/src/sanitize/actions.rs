@@ -559,7 +559,14 @@ impl Rebuild<'_> {
     ) -> Dict {
         let base = graph.dicts.get(at).cloned().unwrap_or_default();
         if depth > MAX_NEST {
-            return base;
+            // Too deep to carry on: what follows is dropped, which is safe, and not kept, which would not be.
+            let mut copy = Dict::new();
+            for (k, v) in base.live_entries() {
+                if !k.is("Next") {
+                    copy.add(k.clone(), v.clone());
+                }
+            }
+            return copy;
         }
         let links = graph.chained(doc, at);
         let targets: Vec<Loc> = match list.or_else(|| self.next.get(at).map(Vec::as_slice)) {

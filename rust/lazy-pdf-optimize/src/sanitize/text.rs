@@ -9,7 +9,7 @@ use std::rc::Rc;
 use lazy_pdf_fonts::{
     ContentContext, ContentVisitor, GlyphInfo, ImageInfo, PathInfo, ShadingInfo, parse_content,
 };
-use lazy_pdf_syntax::{Document, Object, Rect};
+use lazy_pdf_syntax::{Document, Object, ReadError, Rect};
 
 use crate::budget::Budget;
 use crate::edit::name;
@@ -204,14 +204,11 @@ pub fn count(doc: &mut Document, budget: &Budget) -> (usize, usize) {
 }
 
 /// Takes the text objects whose every show is in render mode 3 out of pages and forms; returns how many shows went.
-pub fn strip(doc: &mut Document, budget: &Budget) -> usize {
+pub fn strip(doc: &mut Document, budget: &Budget) -> Result<usize, ReadError> {
     let mut removed = 0;
     let pages = doc.pages();
     for page in pages.iter() {
-        let data = page.contents(doc);
-        if !budget.take(data.len()) {
-            break;
-        }
+        let data = crate::sanitize::page_data(doc, page, budget)?;
         if let Some((rebuilt, n)) = rewrite(&data) {
             removed += n;
             replace_contents(doc, page.reference.number, &rebuilt);
@@ -225,14 +222,17 @@ pub fn strip(doc: &mut Document, budget: &Budget) -> usize {
             continue;
         }
         let Some(data) = budget.data(doc, stream) else {
-            continue;
+            return Err(ReadError::new(
+                lazy_pdf_syntax::Problem::Unsupported,
+                "A form could not be read, so the invisible text could not be removed; nothing was removed.",
+            ));
         };
         if let Some((rebuilt, n)) = rewrite(&data) {
             removed += n;
             crate::sanitize::set_data(doc, number, stream, &rebuilt);
         }
     }
-    removed
+    Ok(removed)
 }
 
 fn rewrite(data: &[u8]) -> Option<(Vec<u8>, usize)> {

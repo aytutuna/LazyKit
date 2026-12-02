@@ -178,6 +178,45 @@ fn packed(old: &lazy_pdf_syntax::Dict, data: &[u8]) -> (lazy_pdf_syntax::Dict, V
     }
 }
 
+/// The page's content streams, decoded and joined with a newline; unlike `Page::contents` a stream that cannot be read, or
+/// that does not fit the budget, is an error and not left out.
+pub(crate) fn page_data(
+    doc: &mut Document,
+    page: &lazy_pdf_syntax::Page,
+    budget: &Budget,
+) -> std::result::Result<Vec<u8>, ReadError> {
+    let dict = page.dict(doc);
+    let Some(value) = doc.lookup(&dict, "Contents").map(|v| v.into_shared()) else {
+        return Ok(Vec::new());
+    };
+    let items: Vec<Object> = match &*value {
+        Object::Array(list) => list.clone(),
+        other => vec![other.clone()],
+    };
+    let mut data: Vec<u8> = Vec::new();
+    let mut first = true;
+    for item in &items {
+        let Some(part) = doc.resolve(item).map(|v| v.into_shared()) else {
+            continue;
+        };
+        let Object::Stream(stream) = &*part else {
+            continue;
+        };
+        let Some(bytes) = budget.data(doc, stream) else {
+            return Err(ReadError::new(
+                lazy_pdf_syntax::Problem::Unsupported,
+                "A content stream of a page could not be read, so nothing was removed.",
+            ));
+        };
+        if !first {
+            data.push(b'\n');
+        }
+        first = false;
+        data.extend_from_slice(&bytes);
+    }
+    Ok(data)
+}
+
 /// Gives the page a new content stream of its own made of `data`.
 pub(crate) fn replace_contents(doc: &mut Document, page: u32, data: &[u8]) {
     let (dict, stored) = packed(&lazy_pdf_syntax::Dict::new(), data);
@@ -219,7 +258,7 @@ fn apply(
         (0, 0)
     };
     let stripped = if o.invisible_text && (invisible > 0 || !interpret) {
-        text::strip(working, &budget)
+        text::strip(working, &budget)?
     } else {
         0
     };
