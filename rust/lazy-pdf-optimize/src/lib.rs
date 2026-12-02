@@ -34,7 +34,10 @@
 //!   does not show now (the pressed look of a button) is only taken out of its /AP. A stream with no resources of its own
 //!   is judged by the resource dictionaries of the pages, forms and fonts that use it, and a name that means a hidden
 //!   layer in some of them and not in others stops the clean up. Page contents are read strictly: a part that cannot be
-//!   read is an error, where `Page::contents` leaves it out. Past 128 direct actions in a row the rest of a chain is dropped.
+//!   read is an error, where `Page::contents` leaves it out. A soft mask group, a widget's icon and a glyph of a font a
+//!   graphics state names are judged by the resources that set them; a stream nobody is known to use stops the clean up
+//!   when one of its names means a hidden layer anywhere, and is never taken for visible. A scan only counts: it does not
+//!   take invisible text out, so a form it cannot read does not stop it. Past 128 direct actions in a row the rest of a chain is dropped.
 //! - Counting hidden text needs an interpreter and is charged to the same budget as the optimizer's, fonts once and
 //!   pages as they are read; past it, hidden text is not counted. Invisible text and layers do not depend on it.
 //! - What stays, as in the reference: hidden text is only reported; text in render mode 3 goes only when asked and not

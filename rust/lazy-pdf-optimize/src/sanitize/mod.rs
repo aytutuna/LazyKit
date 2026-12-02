@@ -257,7 +257,8 @@ fn apply(
     } else {
         (0, 0)
     };
-    let stripped = if o.invisible_text && (invisible > 0 || !interpret) {
+    // A scan only counts: it does not take text out, so a form it cannot read does not stop it.
+    let stripped = if strict && o.invisible_text && (invisible > 0 || !interpret) {
         text::strip(working, &budget)?
     } else {
         0

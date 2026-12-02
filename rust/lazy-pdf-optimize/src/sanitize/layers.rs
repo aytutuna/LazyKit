@@ -20,9 +20,14 @@ const MAX_MEMBERS: usize = 100_000;
 
 // The resource dictionaries a stream's content runs in: its own, or when it has none the ones of the pages, forms and fonts
 // that use it. A name means a hidden layer only if it does in every one of them.
+// The names of property lists and of XObjects that mean a hidden layer in some resource dictionary.
+type HiddenNames = (HashSet<Vec<u8>>, HashSet<Vec<u8>>);
+
 struct Names<'a> {
     visibility: &'a LayerVisibility,
     contexts: Vec<Dict>,
+    // For a stream that nobody is known to use: the names that mean a hidden layer somewhere in the file.
+    unused: Option<&'a HiddenNames>,
 }
 
 enum Verdict {
@@ -37,6 +42,21 @@ fn hidden_entry(doc: &mut Document, visibility: &LayerVisibility, entry: &Object
 
 impl Names<'_> {
     fn verdict(&self, doc: &mut Document, category: &str, name: &[u8]) -> Verdict {
+        // Content that runs nowhere we know of is never taken for visible: a name that is hidden anywhere stops the run.
+        if self.contexts.is_empty()
+            && let Some((properties, xobjects)) = self.unused
+        {
+            let known = if category == "Properties" {
+                properties
+            } else {
+                xobjects
+            };
+            return if known.contains(name) {
+                Verdict::Mixed
+            } else {
+                Verdict::Visible
+            };
+        }
         let (mut hidden, mut visible) = (0, 0);
         for context in &self.contexts {
             let entry = doc
@@ -297,6 +317,39 @@ pub fn run(doc: &mut Document, remove: bool, budget: &Budget) -> Result<usize, R
                 }
             }
         }
+        // A soft mask's group runs in the resources of the content that sets the state, and a font a state names is
+        // used by it.
+        if let Some(table) = doc.dict_of(context, "ExtGState") {
+            for (_, entry) in table.live_entries() {
+                let Some(Object::Dict(state)) = doc
+                    .resolve(entry)
+                    .map(|v| v.into_shared())
+                    .as_deref()
+                    .cloned()
+                else {
+                    continue;
+                };
+                if let Some(mask) = doc.dict_of(&state, "SMask")
+                    && let Some(Object::Ref(group)) = mask.get("G")
+                {
+                    callers
+                        .entry(group.number)
+                        .or_default()
+                        .push(context.clone());
+                }
+                if let Some(Object::Array(pair)) = doc
+                    .lookup(&state, "Font")
+                    .map(|v| v.into_shared())
+                    .as_deref()
+                    && let Some(Object::Ref(font)) = pair.first()
+                {
+                    font_callers
+                        .entry(font.number)
+                        .or_default()
+                        .push(context.clone());
+                }
+            }
+        }
         if let Some(table) = doc.dict_of(context, "Font") {
             for (_, entry) in table.live_entries() {
                 match entry {
@@ -343,6 +396,17 @@ pub fn run(doc: &mut Document, remove: bool, budget: &Budget) -> Result<usize, R
             else {
                 continue;
             };
+            // A widget's icons are drawn in the resources of the page too.
+            if let Some(mark) = doc.dict_of(&annotation, "MK") {
+                for key in ["I", "RI", "IX"] {
+                    if let Some(Object::Ref(icon)) = mark.get(key) {
+                        callers
+                            .entry(icon.number)
+                            .or_default()
+                            .push(context.clone());
+                    }
+                }
+            }
             let Some(ap) = doc.dict_of(&annotation, "AP") else {
                 continue;
             };
@@ -386,6 +450,25 @@ pub fn run(doc: &mut Document, remove: bool, budget: &Budget) -> Result<usize, R
         }
     }
 
+    // The names that mean a hidden layer somewhere, which decide what to do with a stream that has no known user.
+    let mut anywhere: HiddenNames = (HashSet::new(), HashSet::new());
+    for context in &owners {
+        if let Some(properties) = doc.dict_of(context, "Properties") {
+            for (key, entry) in properties.live_entries() {
+                if hidden_entry(doc, &visibility, entry) {
+                    anywhere.0.insert(key.as_bytes().to_vec());
+                }
+            }
+        }
+        if let Some(xobjects) = doc.dict_of(context, "XObject") {
+            for (key, entry) in xobjects.live_entries() {
+                if xobject_hidden(doc, &visibility, entry) {
+                    anywhere.1.insert(key.as_bytes().to_vec());
+                }
+            }
+        }
+    }
+
     // Every cut is worked out before anything is written, so that a stream that fails leaves the file as it was.
     enum Target {
         Page(u32),
@@ -397,6 +480,7 @@ pub fn run(doc: &mut Document, remove: bool, budget: &Budget) -> Result<usize, R
         let names = Names {
             visibility: &visibility,
             contexts: context.iter().cloned().collect(),
+            unused: None,
         };
         let cut = hidden_ranges(doc, &data, &names)?;
         if !cut.is_empty() {
@@ -420,6 +504,7 @@ pub fn run(doc: &mut Document, remove: bool, budget: &Budget) -> Result<usize, R
         let names = Names {
             visibility: &visibility,
             contexts,
+            unused: Some(&anywhere),
         };
         let cut = hidden_ranges(doc, &data, &names)?;
         if !cut.is_empty() {
