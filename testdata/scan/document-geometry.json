@@ -1,0 +1,191 @@
+{
+  "text": {
+    "page": null,
+    "search": {"rejection":"TooSmall","candidate":[221.5,188.5,27,7,0],"area":0.00020213903743315507,"fill":0.798941798941799,"marks":0,"touches":false,"hull":6},
+    "text": {"axis":"Horizontal","skew":-0.025,"confidence":2.1579581414955133,"points":46082},
+    "plan_tt": null,
+    "plan_tf": null,
+    "plan_ft": null,
+    "correct": null
+  },
+  "text+3": {
+    "page": null,
+    "search": {"rejection":"TooSmall","candidate":[322.5,490.5,27,7,0],"area":0.00020213903743315507,"fill":0.798941798941799,"marks":0,"touches":false,"hull":6},
+    "text": {"axis":"Horizontal","skew":2.9998847366090424,"confidence":2.15208883819639,"points":46079},
+    "plan_tt": {"action":"Rotate","angle":2.9998847366090424,"basis":"TextLines","page":null,"canvas":[850,1100]},
+    "plan_tf": null,
+    "plan_ft": {"action":"Rotate","angle":2.9998847366090424,"basis":"TextLines","page":null,"canvas":[850,1100]},
+    "correct": {"size":[850,1100],"sum":"92ec8538a2fe202d","region":[425,550,850,1100,2.9998847366090424],"cropped":false}
+  },
+  "text-1.5": {
+    "page": null,
+    "search": {"rejection":"TooSmall","candidate":[316,499.5,22,7,0],"area":0.0001647058823529412,"fill":0.8181818181818182,"marks":0,"touches":false,"hull":5},
+    "text": {"axis":"Horizontal","skew":-1.4996525964352687,"confidence":2.1347680185289324,"points":46078},
+    "plan_tt": {"action":"Rotate","angle":-1.4996525964352687,"basis":"TextLines","page":null,"canvas":[850,1100]},
+    "plan_tf": null,
+    "plan_ft": {"action":"Rotate","angle":-1.4996525964352687,"basis":"TextLines","page":null,"canvas":[850,1100]},
+    "correct": {"size":[850,1100],"sum":"fb21b3521c1cbaaf","region":[425,550,850,1100,-1.4996525964352687],"cropped":false}
+  },
+  "text+6.5": {
+    "page": null,
+    "search": {"rejection":"TooSmall","candidate":[405.5,606,15,6,0],"area":9.625668449197861E-05,"fill":0.9222222222222223,"marks":0,"touches":false,"hull":5},
+    "text": {"axis":"Horizontal","skew":6.500116395896235,"confidence":2.2942206829848657,"points":46067},
+    "plan_tt": {"action":"Rotate","angle":6.500116395896235,"basis":"TextLines","page":null,"canvas":[850,1100]},
+    "plan_tf": null,
+    "plan_ft": {"action":"Rotate","angle":6.500116395896235,"basis":"TextLines","page":null,"canvas":[850,1100]},
+    "correct": {"size":[850,1100],"sum":"f15621f691cd6951","region":[425,550,850,1100,6.500116395896235],"cropped":false}
+  },
+  "text+0.1": {
+    "page": null,
+    "search": {"rejection":"TooSmall","candidate":[222.5,188.5,27,7,0],"area":0.00020213903743315507,"fill":0.798941798941799,"marks":0,"touches":false,"hull":6},
+    "text": {"axis":"Horizontal","skew":0.08911372481972786,"confidence":1.8799970488131625,"points":46081},
+    "plan_tt": null,
+    "plan_tf": null,
+    "plan_ft": null,
+    "correct": null
+  },
+  "sheet-shadow": {
+    "page": [425.00000000000006,550.0000000000002,605.0343821864385,805.0331099620714,1.9999922990341765],
+    "search": {"rejection":"None","candidate":[425.00000000000006,550.0000000000002,605.0343821864385,805.0331099620714,1.9999922990341765],"area":0.5209333800273038,"fill":0.9970051487291206,"marks":0,"touches":false,"hull":28},
+    "text": {"axis":"Horizontal","skew":1.9988771679380177,"confidence":1.979497603809922,"points":23690},
+    "plan_tt": {"action":"CropStraightened","angle":1.9999922990341765,"basis":"PageEdges","page":[425.00000000000006,550.0000000000002,605.0343821864385,805.0331099620714,1.9999922990341765],"canvas":[605.0343821864385,805.0331099620714]},
+    "plan_tf": {"action":"CropBox","angle":0,"basis":"PageEdges","page":[425.00000000000006,550.0000000000002,605.0343821864385,805.0331099620714,1.9999922990341765],"canvas":[632.7609566565337,825.658023473517]},
+    "plan_ft": {"action":"Rotate","angle":1.9999922990341765,"basis":"PageEdges","page":[425.00000000000006,550.0000000000002,605.0343821864385,805.0331099620714,1.9999922990341765],"canvas":[850,1100]},
+    "correct": {"size":[600,800],"sum":"c0dc4d0fe2afe428","region":[425.00000000000006,550.0000000000002,600,800,1.9999922990341765],"cropped":true}
+  },
+  "sheet-dark": {
+    "page": [424.99999999999994,549.9999999999999,601.0635958857348,801.0646786605546,-4.000185760513104],
+    "search": {"rejection":"None","candidate":[424.99999999999994,549.9999999999999,601.0635958857348,801.0646786605546,-4.000185760513104],"area":0.5149634398853087,"fill":0.9969079030328621,"marks":0,"touches":false,"hull":24},
+    "text": {"axis":"Horizontal","skew":-4.000048204925695,"confidence":1.933225568047929,"points":24099},
+    "plan_tt": {"action":"CropStraightened","angle":-4.000185760513104,"basis":"PageEdges","page":[424.99999999999994,549.9999999999999,601.0635958857348,801.0646786605546,-4.000185760513104],"canvas":[601.0635958857348,801.0646786605546]},
+    "plan_tf": {"action":"CropBox","angle":0,"basis":"PageEdges","page":[424.99999999999994,549.9999999999999,601.0635958857348,801.0646786605546,-4.000185760513104],"canvas":[655.4813372913524,841.043165117524]},
+    "plan_ft": {"action":"Rotate","angle":-4.000185760513104,"basis":"PageEdges","page":[424.99999999999994,549.9999999999999,601.0635958857348,801.0646786605546,-4.000185760513104],"canvas":[850,1100]},
+    "correct": {"size":[599,799],"sum":"71d874f516e60947","region":[424.99999999999994,549.9999999999999,599,799,-4.000185760513104],"cropped":true}
+  },
+  "sheet-faint": {
+    "page": null,
+    "search": {"rejection":"TooSmall","candidate":[513.5,665.5,15,7,0],"area":0.00011229946524064171,"fill":1,"marks":0,"touches":false,"hull":4},
+    "text": {"axis":"Horizontal","skew":1.9997822746688794,"confidence":1.9283138820115462,"points":23857},
+    "plan_tt": {"action":"Rotate","angle":1.9997822746688794,"basis":"TextLines","page":null,"canvas":[850,1100]},
+    "plan_tf": null,
+    "plan_ft": {"action":"Rotate","angle":1.9997822746688794,"basis":"TextLines","page":null,"canvas":[850,1100]},
+    "correct": {"size":[850,1100],"sum":"cb5b6aff921bab24","region":[425,550,850,1100,1.9997822746688794],"cropped":false}
+  },
+  "sheet-straight": {
+    "page": [425,550,600,800,0],
+    "search": {"rejection":"None","candidate":[425,550,600,800,0],"area":0.5133689839572193,"fill":0.9999916666666666,"marks":0,"touches":false,"hull":8},
+    "text": {"axis":"Horizontal","skew":-0.07500000000000001,"confidence":1.912379389921017,"points":23919},
+    "plan_tt": {"action":"CropBox","angle":0,"basis":"PageEdges","page":[425,550,600,800,0],"canvas":[600,800]},
+    "plan_tf": {"action":"CropBox","angle":0,"basis":"PageEdges","page":[425,550,600,800,0],"canvas":[600,800]},
+    "plan_ft": null,
+    "correct": {"size":[600,800],"sum":"afe920e4f7b06a76","region":[425,550,600,800,0],"cropped":true}
+  },
+  "dense": {
+    "page": null,
+    "search": {"rejection":"TextAround","candidate":[423.5,550,727,980,0],"area":0.7619893048128342,"fill":0.971824383123263,"marks":2,"touches":false,"hull":12},
+    "text": {"axis":"Horizontal","skew":-0.025,"confidence":0.31826266268443926,"points":2415},
+    "plan_tt": null,
+    "plan_tf": null,
+    "plan_ft": null,
+    "correct": null
+  },
+  "boxed": {
+    "page": null,
+    "search": {"rejection":"TextAround","candidate":[425,550,750,1000,0],"area":0.8021390374331551,"fill":0.9999946666666667,"marks":2,"touches":false,"hull":8},
+    "text": {"axis":"Horizontal","skew":-0.025,"confidence":1.9435850663963685,"points":66252},
+    "plan_tt": null,
+    "plan_tf": null,
+    "plan_ft": null,
+    "correct": null
+  },
+  "blank": {
+    "page": null,
+    "search": {"rejection":"NothingFound","candidate":null,"area":0,"fill":0,"marks":0,"touches":false,"hull":0},
+    "text": {"axis":"Unknown","skew":0,"confidence":0,"points":0},
+    "plan_tt": null,
+    "plan_tf": null,
+    "plan_ft": null,
+    "correct": null
+  },
+  "noisy-blank": {
+    "page": null,
+    "search": {"rejection":"TooSmall","candidate":[6.5,550,13,1100,0],"area":0.015294117647058824,"fill":1,"marks":0,"touches":true,"hull":4},
+    "text": {"axis":"Unknown","skew":0,"confidence":0,"points":1700},
+    "plan_tt": null,
+    "plan_tf": null,
+    "plan_ft": null,
+    "correct": null
+  },
+  "page-number": {
+    "page": null,
+    "search": {"rejection":"TooSmall","candidate":[427.5,1006,7,12,0],"area":8.983957219251337E-05,"fill":0.8333333333333334,"marks":0,"touches":false,"hull":8},
+    "text": {"axis":"Unknown","skew":0,"confidence":0,"points":82},
+    "plan_tt": null,
+    "plan_tf": null,
+    "plan_ft": null,
+    "correct": null
+  },
+  "corner-marks": {
+    "page": null,
+    "search": {"rejection":"TooSmall","candidate":[322.5,490.5,27,7,0],"area":0.00020213903743315507,"fill":0.798941798941799,"marks":0,"touches":false,"hull":6},
+    "text": {"axis":"Horizontal","skew":2.999885687343379,"confidence":2.1469438694538456,"points":46479},
+    "plan_tt": {"action":"Rotate","angle":2.999885687343379,"basis":"TextLines","page":null,"canvas":[894,1131]},
+    "plan_tf": null,
+    "plan_ft": {"action":"Rotate","angle":2.999885687343379,"basis":"TextLines","page":null,"canvas":[894,1131]},
+    "correct": {"size":[894,1131],"sum":"6452722036bc3b57","region":[425,550,894,1131,2.999885687343379],"cropped":false}
+  },
+  "framed": {
+    "page": null,
+    "search": {"rejection":"FillsScan","candidate":[425,550,850,1100,0],"area":1,"fill":1,"marks":0,"touches":true,"hull":4},
+    "text": {"axis":"Horizontal","skew":-0.025,"confidence":2.1579581414955133,"points":46082},
+    "plan_tt": null,
+    "plan_tf": null,
+    "plan_ft": null,
+    "correct": null
+  },
+  "picture-on-text": {
+    "page": null,
+    "search": {"rejection":"TextAround","candidate":[425,550,400,500,0],"area":0.21390374331550802,"fill":0.99998,"marks":1411,"touches":false,"hull":8},
+    "text": {"axis":"Horizontal","skew":-0.025,"confidence":2.0711426260386836,"points":28161},
+    "plan_tt": null,
+    "plan_tf": null,
+    "plan_ft": null,
+    "correct": null
+  },
+  "card-beside": {
+    "page": null,
+    "search": {"rejection":"OtherObjects","candidate":[425,550,600,800,0],"area":0.5133689839572193,"fill":0.9999916666666666,"marks":1,"touches":false,"hull":8},
+    "text": {"axis":"Horizontal","skew":-0.07500000000000001,"confidence":1.98652141282315,"points":23910},
+    "plan_tt": null,
+    "plan_tf": null,
+    "plan_ft": null,
+    "correct": null
+  },
+  "strip-beside": {
+    "page": [425,550,600,800,0],
+    "search": {"rejection":"None","candidate":[425,550,600,800,0],"area":0.5133689839572193,"fill":0.9999916666666666,"marks":1,"touches":false,"hull":8},
+    "text": {"axis":"Horizontal","skew":-0.07500000000000001,"confidence":1.98652141282315,"points":23910},
+    "plan_tt": {"action":"CropBox","angle":0,"basis":"PageEdges","page":[425,550,600,800,0],"canvas":[600,800]},
+    "plan_tf": {"action":"CropBox","angle":0,"basis":"PageEdges","page":[425,550,600,800,0],"canvas":[600,800]},
+    "plan_ft": null,
+    "correct": {"size":[600,800],"sum":"b2a057ab85247a95","region":[425,550,600,800,0],"cropped":true}
+  },
+  "card-small": {
+    "page": null,
+    "search": {"rejection":"TooSmall","candidate":[400,550,200,300,0],"area":0.06417112299465241,"fill":0.9999333333333333,"marks":0,"touches":false,"hull":8},
+    "text": {"axis":"Unknown","skew":0,"confidence":0,"points":0},
+    "plan_tt": null,
+    "plan_tf": null,
+    "plan_ft": null,
+    "correct": null
+  },
+  "text-sideways": {
+    "page": null,
+    "search": {"rejection":"TooSmall","candidate":[300,310.5,6,27,0],"area":0.00017326203208556148,"fill":0.8395061728395061,"marks":0,"touches":false,"hull":6},
+    "text": {"axis":"Vertical","skew":1.9995989341751255,"confidence":2.1503453126910483,"points":46074},
+    "plan_tt": {"action":"Rotate","angle":1.9995989341751255,"basis":"TextLines","page":null,"canvas":[1100,850]},
+    "plan_tf": null,
+    "plan_ft": {"action":"Rotate","angle":1.9995989341751255,"basis":"TextLines","page":null,"canvas":[1100,850]},
+    "correct": {"size":[1100,850],"sum":"8c6d487346ac199d","region":[550,425,1100,850,1.9995989341751255],"cropped":false}
+  }
+}

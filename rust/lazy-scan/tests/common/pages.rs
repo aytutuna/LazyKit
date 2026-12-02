@@ -137,6 +137,49 @@ pub fn noisy(seed: u32, paper: i64, draw: impl FnOnce(&mut Vec<u8>)) -> GrayImag
     page(p)
 }
 
+/// A line of text drawn twice, one pixel apart, so its strokes are 2 px thick.
+fn bold_text_line(p: &mut [u8], x: i64, y: i64, max_width: i64, rng: &mut Rng) {
+    let seed = rng.next();
+    text_line(p, x, y, max_width, 40, &mut Rng::new(seed));
+    text_line(p, x + 1, y + 1, max_width, 40, &mut Rng::new(seed));
+}
+
+/// A page filled with tight text, a short running head above and a page number below, on paper that reaches the scan's edge.
+pub fn dense_text_page() -> GrayImage {
+    noisy(0x7E57_D3E5, 245, |p| {
+        let mut rng = Rng::new(0x7E57_D3E6);
+        let mut y = 60;
+        while y + 9 <= 1040 {
+            bold_text_line(p, 60, y, 730, &mut rng);
+            bold_text_line(p, 64, y, 726, &mut rng);
+            y += 10;
+        }
+        fill(p, 60, 20, 30, 9, 40);
+        fill(p, 420, 1070, 8, 9, 40);
+    })
+}
+
+/// A boxed form: a frame, rows ruled every 40 px with a column rule and a line of text in each, a running head and a page number.
+pub fn boxed_form() -> GrayImage {
+    noisy(0xF0F3_B0C5, 245, |p| {
+        let mut rng = Rng::new(0xF0F3_B0C6);
+        fill(p, 50, 50, 750, 3, 40);
+        fill(p, 50, 1047, 750, 3, 40);
+        fill(p, 50, 50, 3, 1000, 40);
+        fill(p, 797, 50, 3, 1000, 40);
+        fill(p, 300, 50, 2, 1000, 40);
+        let mut y = 90;
+        while y < 1047 {
+            fill(p, 50, y, 750, 2, 40);
+            bold_text_line(p, 60, y + 14, 230, &mut rng);
+            bold_text_line(p, 310, y + 14, 480, &mut rng);
+            y += 40;
+        }
+        fill(p, 60, 20, 30, 9, 40);
+        fill(p, 420, 1070, 8, 9, 40);
+    })
+}
+
 pub fn clean_blank() -> GrayImage {
     GrayImage::filled(WIDTH, HEIGHT, 245)
 }
@@ -321,6 +364,23 @@ pub const PLUS_3: Turn = Turn {
 pub const MINUS_3: Turn = Turn {
     sin: -3430,
     cos: 65446,
+};
+
+pub const PLUS_0_POINT_1: Turn = Turn {
+    sin: 114,
+    cos: 65536,
+};
+pub const MINUS_1_POINT_5: Turn = Turn {
+    sin: -1716,
+    cos: 65514,
+};
+pub const MINUS_4: Turn = Turn {
+    sin: -4572,
+    cos: 65376,
+};
+pub const PLUS_6_POINT_5: Turn = Turn {
+    sin: 7419,
+    cos: 65115,
 };
 
 /// The sheet of `sheet_on_backdrop`: 6 x 8 in.
