@@ -531,5 +531,10 @@ fn a_hostile_side_or_paper_composes_nothing_not_a_panic() {
     assert!(compose(&good, None, 100, Size::new(f64::NAN, 11.0)).is_none());
     assert!(compose(&good, None, 100, Size::new(0.0, 11.0)).is_none());
     assert!(compose(&good, None, 1_000_000, letter).is_none());
+    // an absurd paper is refused by compose and by the preview, whatever the resolution
+    assert!(compose(&good, None, 100, Size::new(500.0, 500.0)).is_none());
+    assert!(compose_preview(&good, Some(&good), 100, Size::new(500.0, 500.0)).is_none());
+    assert!(compose_preview(&good, Some(&good), 100, Size::new(20.0, 20.0)).is_some());
+    assert!(compose_preview(&good, Some(&good), 3000, Size::new(20.0, 20.0)).is_none());
     assert!(detect(&Rgba::new(0, 0, Vec::new()), 300, None).needs_manual_crop());
 }

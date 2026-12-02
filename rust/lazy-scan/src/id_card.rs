@@ -31,8 +31,10 @@ pub const EDGE_MARGIN_INCHES: f64 = 0.25;
 
 /// The highest resolution the page is composed and saved at: a Letter page at 600 dpi is already 5100 x 6600 pixels.
 pub const MAX_PAGE_DPI: u32 = 600;
-/// The most pixels a composed page may have; a page is never near this at MAX_PAGE_DPI.
-const MAX_CANVAS_PIXELS: u64 = 150_000_000;
+/// The most pixels a composed page may have: Letter and A4 at MAX_PAGE_DPI are about 34 million.
+const MAX_CANVAS_PIXELS: u64 = 60_000_000;
+/// The longest side of the paper a page is composed for, in inches.
+pub const MAX_PAPER_INCHES: f64 = 20.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Size {
@@ -390,6 +392,8 @@ pub fn compose(
         || !(paper_inches.width.is_finite() && paper_inches.height.is_finite())
         || paper_inches.width <= 0.0
         || paper_inches.height <= 0.0
+        || paper_inches.width > MAX_PAPER_INCHES
+        || paper_inches.height > MAX_PAPER_INCHES
     {
         return None;
     }
@@ -419,6 +423,13 @@ pub fn compose_preview(
     dpi: u32,
     paper_inches: Size,
 ) -> Option<Rgba> {
+    // the sheet holds two pages and a gap, so it is counted against the same limit as a page, twice over
+    let (width, height) = canvas_size(paper_inches, dpi);
+    let gap = pixels(EDGE_MARGIN_INCHES, dpi).max(1) as u64;
+    let sheet = (2 * width as u64 + gap).saturating_mul(height as u64);
+    if sheet > 2 * MAX_CANVAS_PIXELS {
+        return None;
+    }
     let pages = compose(front, back, dpi, paper_inches)?;
     if pages.len() == 1 {
         return pages.into_iter().next();
