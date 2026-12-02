@@ -387,3 +387,35 @@ fn a_page_with_a_content_stream_that_cannot_be_read_stops_the_clean_up() {
     let mut doc = open(text.chars().map(|c| c as u8).collect());
     assert!(sanitize::sanitize(&mut doc, &Options::default()).is_err());
 }
+
+#[test]
+fn a_scan_counts_invisible_text_even_when_a_form_cannot_be_read() {
+    let bytes = file(
+        "",
+        "/Resources <</Font <</F1 5 0 R>> /XObject <</Fm0 9 0 R>>>>",
+        |pdf| {
+            pdf.obj(5, "<</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>");
+            pdf.stream(
+                9,
+                "/Type /XObject /Subtype /Form /BBox [0 0 50 50] /Filter /FlateDecode",
+                b"this is not deflate data",
+            );
+        },
+    );
+    let text = String::from_utf8_lossy(&bytes).replace(
+        "q Q",
+        "BT 3 Tr /F1 12 Tf 10 100 Td (MARKEROCR) Tj ET q /Fm0 Do Q",
+    );
+    let mut doc = open(text.chars().map(|c| c as u8).collect());
+    let found = sanitize::scan(&mut doc).unwrap();
+    assert!(
+        found
+            .iter()
+            .any(|f| f.item == sanitize::Item::InvisibleText && f.count == 1)
+    );
+    let options = Options {
+        invisible_text: true,
+        ..Options::default()
+    };
+    assert!(sanitize::sanitize(&mut doc, &options).is_err());
+}
