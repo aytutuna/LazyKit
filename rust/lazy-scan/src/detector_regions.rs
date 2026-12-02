@@ -4,42 +4,11 @@ use crate::detector::{
     at,
 };
 use crate::geometry::{Point, Quad};
+use crate::region::convex_hull;
 
 pub(crate) use crate::refiner::fit_line;
 
 // Outlines of the regions that stand out from the table, and an outline refitted to the edges around it.
-
-// Andrew's monotone chain, clockwise on screen; fewer than three distinct points come back as they are
-fn convex_hull(points: &[Point]) -> Vec<Point> {
-    let mut pts = points.to_vec();
-    pts.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
-    pts.dedup();
-    if pts.len() < 3 {
-        return pts;
-    }
-    let cross_z =
-        |o: Point, a: Point, b: Point| (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
-    let mut lower: Vec<Point> = Vec::new();
-    for &p in &pts {
-        while lower.len() >= 2 && cross_z(lower[lower.len() - 2], lower[lower.len() - 1], p) <= 0.0
-        {
-            lower.pop();
-        }
-        lower.push(p);
-    }
-    let mut upper: Vec<Point> = Vec::new();
-    for &p in pts.iter().rev() {
-        while upper.len() >= 2 && cross_z(upper[upper.len() - 2], upper[upper.len() - 1], p) <= 0.0
-        {
-            upper.pop();
-        }
-        upper.push(p);
-    }
-    lower.pop();
-    upper.pop();
-    lower.extend(upper);
-    lower
-}
 
 // a square (2r+1) dilation: a pixel is set when any pixel within r (per axis) is
 fn dilate(mask: &[u8], w: usize, h: usize, r: usize) -> Vec<u8> {

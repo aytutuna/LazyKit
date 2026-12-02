@@ -118,6 +118,22 @@ fn every_scene_matches_the_c_sharp_regions() {
 }
 
 #[test]
+fn an_edge_inset_and_a_count_limit_match_the_c_sharp_regions() {
+    let vectors = common::json("photo-detector.json");
+    let options = Options {
+        edge_inset_pixels: 4,
+        max_photo_count: 2,
+        ..Options::default()
+    };
+    let got = detect_regions(&scene("three"), 150, &options);
+    let want = vectors["detect_inset"]["three"].as_array().unwrap();
+    assert_eq!(got.len(), want.len());
+    for (g, w) in got.iter().zip(want) {
+        same(g, &region(w), "inset");
+    }
+}
+
+#[test]
 fn the_swift_tests_tolerances_hold() {
     let beds = [
         ("three", Point::new(300.0, 350.0), 450.0, 300.0),

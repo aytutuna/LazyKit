@@ -186,6 +186,9 @@ fn the_pages_are_the_same_bytes_as_in_swift_and_c_sharp() {
 fn every_page_matches_the_c_sharp_results() {
     let vectors = common::json("document-geometry.json");
     for (name, want) in vectors.as_object().unwrap() {
+        if name == "about" || name == "correct_300" {
+            continue;
+        }
         let gray = page(name);
         let search = find_page(&gray);
         same_region(search.page, &want["page"], name);
@@ -280,6 +283,32 @@ fn every_page_matches_the_c_sharp_results() {
             }
             (done, _) => panic!("{name}: correct gave {:?}", done.map(|d| d.plan)),
         }
+    }
+}
+
+#[test]
+fn correct_at_300_dpi_matches_the_c_sharp_pixels() {
+    let vectors = common::json("document-geometry.json");
+    for (name, want) in vectors["correct_300"].as_object().unwrap() {
+        let scan = pages::enlarged(&page(name), 3);
+        let done =
+            correct(&scan, 300, true, true).unwrap_or_else(|| panic!("{name}: no correction"));
+        let size = want["size"].as_array().unwrap();
+        assert_eq!(
+            [done.image.width as u64, done.image.height as u64],
+            [size[0].as_u64().unwrap(), size[1].as_u64().unwrap()],
+            "{name}"
+        );
+        assert_eq!(
+            fnv64(&done.image.data),
+            want["sum"].as_str().unwrap(),
+            "{name} pixels"
+        );
+        assert!(
+            close(done.geometry.angle_degrees, want["angle"].as_f64().unwrap()),
+            "{name} angle"
+        );
+        same_region(Some(done.region), &want["region"], name);
     }
 }
 

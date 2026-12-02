@@ -158,12 +158,26 @@ pub fn detect_regions(image: &Rgba, dpi: u32, options: &Options) -> Vec<PhotoReg
 
 /// One region cut out of the scan: the box around it, or, with `deskew`, the rectangle turned upright. `None` when nothing is left.
 pub fn extract_photo(image: &Rgba, region: &PhotoRegion, deskew: bool) -> Option<Rgba> {
-    if image.width == 0 || image.height == 0 {
+    let finite = region.center.x.is_finite()
+        && region.center.y.is_finite()
+        && region.width.is_finite()
+        && region.height.is_finite()
+        && region.angle_degrees.is_finite();
+    if image.width == 0 || image.height == 0 || !finite {
         return None;
     }
     if !deskew {
         let (x, y, w, h) = region.bounding_box();
         return cropped(image, x, y, w, h);
+    }
+    // A region of the scan is no bigger than the scan's diagonal; the cut is held to that and to a few times the scan's area.
+    let diagonal = (image.width as f64).hypot(image.height as f64).ceil() + 2.0;
+    let area_limit = 4.0 * image.width as f64 * image.height as f64 + 1e6;
+    if region.width.round() > diagonal
+        || region.height.round() > diagonal
+        || region.width.round() * region.height.round() > area_limit
+    {
+        return None;
     }
     extract_rotated(
         image,
