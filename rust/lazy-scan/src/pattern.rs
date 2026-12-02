@@ -24,17 +24,12 @@ pub struct Pattern {
 /// One match: where it starts and the text of each capture group (1-based; `None` when the group took no part).
 pub struct Match {
     pub start: usize,
-    groups: Vec<Option<(usize, usize)>>,
-    text: Vec<char>,
+    groups: Vec<Option<String>>,
 }
 
 impl Match {
     pub fn group(&self, n: usize) -> Option<String> {
-        self.groups
-            .get(n)
-            .copied()
-            .flatten()
-            .map(|(a, b)| self.text[a..b].iter().collect())
+        self.groups.get(n).cloned().flatten()
     }
 }
 
@@ -68,6 +63,9 @@ impl Parser<'_> {
         let c = self.chars[self.at];
         self.at += 1;
         match c {
+            '.' | '*' | '+' | '^' | '$' | '?' | '{' | '}' | ']' => {
+                panic!("unsupported {c:?} in a pattern")
+            }
             '(' => {
                 let rest: String = self.chars[self.at..].iter().take(3).collect();
                 let kind = if rest.starts_with("?:") {
@@ -85,17 +83,33 @@ impl Parser<'_> {
                 };
                 let capture = (kind == 'c').then_some(self.groups);
                 let mut alts = self.alternatives();
-                self.at += 1; // the closing parenthesis
+                assert!(
+                    self.chars.get(self.at) == Some(&')'),
+                    "a group is not closed"
+                );
+                self.at += 1;
                 match kind {
-                    '<' => Node::NotBehind(alts.remove(0)),
+                    '<' => {
+                        let fixed = alts.len() == 1
+                            && alts[0]
+                                .iter()
+                                .all(|n| matches!(n, Node::Char(_) | Node::Class(_)));
+                        assert!(fixed, "a lookbehind must be one run of single characters");
+                        Node::NotBehind(alts.remove(0))
+                    }
                     '!' => Node::NotAhead(alts.remove(0)),
                     _ => Node::Group(capture, alts),
                 }
             }
             '[' => {
                 let mut ranges = Vec::new();
+                assert!(
+                    self.chars[self.at] != '^',
+                    "a negated class is not supported"
+                );
                 while self.chars[self.at] != ']' {
                     let lo = self.chars[self.at];
+                    assert!(lo != '\\', "a backslash inside a class is not supported");
                     if self.chars.get(self.at + 1) == Some(&'-') && self.chars[self.at + 2] != ']' {
                         ranges.push((lo, self.chars[self.at + 2]));
                         self.at += 3;
@@ -104,6 +118,7 @@ impl Parser<'_> {
                         self.at += 1;
                     }
                 }
+                assert!(!ranges.is_empty(), "an empty class");
                 self.at += 1;
                 Node::Class(ranges)
             }
@@ -111,8 +126,17 @@ impl Parser<'_> {
                 let e = self.chars[self.at];
                 self.at += 1;
                 match e.to_digit(10) {
-                    Some(n) => Node::Backref(n as usize),
-                    None => Node::Char(e),
+                    Some(n) => {
+                        assert!(
+                            n >= 1 && n as usize <= self.groups,
+                            "a backreference to no group"
+                        );
+                        Node::Backref(n as usize)
+                    }
+                    None => {
+                        assert!(!e.is_alphanumeric(), "unsupported escape \\{e}");
+                        Node::Char(e)
+                    }
                 }
             }
             other => Node::Char(other),
@@ -169,22 +193,25 @@ impl Pattern {
         let text: Vec<char> = text.chars().collect();
         let mut found = Vec::new();
         let mut start = 0;
+        let run = Run {
+            text: &text,
+            caps: RefCell::new(vec![None; self.groups + 1]),
+        };
         while start <= text.len() {
-            let run = Run {
-                text: &text,
-                caps: RefCell::new(vec![None; self.groups + 1]),
-            };
+            run.caps.borrow_mut().fill(None);
             let end = std::cell::Cell::new(0);
             if run.seq(&self.nodes, start, &|p| {
                 end.set(p);
                 true
             }) {
                 let end = end.get();
-                found.push(Match {
-                    start,
-                    groups: run.caps.into_inner(),
-                    text: text.clone(),
-                });
+                let groups = run
+                    .caps
+                    .borrow()
+                    .iter()
+                    .map(|g| g.map(|(a, b)| text[a..b].iter().collect()))
+                    .collect();
+                found.push(Match { start, groups });
                 start = if end > start { end } else { start + 1 };
             } else {
                 start += 1;
@@ -264,5 +291,70 @@ impl Run<'_> {
             return true;
         }
         count >= min && k(pos)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn refused(source: &str) -> bool {
+        std::panic::catch_unwind(|| Pattern::new(source)).is_err()
+    }
+
+    #[test]
+    fn what_the_matcher_does_not_know_is_refused_when_the_pattern_is_read() {
+        for bad in [
+            r"\d",
+            r"\s+",
+            r"\bword",
+            r"[\d]",
+            r"a.b",
+            r"a*",
+            r"a+",
+            r"^a",
+            r"a$",
+            r"a??",
+            r"(?<!a+)b",
+            r"(?<!(a|b))c",
+            r"(?<!a|b)c",
+            r"\1",
+            r"(a)\2",
+            r"[^a]",
+            r"[]",
+            r"(a",
+            r"a{2",
+            r"(?=a)",
+        ] {
+            assert!(refused(bad), "{bad} was accepted");
+        }
+    }
+
+    #[test]
+    fn what_it_knows_is_matched_as_a_regex_would() {
+        let p = Pattern::new(r"(?<![0-9])([0-9]{1,2})([-./]) ?([0-9]{1,2})\2 ?([0-9]{4})(?![0-9])");
+        let m = p.matches("on 12/03/2026 and 5.6.2027, not 112/03/2026");
+        assert_eq!(m.len(), 2);
+        assert_eq!(
+            (m[0].start, m[0].group(1).unwrap(), m[0].group(4).unwrap()),
+            (3, "12".to_string(), "2026".to_string())
+        );
+        assert_eq!(m[1].group(2).as_deref(), Some("."));
+        assert!(
+            Pattern::new(r"(a|ab)(c|bcd)").matches("abcd")[0]
+                .group(2)
+                .as_deref()
+                == Some("bcd")
+        );
+    }
+
+    #[test]
+    fn a_long_line_costs_the_line_and_a_little_more() {
+        let line = "1/1/26 ".repeat(200_000);
+        let p = Pattern::new(r"([0-9]{1,2})([-./])([0-9]{1,2})\2([0-9]{2})");
+        let started = std::time::Instant::now();
+        let found = p.matches(&line);
+        assert_eq!(found.len(), 200_000);
+        assert!(started.elapsed().as_secs() < 5);
     }
 }

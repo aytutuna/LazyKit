@@ -12,6 +12,10 @@ use std::sync::LazyLock;
 
 /// A date at most this many years before today counts.
 pub const MAX_AGE_YEARS: i32 = 10;
+/// A line longer than this many characters is not a line of a receipt, and is left unread...
+pub const MAX_LINE_CHARS: usize = 1024;
+/// ...and the lines after this many are left unread: OCR of a real receipt gives a few dozen.
+pub const MAX_LINES: usize = 1000;
 
 /// Words of a line that gives the receipt's date (folded).
 pub const DATE_WORDS: [&str; 8] = [
@@ -195,7 +199,10 @@ pub fn find_date(
     let earliest = today.adding_years(-MAX_AGE_YEARS);
     let latest = today.day_number() + 1;
     let mut first = None;
-    for line in lines {
+    for line in lines.iter().take(MAX_LINES) {
+        if line.chars().nth(MAX_LINE_CHARS).is_some() {
+            continue;
+        }
         let folded = fold(line);
         let other = OTHER_DATE_WORDS.iter().any(|w| contains_word(&folded, w));
         let found = dates_in(
@@ -425,4 +432,36 @@ pub fn prefers_year_first(short_date_pattern: &str) -> bool {
     let year = short_date_pattern.find('y');
     let day = short_date_pattern.find('d');
     matches!(year, Some(y) if day.is_none_or(|d| y < d))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_shipped_pattern_is_read() {
+        let p = patterns();
+        assert_eq!(p.iso.matches("2026-03-12").len(), 1);
+        assert_eq!(p.numeric.matches("12/03/2026").len(), 1);
+        assert_eq!(p.day_name.matches("12 mar 2026").len(), 1);
+        assert_eq!(p.name_day.matches("mar 12, 2026").len(), 1);
+        assert_eq!(p.cjk.matches("2026年3月12日").len(), 1);
+        assert_eq!(p.era.matches("令和8年3月12日").len(), 1);
+    }
+
+    #[test]
+    fn hostile_text_is_skipped_and_cheap() {
+        let today = DocumentDate::new(2026, 10, 19);
+        let huge = vec!["1/1/26 ".repeat(200_000)];
+        let started = std::time::Instant::now();
+        assert_eq!(find_date(&huge, today, false, false), None);
+        // many lines just under the limit, then a real date past the line limit
+        let many: Vec<String> = (0..5000).map(|_| "1/1/26 ".repeat(140)).collect();
+        let found = find_date(&many, today, false, false);
+        assert_eq!(found, Some(DocumentDate::new(2026, 1, 1)));
+        let mut late = vec!["no date".to_string(); MAX_LINES];
+        late.push("12/03/2026".to_string());
+        assert_eq!(find_date(&late, today, true, false), None);
+        assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
+    }
 }
