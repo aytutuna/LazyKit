@@ -209,3 +209,174 @@ fn a_stream_that_cannot_be_read_stops_the_clean_up() {
     );
     assert!(sanitize::sanitize(&mut doc, &Options::default()).is_err());
 }
+
+// Two pages whose resources use the same names for different things: page 1 draws on a hidden layer by /oc1 and /Im0,
+// page 2 draws what its /oc1 and /Im0 are, which is visible. `page1` and `page2` add to the resources of each.
+fn two_pages(page1: &str, page2: &str, content2: &str, more: impl FnOnce(&mut TestPdf)) -> Vec<u8> {
+    let mut pdf = TestPdf::new();
+    pdf.obj(1, &format!("<</Type /Catalog /Pages 2 0 R {LAYER}>>"));
+    pdf.obj(
+        2,
+        "<</Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 200 200]>>",
+    );
+    pdf.obj(
+        3,
+        &format!("<</Type /Page /Parent 2 0 R /Contents 10 0 R /Resources <</Properties <</oc1 5 0 R>> /XObject <</Im0 12 0 R {page1}>>>>>>"),
+    );
+    pdf.obj(
+        4,
+        &format!("<</Type /Page /Parent 2 0 R /Contents 11 0 R /Resources <</Properties <</oc1 6 0 R>> /XObject <</Im0 13 0 R {page2}>>>>>>"),
+    );
+    pdf.obj(5, "<</Type /OCG /Name (Hidden)>>");
+    pdf.obj(6, "<</Type /OCG /Name (Shown)>>");
+    pdf.stream(
+        10,
+        "",
+        b"/OC /oc1 BDC BT (MARKERPAGEONE) Tj ET EMC q 10 0 0 10 0 0 cm /Im0 Do Q",
+    );
+    pdf.stream(11, "", content2.as_bytes());
+    pdf.stream(12, "/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /OC 5 0 R", b"H");
+    pdf.stream(13, "/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8", b"V");
+    more(&mut pdf);
+    pdf.finish()
+}
+
+const FORM: &str = "/Type /XObject /Subtype /Form /BBox [0 0 50 50]";
+
+#[test]
+fn a_form_without_resources_follows_the_page_that_draws_it() {
+    // Only page 2 draws the form, where /oc1 and /Im0 are visible.
+    let bytes = two_pages("", "/Fm0 14 0 R", "q /Fm0 Do Q", |pdf| {
+        pdf.stream(
+            14,
+            FORM,
+            b"/OC /oc1 BDC BT (FORMSHOWN) Tj ET EMC q 5 0 0 5 0 0 cm /Im0 Do Q",
+        );
+    });
+    let out = clean(bytes);
+    assert!(!has(&out, "MARKERPAGEONE"));
+    assert!(has(&out, "FORMSHOWN"));
+    assert!(has(&out, "5 0 0 5 0 0 cm /Im0 Do"));
+    assert!(has(
+        &out,
+        "
+stream
+V
+"
+    ));
+}
+
+#[test]
+fn a_form_without_resources_drawn_where_the_layer_is_hidden_is_cut() {
+    // Only page 1 draws the form, where /oc1 and /Im0 are the hidden ones.
+    let bytes = two_pages("/Fm0 14 0 R", "", "BT (PAGETWOSHOWN) Tj ET", |pdf| {
+        pdf.stream(
+            14,
+            FORM,
+            b"/OC /oc1 BDC BT (MARKERFORM) Tj ET EMC BT (FORMKEPT) Tj ET",
+        );
+        pdf.stream(10, "", b"q /Fm0 Do Q");
+    });
+    let out = clean(bytes);
+    assert!(!has(&out, "MARKERFORM"));
+    assert!(has(&out, "FORMKEPT"));
+    assert!(has(&out, "PAGETWOSHOWN"));
+}
+
+#[test]
+fn a_form_without_resources_drawn_where_a_name_means_both_stops_the_clean_up() {
+    let bytes = two_pages("/Fm0 14 0 R", "/Fm0 14 0 R", "q /Fm0 Do Q", |pdf| {
+        pdf.stream(14, FORM, b"/OC /oc1 BDC BT (SHAREDFORM) Tj ET EMC");
+    });
+    let mut doc = open(bytes);
+    assert!(sanitize::sanitize(&mut doc, &Options::default()).is_err());
+}
+
+#[test]
+fn a_picture_drawn_by_a_form_without_resources_is_judged_by_its_caller() {
+    let bytes = two_pages("/Fm0 14 0 R", "/Fm1 15 0 R", "q /Fm1 Do Q", |pdf| {
+        pdf.stream(10, "", b"q /Fm0 Do Q");
+        pdf.stream(14, FORM, b"q 5 0 0 5 0 0 cm /Im0 Do Q BT (FORMONE) Tj ET");
+        pdf.stream(15, FORM, b"q 5 0 0 5 0 0 cm /Im0 Do Q BT (FORMTWO) Tj ET");
+    });
+    let out = clean(bytes);
+    // The picture is hidden for the form page 1 draws, visible for page 2's.
+    let one = String::from_utf8_lossy(&out);
+    assert!(one.contains("FORMONE") && one.contains("FORMTWO"));
+    assert_eq!(one.matches("/Im0 Do").count(), 1, "{one}");
+}
+
+#[test]
+fn a_glyph_that_draws_a_picture_by_name_follows_the_pages_that_use_the_font() {
+    let font = "<</Type /Font /Subtype /Type3 /FontBBox [0 0 10 10] /FontMatrix [1 0 0 1 0 0] /CharProcs <</a 21 0 R>> /Encoding <</Type /Encoding /Differences [97 /a]>> /FirstChar 97 /LastChar 97 /Widths [10]>>";
+    let procedure: &[u8] = b"10 0 d0 q 5 0 0 5 0 0 cm /Im0 Do Q MARKERGLYPH";
+    // The font is only on page 2, where /Im0 is visible.
+    let bytes = two_pages("", "", "BT /F1 12 Tf (a) Tj ET", |pdf| {
+        pdf.obj(15, font);
+        pdf.stream(21, "", procedure);
+    });
+    let bytes = String::from_utf8_lossy(&bytes).replace(
+        "/XObject <</Im0 13 0 R >>",
+        "/XObject <</Im0 13 0 R >> /Font <</F1 15 0 R>>",
+    );
+    let out = clean(bytes.chars().map(|c| c as u8).collect());
+    assert!(has(&out, "5 0 0 5 0 0 cm /Im0 Do"));
+    // On page 1 as well the same procedure would run where /Im0 is hidden: the two disagree.
+    let both = String::from_utf8_lossy(&two_pages("", "", "BT /F1 12 Tf (a) Tj ET", |pdf| {
+        pdf.obj(15, font);
+        pdf.stream(21, "", procedure);
+    }))
+    .replace(
+        "/XObject <</Im0 13 0 R >>",
+        "/XObject <</Im0 13 0 R >> /Font <</F1 15 0 R>>",
+    )
+    .replace(
+        "/XObject <</Im0 12 0 R >>",
+        "/XObject <</Im0 12 0 R >> /Font <</F1 15 0 R>>",
+    );
+    let mut doc = open(both.chars().map(|c| c as u8).collect());
+    assert!(sanitize::sanitize(&mut doc, &Options::default()).is_err());
+}
+
+#[test]
+fn a_script_deep_in_a_chain_of_direct_actions_goes() {
+    let mut chain = String::from("<</S /JavaScript /JS (MARKERDEEPJS)>>");
+    for _ in 0..70 {
+        chain = format!("<</S /Named /N /NextPage /Next {chain}>>");
+    }
+    let bytes = file(&format!("/OpenAction {chain}"), "", |_| {});
+    let out = clean(bytes);
+    assert!(!has(&out, "MARKER"));
+}
+
+#[test]
+fn a_button_keeps_its_shown_appearance_when_only_its_pressed_one_is_hidden() {
+    let bytes = layered("/Annots [20 0 R]", |pdf| {
+        pdf.obj(20, "<</Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (go) /Rect [0 0 40 20] /P 3 0 R /AP <</N 21 0 R /D 22 0 R>>>>");
+        pdf.stream(
+            21,
+            "/Type /XObject /Subtype /Form /BBox [0 0 40 20]",
+            b"BT (BUTTONSHOWN) Tj ET",
+        );
+        pdf.stream(
+            22,
+            "/Type /XObject /Subtype /Form /BBox [0 0 40 20] /OC 5 0 R",
+            b"BT (MARKERPRESSEDLOOK) Tj ET",
+        );
+    });
+    let out = clean(bytes);
+    assert!(has(&out, "BUTTONSHOWN"));
+    assert!(!has(&out, "MARKERPRESSEDLOOK"));
+    assert!(has(&out, "/Widget"));
+}
+
+#[test]
+fn a_page_with_a_content_stream_that_cannot_be_read_stops_the_clean_up() {
+    let bytes = layered("", |pdf| {
+        pdf.stream(30, "/Filter /FlateDecode", b"this is not deflate data");
+    });
+    let text =
+        String::from_utf8_lossy(&bytes).replace("/Contents 4 0 R", "/Contents [4 0 R 30 0 R]");
+    let mut doc = open(text.chars().map(|c| c as u8).collect());
+    assert!(sanitize::sanitize(&mut doc, &Options::default()).is_err());
+}
