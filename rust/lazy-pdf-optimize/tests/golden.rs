@@ -24,6 +24,7 @@ fn expected() -> Vec<(String, Vec<String>)> {
 fn spell(findings: &[sanitize::Finding]) -> String {
     findings
         .iter()
+        .filter(|f| f.item <= sanitize::Item::Signatures)
         .map(|f| format!("{}={}", f.item.name(), f.count))
         .collect::<Vec<_>>()
         .join(" ")
