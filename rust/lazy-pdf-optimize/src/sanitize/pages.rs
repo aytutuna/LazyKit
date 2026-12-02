@@ -11,6 +11,7 @@ use lazy_pdf_fonts::{
 use lazy_pdf_syntax::{Document, Object, Page};
 use lazy_pdf_text::appearances;
 
+use crate::budget::Budget;
 use crate::locate::page_resources;
 use crate::walk::borrow_resources;
 
@@ -62,12 +63,17 @@ pub fn run_pages<V: ContentVisitor>(
     doc: &mut Document,
     with_appearances: bool,
     visitor: &Rc<RefCell<V>>,
+    budget: &Budget,
     mut begin_run: impl FnMut(&mut V, &Page, bool),
     mut end_page: impl FnMut(&mut V, &Page),
 ) -> bool {
     let mut jobs = Vec::new();
     let pages = doc.pages();
     for page in pages.iter() {
+        // The interpreter decodes the page again, so the page is charged for its content a second time.
+        if !budget.take(page.contents(doc).len()) {
+            break;
+        }
         let mut forms = Vec::new();
         if with_appearances {
             let own = page_resources(doc, page.reference.number);

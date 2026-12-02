@@ -147,7 +147,7 @@ fn holds(outer: &Rect, inner: &Rect) -> bool {
 
 /// The runs of text a reader cannot see (hidden) and the runs in render mode 3 (invisible); a run is one text-showing
 /// operator. A page is only judged when its glyph and paint lists fit; past the caps the rest is not looked at.
-pub fn count(doc: &mut Document) -> (usize, usize) {
+pub fn count(doc: &mut Document, budget: &Budget) -> (usize, usize) {
     let mut hidden: HashSet<(usize, (u32, usize))> = HashSet::new();
     let mut invisible: HashSet<(usize, (u32, usize))> = HashSet::new();
     let mut shown: HashSet<(usize, (u32, usize))> = HashSet::new();
@@ -157,6 +157,7 @@ pub fn count(doc: &mut Document) -> (usize, usize) {
         doc,
         false,
         &scan,
+        budget,
         |_, _, _| {},
         |visitor, _| pages.push(std::mem::take(visitor)),
     );

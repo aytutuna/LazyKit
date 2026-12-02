@@ -115,6 +115,7 @@ pub fn run(doc: &mut Document, remove: bool, budget: &Budget) -> usize {
             doc,
             true,
             &finder,
+            budget,
             |f, page, appearance| {
                 f.page = page.reference.number;
                 f.appearance = appearance;

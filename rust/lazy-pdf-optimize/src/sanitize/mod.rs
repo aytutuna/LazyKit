@@ -209,7 +209,7 @@ fn apply(original: &mut Document, working: &mut Document, o: &Options) -> Applie
     // at, and its hidden text and layers are neither counted nor cut.
     let interpret = crate::walk::charge_font_streams(working, &budget);
     let (hidden, invisible) = if interpret {
-        text::count(working)
+        text::count(working, &budget)
     } else {
         (0, 0)
     };

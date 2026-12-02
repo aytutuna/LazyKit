@@ -21,6 +21,21 @@
 //!   would lift them. The new file is written open unless `Options::security` gives a handler.
 //! - Not ported: the Grayscale step (no preset uses it) and linearization.
 //!
+//! [`sanitize`] is "Clean for sharing": [`sanitize::scan`] counts what the file holds and [`sanitize::sanitize`] writes a
+//! copy without it (signatures and their data, hidden layers, JavaScript and the actions that launch or leave, attached
+//! files, comments, form values, document information and XMP, application data, thumbnails, web capture data, file
+//! paths, earlier versions; invisible text on request). Differences from the reference:
+//! - A field with no default appearance gets none when the form is reset; the reference draws an empty one and adds a
+//!   font to /DR.
+//! - A hidden layer's content is cut where the interpreter finds it. An appearance that is itself on a hidden layer is
+//!   left to the annotation's own /OC, and does not cut an operation of the page.
+//! - Page contents the interpreter reads, and the fonts it needs, are charged to the same budget as the optimizer's; past
+//!   it, hidden text and layers are neither counted nor cut.
+//! - What stays, as in the reference: hidden text is only reported; text in render mode 3 goes only when asked and not
+//!   from a text object that also shows visible text; second-class private keys, outline titles, named destinations,
+//!   page labels, /Lang, structure /Alt, /ActualText and /T, a picture's /Alt, widget tooltips, the /Contents of a link,
+//!   a push button's caption and a choice field's options, the names of visible layers, and the path of a web address.
+//!
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 pub mod audit;
