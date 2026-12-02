@@ -52,6 +52,9 @@ pub const EDGE_TRIM_DROP: f64 = 0.03;
 /// The most pixels the analyses walk; a larger gray image is left as it is (the apps work at 100 dpi, so this is far above any page).
 const MAX_ANALYSIS_PIXELS: usize = 64_000_000;
 
+/// The most pixels of a full-resolution scan `correct` takes: above a 1200 dpi A3 page (278 million).
+const MAX_SCAN_PIXELS: usize = 400_000_000;
+
 /// Which way the lines of text run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextAxis {
@@ -232,7 +235,10 @@ pub fn correct(image: &Rgba, dpi: u32, crop: bool, straighten: bool) -> Option<G
     if (!crop && !straighten)
         || image.width == 0
         || image.height == 0
-        || too_big(image.width, image.height)
+        || image
+            .width
+            .checked_mul(image.height)
+            .is_none_or(|n| n > MAX_SCAN_PIXELS)
     {
         return None;
     }
