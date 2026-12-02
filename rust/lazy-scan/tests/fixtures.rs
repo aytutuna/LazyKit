@@ -168,7 +168,10 @@ fn linked_ort_finds_every_page() {
     let Some(bytes) = available("fastvit_t8_h_e_bifpn_256_fp32.onnx") else {
         return;
     };
-    let model = lazy_scan_model::OrtModel::load_linked(&bytes, 0).unwrap();
+    let again = bytes.clone();
+    let model =
+        lazy_scan_model::OrtModel::load_linked(&bytes, 0, Box::new(move || Ok(again.clone())))
+            .unwrap();
     check("linked ort", &model, &photos());
 }
 

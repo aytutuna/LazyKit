@@ -10,15 +10,20 @@ use std::sync::{Arc, Mutex};
 pub struct OrtModel {
     session: Mutex<Session>,
     _environment: Arc<Environment>,
-    /// The model's bytes and thread count while Core ML runs it, so a Core ML that fails to run can be replaced by the CPU.
+    /// Set while Core ML runs the model, so a Core ML that fails to run can be replaced by the CPU.
     #[cfg(feature = "ort-linked")]
     cpu_fallback: Mutex<Option<CpuFallback>>,
 }
 
+/// Gives the model's bytes again.
+#[cfg(feature = "ort-linked")]
+pub type Reload = Box<dyn Fn() -> Result<Vec<u8>, ModelError> + Send + Sync>;
+
+/// What the CPU needs to take over from Core ML: the model's bytes are asked for again then, not kept in the meantime.
 #[cfg(feature = "ort-linked")]
 struct CpuFallback {
     environment: Arc<Environment>,
-    onnx: Vec<u8>,
+    reload: Reload,
     threads: usize,
 }
 
@@ -44,7 +49,7 @@ impl OrtModel {
     /// package, found through ORT_IOS_XCFWK_LOCATION at build time). Core ML (the Neural Engine where there is one) runs it
     /// when the library has it and takes the model; if not, or if it fails to run, the CPU does, as the Swift copy did.
     #[cfg(feature = "ort-linked")]
-    pub fn load_linked(onnx: &[u8], threads: usize) -> Result<Self, ModelError> {
+    pub fn load_linked(onnx: &[u8], threads: usize, reload: Reload) -> Result<Self, ModelError> {
         let environment = shared_environment(|| {
             ort::environment::init()
                 .with_telemetry(false)
@@ -56,7 +61,7 @@ impl OrtModel {
                 session: Mutex::new(session),
                 cpu_fallback: Mutex::new(Some(CpuFallback {
                     environment: environment.clone(),
-                    onnx: onnx.to_vec(),
+                    reload,
                     threads,
                 })),
                 _environment: environment,
@@ -133,12 +138,8 @@ impl CornerModel for OrtModel {
                 .unwrap_or_else(|e| e.into_inner())
                 .take();
             if let Some(fallback) = fallback {
-                let cpu = Self::session(
-                    &fallback.environment,
-                    &fallback.onnx,
-                    fallback.threads,
-                    false,
-                )?;
+                let onnx = (fallback.reload)()?;
+                let cpu = Self::session(&fallback.environment, &onnx, fallback.threads, false)?;
                 *self.session.lock().unwrap_or_else(|e| e.into_inner()) = cpu;
                 return self.run_once(input);
             }
@@ -148,7 +149,8 @@ impl CornerModel for OrtModel {
 }
 
 impl OrtModel {
-    /// What runs the model: "Core ML" while the linked route has it on Core ML, else "CPU".
+    /// What the model was set up to run on: "Core ML" while the linked route has its Core ML provider in the session, else "CPU".
+    /// The provider may still leave nodes to the CPU; ONNX Runtime does not say which without profiling.
     pub fn engine(&self) -> &'static str {
         #[cfg(feature = "ort-linked")]
         if self

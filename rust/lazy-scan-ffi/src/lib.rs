@@ -249,6 +249,7 @@ fn load(
     library: &std::path::Path,
     onnx: &[u8],
     threads: usize,
+    _source: &Arc<dyn ModelSource>,
 ) -> Result<OrtModel, lazy_scan_model::ModelError> {
     OrtModel::load(library, onnx, threads)
 }
@@ -259,8 +260,19 @@ fn load(
     _library: &std::path::Path,
     onnx: &[u8],
     threads: usize,
+    source: &Arc<dyn ModelSource>,
 ) -> Result<OrtModel, lazy_scan_model::ModelError> {
-    OrtModel::load_linked(onnx, threads)
+    // Core ML does not keep the bytes; if the CPU has to take over, the source is asked again.
+    let source = source.clone();
+    OrtModel::load_linked(
+        onnx,
+        threads,
+        Box::new(move || {
+            source
+                .model()
+                .map_err(|e| lazy_scan_model::ModelError::Load(e.to_string()))
+        }),
+    )
 }
 
 /// The corner model, loaded on first use and not tried again if it fails.
@@ -276,7 +288,7 @@ impl LazyModel {
         let loaded = self.loaded.get_or_init(|| {
             let source = locked(&self.source).clone().ok_or("no model source")?;
             let onnx = source.model().map_err(|e| e.to_string())?;
-            load(&self.library, &onnx, self.threads).map_err(|e| e.to_string())
+            load(&self.library, &onnx, self.threads, &source).map_err(|e| e.to_string())
         });
         loaded.as_ref().map_err(|reason| ScanError::Model {
             reason: reason.clone(),
