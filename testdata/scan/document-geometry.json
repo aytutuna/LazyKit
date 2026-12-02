@@ -1,4 +1,5 @@
 {
+  "about": "Lazy Scan's synthetic pages through its C# DocumentGeometry (LazyScan b31c82fd). Made by tools/scan-vectors/geometry; correct_300 runs correct() at 300 dpi on the pages enlarged three times.",
   "text": {
     "page": null,
     "search": {"rejection":"TooSmall","candidate":[221.5,188.5,27,7,0],"area":0.00020213903743315507,"fill":0.798941798941799,"marks":0,"touches":false,"hull":6},
@@ -187,5 +188,10 @@
     "plan_tf": null,
     "plan_ft": {"action":"Rotate","angle":1.9995989341751255,"basis":"TextLines","page":null,"canvas":[1100,850]},
     "correct": {"size":[1100,850],"sum":"8c6d487346ac199d","region":[550,425,1100,850,1.9995989341751255],"cropped":false}
+  },
+  "correct_300": {
+    "text+3": {"size":[2550,3300],"sum":"d67f328f31d6e424","region":[1275,1650,2550,3300,2.9998847366090424],"angle":2.9998847366090424,"cropped":false},
+    "sheet-dark": {"size":[1798,2398],"sum":"bb5ecdf7ee9f1bc9","region":[1275,1649.9999999999998,1798,2398,-4.000185760513104],"angle":-4.000185760513104,"cropped":true},
+    "sheet-shadow": {"size":[1799,2397],"sum":"2c20c5dd87ce95c0","region":[1275.0000000000002,1650.0000000000007,1799,2397,1.9999922990341765],"angle":1.9999922990341765,"cropped":true}
   }
 }
