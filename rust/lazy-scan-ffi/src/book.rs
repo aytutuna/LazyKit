@@ -1,6 +1,6 @@
 //! Open books and magazines scanned on the glass: finding the gutter and cutting the spread into its pages.
 
-use crate::{ScanError, ScanImage, invalid, rgba};
+use crate::{ScanError, ScanImage, image, invalid, rgba};
 use lazy_image::Rgba;
 use lazy_scan::book_splitter::{
     self, BookCutAt, BookSplitOptions, GutterAxis, GutterKind, GutterResult,
@@ -79,14 +79,6 @@ impl From<BookGutter> for GutterResult {
                 BookGutterKind::Manual => GutterKind::Manual,
             },
         }
-    }
-}
-
-fn image(i: lazy_image::Rgba) -> ScanImage {
-    ScanImage {
-        width: i.width as u32,
-        height: i.height as u32,
-        pixels: i.data,
     }
 }
 

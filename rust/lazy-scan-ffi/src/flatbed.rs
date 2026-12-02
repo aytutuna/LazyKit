@@ -83,7 +83,7 @@ pub struct PageCorrection {
     pub region: ScanRegion,
 }
 
-fn out(r: PhotoRegion) -> ScanRegion {
+pub(crate) fn out(r: PhotoRegion) -> ScanRegion {
     ScanRegion {
         center_x: r.center.x,
         center_y: r.center.y,
@@ -93,13 +93,30 @@ fn out(r: PhotoRegion) -> ScanRegion {
     }
 }
 
-fn back(r: ScanRegion) -> PhotoRegion {
+pub(crate) fn back(r: ScanRegion) -> PhotoRegion {
     PhotoRegion::new(
         Point::new(r.center_x, r.center_y),
         r.width,
         r.height,
         r.angle_degrees,
     )
+}
+
+/// `region` as the analyses read it; an error for a size or angle that is not a number.
+pub(crate) fn finite_region(region: ScanRegion) -> Result<PhotoRegion, ScanError> {
+    let finite = [
+        region.center_x,
+        region.center_y,
+        region.width,
+        region.height,
+        region.angle_degrees,
+    ]
+    .iter()
+    .all(|v| v.is_finite());
+    if !finite {
+        return Err(invalid("the region is not a finite size"));
+    }
+    Ok(back(region))
 }
 
 /// A scan of the glass, held once so that the calls below do not each copy it across the binding.
@@ -151,19 +168,8 @@ impl FlatbedScan {
         region: ScanRegion,
         deskew: bool,
     ) -> Result<Option<ScanImage>, ScanError> {
-        let finite = [
-            region.center_x,
-            region.center_y,
-            region.width,
-            region.height,
-            region.angle_degrees,
-        ]
-        .iter()
-        .all(|v| v.is_finite());
-        if !finite {
-            return Err(invalid("the region is not a finite size"));
-        }
-        let cut = photo_detector::extract_photo(&self.image, &back(region), deskew);
+        let region = finite_region(region)?;
+        let cut = photo_detector::extract_photo(&self.image, &region, deskew);
         Ok(cut.map(|c| ScanImage {
             width: c.width as u32,
             height: c.height as u32,

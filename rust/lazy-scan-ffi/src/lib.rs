@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 mod book;
 mod flatbed;
+mod receipt;
 
 uniffi::setup_scaffolding!();
 
@@ -217,6 +218,14 @@ fn rgba(image: ScanImage) -> Result<Rgba, ScanError> {
         return Err(invalid("the pixels do not match the size"));
     }
     Ok(Rgba::new(width, height, image.pixels))
+}
+
+fn image(i: Rgba) -> ScanImage {
+    ScanImage {
+        width: i.width as u32,
+        height: i.height as u32,
+        pixels: i.data,
+    }
 }
 
 fn cut_page(page: Page) -> CutPage {
