@@ -4,6 +4,7 @@
 mod background;
 pub mod bilevel;
 pub mod blank_page;
+pub mod book_splitter;
 mod camera_turn;
 mod color;
 mod corners;
