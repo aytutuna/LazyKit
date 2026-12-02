@@ -244,6 +244,37 @@ pub trait ModelSource: Send + Sync {
     fn model(&self) -> Result<Vec<u8>, ScanError>;
 }
 
+#[cfg(feature = "ort")]
+fn load(
+    library: &std::path::Path,
+    onnx: &[u8],
+    threads: usize,
+    _source: &Arc<dyn ModelSource>,
+) -> Result<OrtModel, lazy_scan_model::ModelError> {
+    OrtModel::load(library, onnx, threads)
+}
+
+/// The library is linked in, so `library` names nothing.
+#[cfg(feature = "ort-linked")]
+fn load(
+    _library: &std::path::Path,
+    onnx: &[u8],
+    threads: usize,
+    source: &Arc<dyn ModelSource>,
+) -> Result<OrtModel, lazy_scan_model::ModelError> {
+    // Core ML does not keep the bytes; if the CPU has to take over, the source is asked again.
+    let source = source.clone();
+    OrtModel::load_linked(
+        onnx,
+        threads,
+        Box::new(move || {
+            source
+                .model()
+                .map_err(|e| lazy_scan_model::ModelError::Load(e.to_string()))
+        }),
+    )
+}
+
 /// The corner model, loaded on first use and not tried again if it fails.
 struct LazyModel {
     source: Mutex<Option<Arc<dyn ModelSource>>>,
@@ -257,7 +288,7 @@ impl LazyModel {
         let loaded = self.loaded.get_or_init(|| {
             let source = locked(&self.source).clone().ok_or("no model source")?;
             let onnx = source.model().map_err(|e| e.to_string())?;
-            OrtModel::load(&self.library, &onnx, self.threads).map_err(|e| e.to_string())
+            load(&self.library, &onnx, self.threads, &source).map_err(|e| e.to_string())
         });
         loaded.as_ref().map_err(|reason| ScanError::Model {
             reason: reason.clone(),
@@ -303,6 +334,16 @@ impl Scanner {
     pub fn ready(&self) -> Result<(), ScanError> {
         match &self.model {
             Some(model) => model.get().map(|_| ()),
+            None => Err(ScanError::Model {
+                reason: "no model".into(),
+            }),
+        }
+    }
+
+    /// What runs the corner model once it is loaded: "Core ML" or "CPU". Loads it if it is not.
+    pub fn engine(&self) -> Result<String, ScanError> {
+        match &self.model {
+            Some(model) => model.get().map(|m| m.engine().to_string()),
             None => Err(ScanError::Model {
                 reason: "no model".into(),
             }),
@@ -401,30 +442,22 @@ impl LiveScanner {
         rotation_degrees: i32,
         timestamp_ms: f64,
     ) -> Result<Option<LiveUpdate>, ScanError> {
-        let small = lazy_scan::frame::downscaled(
-            &frame,
-            width as usize,
-            height as usize,
-            row_stride as usize,
-            lazy_scan::ANALYSIS_LONG_SIDE,
-            false,
-        )
-        .ok_or_else(|| invalid("the frame does not match its size"))?;
-        let mut live = LiveFrame {
-            image: Arc::new(small),
-            timestamp_ms,
-            model: None,
-        };
-        let Some(ticket) = locked(&self.tracker).begin(&live) else {
-            return Ok(None);
-        };
-        // The model runs outside the lock: a reset meanwhile makes the answer be dropped.
-        if let Some(Ok(model)) = self.scanner.model.as_ref().map(LazyModel::get) {
-            live.model = frame_found(&live.image, rotation_degrees.rem_euclid(360), model);
-        }
-        let read = ticket.read_page(&live, |_, _| Detection::default());
-        let update = locked(&self.tracker).finish_page(&ticket, &live, read);
-        Ok(update.map(Into::into))
+        let size = (width, height, row_stride);
+        self.read_frame(&frame, size, rotation_degrees, timestamp_ms, false)
+    }
+
+    /// `process` for a frame whose bytes come blue first (an iPhone's camera).
+    pub fn process_bgra(
+        &self,
+        frame: Vec<u8>,
+        width: u32,
+        height: u32,
+        row_stride: u32,
+        rotation_degrees: i32,
+        timestamp_ms: f64,
+    ) -> Result<Option<LiveUpdate>, ScanError> {
+        let size = (width, height, row_stride);
+        self.read_frame(&frame, size, rotation_degrees, timestamp_ms, true)
     }
 
     /// Judges the page afresh: how steady it is and whether it was taken start over with the next frame.
@@ -450,5 +483,41 @@ impl LiveScanner {
     pub fn pause(&self) -> Result<(), ScanError> {
         locked(&self.tracker).pause();
         Ok(())
+    }
+}
+
+impl LiveScanner {
+    fn read_frame(
+        &self,
+        frame: &[u8],
+        (width, height, row_stride): (u32, u32, u32),
+        rotation_degrees: i32,
+        timestamp_ms: f64,
+        bgra: bool,
+    ) -> Result<Option<LiveUpdate>, ScanError> {
+        let small = lazy_scan::frame::downscaled(
+            frame,
+            width as usize,
+            height as usize,
+            row_stride as usize,
+            lazy_scan::ANALYSIS_LONG_SIDE,
+            bgra,
+        )
+        .ok_or_else(|| invalid("the frame does not match its size"))?;
+        let mut live = LiveFrame {
+            image: Arc::new(small),
+            timestamp_ms,
+            model: None,
+        };
+        let Some(ticket) = locked(&self.tracker).begin(&live) else {
+            return Ok(None);
+        };
+        // The model runs outside the lock: a reset meanwhile makes the answer be dropped.
+        if let Some(Ok(model)) = self.scanner.model.as_ref().map(LazyModel::get) {
+            live.model = frame_found(&live.image, rotation_degrees.rem_euclid(360), model);
+        }
+        let read = ticket.read_page(&live, |_, _| Detection::default());
+        let update = locked(&self.tracker).finish_page(&ticket, &live, read);
+        Ok(update.map(Into::into))
     }
 }

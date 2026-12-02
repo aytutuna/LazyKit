@@ -312,6 +312,17 @@ jobs:
         run: |
           export ORT_IOS_XCFWK_LOCATION="$PWD/lazy-scan-model/models/ios/onnxruntime.xcframework"
           cargo clippy --locked -p lazy-scan -p lazy-scan-model --all-targets --features ort-linked --target aarch64-apple-ios -- -D warnings
+      - name: Lint and build the binding linked for iPhone
+        run: |
+          export ORT_IOS_XCFWK_LOCATION="$PWD/lazy-scan-model/models/ios/onnxruntime.xcframework"
+          for target in aarch64-apple-ios aarch64-apple-ios-sim; do
+            cargo clippy --locked -p lazy-scan-ffi --no-default-features --features ort-linked --target $target -- -D warnings
+            cargo build --locked --release -p lazy-scan-ffi --no-default-features --features ort-linked --target $target
+            ls -l target/$target/release/liblazy_scan_ffi.a | awk '{print "'$target'", $5}' | tee -a "$GITHUB_STEP_SUMMARY"
+            # the apps link the link core and the scanner as one static library
+            cargo build --locked --release -p lazy-apple-ffi --no-default-features --features ort-linked --target $target
+            ls -l target/$target/release/liblazy_apple_ffi.a | awk '{print "'$target'", $5}' | tee -a "$GITHUB_STEP_SUMMARY"
+          done
       - name: Build the tests linked with the ONNX Runtime xcframework
         run: |
           export ORT_IOS_XCFWK_LOCATION="$PWD/lazy-scan-model/models/ios/onnxruntime.xcframework"

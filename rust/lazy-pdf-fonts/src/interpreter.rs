@@ -280,6 +280,8 @@ pub struct ImageInfo {
     pub matrix: Matrix,
     pub bounds: Rect,
     pub optional_content: Option<Dict>,
+    /// What a layer check needs of `optional_content`.
+    pub layer: Option<OptionalContent>,
 }
 
 /// A shading painted by `sh`.
@@ -1426,7 +1428,11 @@ impl<'a> ContentInterpreter<'a> {
         let ctm = self.context.state.ctm;
         let bounds = ctm.transform_rect(&Rect::new(0.0, 0.0, 1.0, 1.0));
         let is_mask = doc.bool_of(&dictionary, "ImageMask") == Some(true);
-        let optional_content = doc.dict_of(&dictionary, "OC");
+        let found = dictionary.get("OC").and_then(|entry| layer_of(doc, entry));
+        let (optional_content, layer) = match found {
+            Some((group, layer)) => (Some(group), Some(layer)),
+            None => (None, None),
+        };
         let info = ImageInfo {
             name,
             stream,
@@ -1438,6 +1444,7 @@ impl<'a> ContentInterpreter<'a> {
             matrix: ctm,
             bounds,
             optional_content,
+            layer,
         };
         self.visitor.paint_image(&self.context, &info);
     }

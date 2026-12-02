@@ -162,6 +162,20 @@ fn live_frames_come_at_the_pace_of_the_tracker_and_an_empty_view_has_no_page() {
 }
 
 #[test]
+fn a_frame_with_the_blue_byte_first_is_read_the_same_way() {
+    let live = LiveScanner::new(Scanner::new());
+    let update = live
+        .process_bgra(frame(64, 48), 64, 48, 256, 90, 0.0)
+        .unwrap()
+        .unwrap();
+    assert_eq!(update.state, CaptureState::NoPage);
+    assert!(
+        live.process_bgra(vec![0; 10], 64, 48, 256, 0, 500.0)
+            .is_err()
+    );
+}
+
+#[test]
 fn a_frame_that_does_not_add_up_is_refused() {
     let live = LiveScanner::new(Scanner::new());
     assert!(live.process(vec![0; 100], 640, 480, 2560, 0, 0.0).is_err());
@@ -208,6 +222,7 @@ fn the_model_finds_every_smartdoc_page_through_the_binding() {
     let source = Arc::new(Bytes(onnx, Default::default()));
     let scanner = Scanner::with_model(source, library.to_string_lossy().into_owned(), 2);
     scanner.ready().unwrap();
+    assert_eq!(scanner.engine().unwrap(), "CPU");
     let list: serde_json::Value =
         serde_json::from_slice(&std::fs::read(pages_dir().join("corners.json")).unwrap()).unwrap();
     let mut clear = 0;

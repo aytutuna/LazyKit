@@ -286,3 +286,68 @@ pub fn size_of(doc: &mut Document, value: &Object) -> u64 {
     }
     size
 }
+
+/// Takes the references to `numbers` out of every dictionary (the entry goes) and array (the item goes) of every object.
+pub fn detach(doc: &mut Document, numbers: &std::collections::HashSet<u32>) {
+    if numbers.is_empty() {
+        return;
+    }
+    fn go(
+        value: &Object,
+        depth: usize,
+        numbers: &std::collections::HashSet<u32>,
+    ) -> Option<Object> {
+        if depth > MAX_DEPTH {
+            return None;
+        }
+        let gone = |o: &Object| matches!(o, Object::Ref(r) if numbers.contains(&r.number));
+        match value {
+            Object::Array(items) => {
+                let mut changed = false;
+                let mut out = Vec::with_capacity(items.len());
+                for item in items {
+                    if gone(item) {
+                        changed = true;
+                    } else if let Some(new) = go(item, depth + 1, numbers) {
+                        changed = true;
+                        out.push(new);
+                    } else {
+                        out.push(item.clone());
+                    }
+                }
+                changed.then_some(Object::Array(out))
+            }
+            Object::Dict(d) => detach_dict(d, depth, numbers).map(Object::Dict),
+            Object::Stream(s) => detach_dict(&s.dict, depth, numbers).map(|dict| {
+                let mut copy = s.clone();
+                copy.dict = dict;
+                Object::Stream(copy)
+            }),
+            _ => None,
+        }
+    }
+    fn detach_dict(
+        d: &Dict,
+        depth: usize,
+        numbers: &std::collections::HashSet<u32>,
+    ) -> Option<Dict> {
+        let mut changed = false;
+        let mut copy = Dict::new();
+        for (key, value) in d.live_entries() {
+            if matches!(value, Object::Ref(r) if numbers.contains(&r.number)) {
+                changed = true;
+            } else if let Some(new) = go(value, depth + 1, numbers) {
+                changed = true;
+                copy.add(key.clone(), new);
+            } else {
+                copy.add(key.clone(), value.clone());
+            }
+        }
+        changed.then_some(copy)
+    }
+    for (number, value) in objects(doc) {
+        if let Some(new) = go(&value, 0, numbers) {
+            doc.set(number, new);
+        }
+    }
+}

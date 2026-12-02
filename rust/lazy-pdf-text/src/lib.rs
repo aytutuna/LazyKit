@@ -41,6 +41,7 @@ pub use bidi::{
 pub use bidi_text::{BidiClass, class_of as bidi_class_of};
 pub use collector::clean;
 pub use geometry::{DisplayRect, PageGeometry};
+pub use layers::LayerVisibility;
 pub use model::{
     PageLine, TextBlock, TextBreak, TextChar, TextHit, TextPageOptions, TextRange, TextWord,
 };

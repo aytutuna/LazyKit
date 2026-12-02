@@ -5,9 +5,9 @@
 mod common;
 
 use common::{dirty, golden, open};
-use lazy_pdf_optimize::{JpegCodec, Options, Preset, SpaceKind, audit, optimize};
+use lazy_pdf_optimize::{JpegCodec, Options, Preset, SpaceKind, audit, optimize, sanitize};
 
-const UNPORTED: [&str; 3] = ["linearize", "scan", "sanitize"];
+const UNPORTED: [&str; 1] = ["linearize"];
 
 fn expected() -> Vec<(String, Vec<String>)> {
     let mut blocks: Vec<(String, Vec<String>)> = Vec::new();
@@ -19,6 +19,14 @@ fn expected() -> Vec<(String, Vec<String>)> {
         }
     }
     blocks
+}
+
+fn spell(findings: &[sanitize::Finding]) -> String {
+    findings
+        .iter()
+        .map(|f| format!("{}={}", f.item.name(), f.count))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn run(op: &str, argument: &str) -> Vec<String> {
@@ -52,6 +60,17 @@ fn run(op: &str, argument: &str) -> Vec<String> {
                 format!("notes {}", result.notes.len()),
             ]
         }
+        "scan" => {
+            let found = sanitize::scan(&mut doc).unwrap();
+            vec![spell(&found)]
+        }
+        "sanitize" => {
+            let result = sanitize::sanitize(&mut doc, &sanitize::Options::default()).unwrap();
+            vec![
+                format!("removed {}", spell(&result.removed)),
+                format!("kept {}", spell(&result.kept)),
+            ]
+        }
         other => panic!("no runner for {other}"),
     }
 }
@@ -67,7 +86,7 @@ fn the_golden_matches() {
         assert_eq!(run(op, argument), output, "{command}");
         ported += 1;
     }
-    assert_eq!(ported, 4);
+    assert_eq!(ported, 6);
 }
 
 #[test]
@@ -81,7 +100,7 @@ fn every_op_of_the_golden_is_known() {
     assert_eq!(ops.len(), 10);
     for op in ops {
         assert!(
-            UNPORTED.contains(&op) || matches!(op, "audit" | "optimize"),
+            UNPORTED.contains(&op) || matches!(op, "audit" | "optimize" | "scan" | "sanitize"),
             "{op}"
         );
     }

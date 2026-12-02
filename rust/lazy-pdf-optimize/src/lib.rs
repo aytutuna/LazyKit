@@ -19,7 +19,31 @@
 //!   stream leaves it, as it does for one that does not decode. The reference has no such limit.
 //! - A file opened with a password that leaves its permissions binding is refused (`PermissionDenied`): the plain rewrite
 //!   would lift them. The new file is written open unless `Options::security` gives a handler.
-//! - Not ported: the Grayscale step (no preset uses it), linearization, and the sanitizer ("Clean for sharing").
+//! - Not ported: the Grayscale step (no preset uses it) and linearization.
+//!
+//! [`sanitize`] is "Clean for sharing": [`sanitize::scan`] counts what the file holds and [`sanitize::sanitize`] writes a
+//! copy without it (signatures and their data, hidden layers, JavaScript and the actions that launch or leave, attached
+//! files, comments, form values, document information and XMP, application data, thumbnails, web capture data, file
+//! paths, earlier versions; invisible text on request). Differences from the reference:
+//! - A field with no default appearance gets none when the form is reset, and the appearance it had is removed, so that it
+//!   does not go on showing its value; the reference draws an empty one and adds a font to /DR.
+//! - Hidden layers are cut by parsing every stream that holds content (pages, forms, patterns, glyph procedures,
+//!   appearances in every state) against its own resources, not by what an interpreter reached; a stream that cannot be
+//!   read stops the clean up with an error and nothing is removed, and a scan still counts the layers. An annotation
+//!   whose appearance is on a hidden layer is removed, as one with a hidden /OC is; an appearance on a hidden layer that it
+//!   does not show now (the pressed look of a button) is only taken out of its /AP. A stream with no resources of its own
+//!   is judged by the resource dictionaries of the pages, forms and fonts that use it, and a name that means a hidden
+//!   layer in some of them and not in others stops the clean up. Page contents are read strictly: a part that cannot be
+//!   read is an error, where `Page::contents` leaves it out. A soft mask group, a widget's icon and a glyph of a font a
+//!   graphics state names are judged by the resources that set them; a stream nobody is known to use stops the clean up
+//!   when one of its names means a hidden layer anywhere, and is never taken for visible. A scan only counts: it does not
+//!   take invisible text out, so a form it cannot read does not stop it. Past 128 direct actions in a row the rest of a chain is dropped.
+//! - Counting hidden text needs an interpreter and is charged to the same budget as the optimizer's, fonts once and
+//!   pages as they are read; past it, hidden text is not counted. Invisible text and layers do not depend on it.
+//! - What stays, as in the reference: hidden text is only reported; text in render mode 3 goes only when asked and not
+//!   from a text object that also shows visible text; second-class private keys, outline titles, named destinations,
+//!   page labels, /Lang, structure /Alt, /ActualText and /T, a picture's /Alt, widget tooltips, the /Contents of a link,
+//!   a push button's caption and a choice field's options, the names of visible layers, and the path of a web address.
 //!
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
@@ -35,6 +59,7 @@ mod imaging;
 mod locate;
 mod optimize;
 mod resources;
+pub mod sanitize;
 mod streams;
 mod strip;
 mod truetrim;
