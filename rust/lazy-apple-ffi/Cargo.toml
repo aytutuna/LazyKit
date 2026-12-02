@@ -1,0 +1,23 @@
+[package]
+name = "lazy-apple-ffi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "staticlib", "lib"]
+
+# One static library for the Apple apps: two Rust static libraries in one executable collide on the standard library's symbols,
+# so the link core and the scanner are built into this one, each with its own UniFFI namespace.
+[features]
+default = ["ort"]
+# the scanner loads the ONNX Runtime library by path (the Mac)
+ort = ["lazy-scan-ffi/ort"]
+# the scanner links the iOS ONNX Runtime xcframework (iPhone, iPad and their arm64 Simulator)
+ort-linked = ["lazy-scan-ffi/ort-linked"]
+
+[dependencies]
+lazy-link-ffi = { path = "../lazy-link-ffi" }
+lazy-scan-ffi = { path = "../lazy-scan-ffi", default-features = false }

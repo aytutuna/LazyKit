@@ -1338,6 +1338,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lazy-apple-ffi"
+version = "0.1.0"
+dependencies = [
+ "lazy-link-ffi",
+ "lazy-scan-ffi",
+]
+
+[[package]]
 name = "lazy-image"
 version = "0.1.0"
 

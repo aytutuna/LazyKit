@@ -315,6 +315,9 @@ jobs:
             cargo clippy --locked -p lazy-scan-ffi --no-default-features --features ort-linked --target $target -- -D warnings
             cargo build --locked --release -p lazy-scan-ffi --no-default-features --features ort-linked --target $target
             ls -l target/$target/release/liblazy_scan_ffi.a | awk '{print "'$target'", $5}' | tee -a "$GITHUB_STEP_SUMMARY"
+            # the apps link the link core and the scanner as one static library
+            cargo build --locked --release -p lazy-apple-ffi --no-default-features --features ort-linked --target $target
+            ls -l target/$target/release/liblazy_apple_ffi.a | awk '{print "'$target'", $5}' | tee -a "$GITHUB_STEP_SUMMARY"
           done
       - name: Build the tests linked with the ONNX Runtime xcframework
         run: |
