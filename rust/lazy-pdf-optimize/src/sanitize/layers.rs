@@ -1,30 +1,34 @@
 //! Layers that are off in the default view. Their content is cut out of the streams, found by the marked content
 //! (/OC BDC ... EMC) and the /OC of images and forms, and then the groups themselves are removed from the file.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use lazy_pdf_annots::layers;
 use lazy_pdf_fonts::{ContentOperation, OptionalContent, parse_content};
-use lazy_pdf_syntax::{Dict, Document, Object, Problem, ReadError};
+use lazy_pdf_syntax::{Dict, Document, Name, Object, Problem, ReadError};
 use lazy_pdf_text::LayerVisibility;
 
 use crate::budget::Budget;
 use crate::graph::{detach, objects};
+use crate::locate::{Loc, Node};
 use crate::locate::{catalog, each_located, page_resources};
 use crate::sanitize::data::remove_annotations;
-use crate::sanitize::{replace_contents, set_data};
+use crate::sanitize::{page_data, replace_contents, set_data};
 use crate::walk::is_form;
 
 const MAX_MEMBERS: usize = 100_000;
 
-// What decides, for the content of one stream, whether a property list or a picture named in it is on a hidden layer.
+// The resource dictionaries a stream's content runs in: its own, or when it has none the ones of the pages, forms and fonts
+// that use it. A name means a hidden layer only if it does in every one of them.
 struct Names<'a> {
     visibility: &'a LayerVisibility,
-    // The stream's own resources; none when it has none and runs in its caller's.
-    own: Option<Dict>,
-    // The names that are on a hidden layer in some resource dictionary of the file, for a stream with no resources.
-    anywhere_property: &'a HashSet<Vec<u8>>,
-    anywhere_xobject: &'a HashSet<Vec<u8>>,
+    contexts: Vec<Dict>,
+}
+
+enum Verdict {
+    Hidden,
+    Visible,
+    Mixed,
 }
 
 fn hidden_entry(doc: &mut Document, visibility: &LayerVisibility, entry: &Object) -> bool {
@@ -32,29 +36,29 @@ fn hidden_entry(doc: &mut Document, visibility: &LayerVisibility, entry: &Object
 }
 
 impl Names<'_> {
-    fn property(&self, doc: &mut Document, name: &[u8]) -> bool {
-        let Some(own) = &self.own else {
-            return self.anywhere_property.contains(name);
-        };
-        match doc
-            .dict_of(own, "Properties")
-            .and_then(|t| t.get_bytes(name).cloned())
-        {
-            Some(entry) => hidden_entry(doc, self.visibility, &entry),
-            None => false,
+    fn verdict(&self, doc: &mut Document, category: &str, name: &[u8]) -> Verdict {
+        let (mut hidden, mut visible) = (0, 0);
+        for context in &self.contexts {
+            let entry = doc
+                .dict_of(context, category)
+                .and_then(|t| t.get_bytes(name).cloned());
+            let is_hidden = entry.is_some_and(|entry| {
+                if category == "Properties" {
+                    hidden_entry(doc, self.visibility, &entry)
+                } else {
+                    xobject_hidden(doc, self.visibility, &entry)
+                }
+            });
+            if is_hidden {
+                hidden += 1;
+            } else {
+                visible += 1;
+            }
         }
-    }
-
-    fn xobject(&self, doc: &mut Document, name: &[u8]) -> bool {
-        let Some(own) = &self.own else {
-            return self.anywhere_xobject.contains(name);
-        };
-        match doc
-            .dict_of(own, "XObject")
-            .and_then(|t| t.get_bytes(name).cloned())
-        {
-            Some(entry) => xobject_hidden(doc, self.visibility, &entry),
-            None => false,
+        match (hidden, visible) {
+            (0, _) => Verdict::Visible,
+            (_, 0) => Verdict::Hidden,
+            _ => Verdict::Mixed,
         }
     }
 }
@@ -71,29 +75,49 @@ fn xobject_hidden(doc: &mut Document, visibility: &LayerVisibility, entry: &Obje
         .is_some_and(|oc| hidden_entry(doc, visibility, oc))
 }
 
+fn mixed() -> ReadError {
+    ReadError::new(
+        Problem::Unsupported,
+        "Content with no resources of its own is used where the same name means a hidden layer and where it does not, so it          could not be cut; nothing was removed.",
+    )
+}
+
 // The byte ranges of content that is on a hidden layer: marked content up to its end, and pictures and forms drawn.
-fn hidden_ranges(doc: &mut Document, data: &[u8], names: &Names) -> Vec<(usize, usize)> {
+fn hidden_ranges(
+    doc: &mut Document,
+    data: &[u8],
+    names: &Names,
+) -> Result<Vec<(usize, usize)>, ReadError> {
     let operations = parse_content(data);
     let mut cut: Vec<(usize, usize)> = Vec::new();
     let mut at = 0;
     while at < operations.len() {
         let op: &ContentOperation = &operations[at];
-        let hidden = match op.operator.as_str() {
-            "BDC" => matches!(
-                (op.operands.first(), op.operands.get(1)),
-                (Some(Object::Name(tag)), Some(Object::Name(name)))
-                    if tag.is("OC") && names.property(doc, name.as_bytes())
-            ),
-            "Do" => {
-                if let Some(Object::Name(name)) = op.operands.first()
-                    && names.xobject(doc, name.as_bytes())
+        let mut hidden = false;
+        match op.operator.as_str() {
+            "BDC" => {
+                if let (Some(Object::Name(tag)), Some(Object::Name(name))) =
+                    (op.operands.first(), op.operands.get(1))
+                    && tag.is("OC")
                 {
-                    cut.push((op.start, op.end));
+                    match names.verdict(doc, "Properties", name.as_bytes()) {
+                        Verdict::Hidden => hidden = true,
+                        Verdict::Mixed => return Err(mixed()),
+                        Verdict::Visible => {}
+                    }
                 }
-                false
             }
-            _ => false,
-        };
+            "Do" => {
+                if let Some(Object::Name(name)) = op.operands.first() {
+                    match names.verdict(doc, "XObject", name.as_bytes()) {
+                        Verdict::Hidden => cut.push((op.start, op.end)),
+                        Verdict::Mixed => return Err(mixed()),
+                        Verdict::Visible => {}
+                    }
+                }
+            }
+            _ => {}
+        }
         if hidden {
             let mut depth = 0i64;
             let mut last = operations.len() - 1;
@@ -116,7 +140,7 @@ fn hidden_ranges(doc: &mut Document, data: &[u8], names: &Names) -> Vec<(usize, 
         }
         at += 1;
     }
-    cut
+    Ok(cut)
 }
 
 fn cut_bytes(data: &[u8], mut cut: Vec<(usize, usize)>) -> Vec<u8> {
@@ -145,41 +169,74 @@ fn unreadable(what: &str) -> ReadError {
     )
 }
 
-// Whether an annotation draws on a hidden layer, itself or through one of its appearances.
-fn annotation_hidden(doc: &mut Document, visibility: &LayerVisibility, annotation: &Dict) -> bool {
+enum Fate {
+    Keep,
+    Remove,
+    // The annotation stays, with this as its /AP: the appearances on a hidden layer are gone from it.
+    Trim(Dict),
+}
+
+// What becomes of an annotation: it goes when it draws on a hidden layer, itself or through the appearance it shows now
+// (/N, or the state of /N that /AS names); an appearance on a hidden layer that it does not show now is only taken out.
+fn annotation_fate(doc: &mut Document, visibility: &LayerVisibility, annotation: &Dict) -> Fate {
     if annotation
         .get("OC")
         .is_some_and(|entry| hidden_entry(doc, visibility, entry))
     {
-        return true;
+        return Fate::Remove;
     }
     let Some(ap) = doc.dict_of(annotation, "AP") else {
-        return false;
+        return Fate::Keep;
     };
-    for key in ["N", "D", "R"] {
-        let Some(entry) = ap.get(key).cloned() else {
-            continue;
-        };
-        let Some(found) = doc.resolve(&entry).map(|v| v.into_shared()) else {
+    let shown = doc.name_of(annotation, "AS");
+    let mut changed = false;
+    let mut trimmed = Dict::new();
+    for (key, value) in ap.live_entries() {
+        let Some(found) = doc.resolve(value).map(|v| v.into_shared()) else {
+            trimmed.add(key.clone(), value.clone());
             continue;
         };
         match &*found {
             Object::Stream(_) => {
-                if xobject_hidden(doc, visibility, &entry) {
-                    return true;
+                if xobject_hidden(doc, visibility, value) {
+                    if key.is("N") {
+                        return Fate::Remove;
+                    }
+                    changed = true;
+                } else {
+                    trimmed.add(key.clone(), value.clone());
                 }
             }
             Object::Dict(states) => {
-                for (_, state) in states.live_entries() {
-                    if xobject_hidden(doc, visibility, state) {
-                        return true;
+                let mut kept = Dict::new();
+                let mut dropped = false;
+                for (state, entry) in states.live_entries() {
+                    if xobject_hidden(doc, visibility, entry) {
+                        if key.is("N") && shown.as_deref() == Some(state.as_bytes()) {
+                            return Fate::Remove;
+                        }
+                        dropped = true;
+                    } else {
+                        kept.add(Name(state.0.clone()), entry.clone());
                     }
                 }
+                if dropped {
+                    changed = true;
+                    if !kept.is_empty() || key.is("N") {
+                        trimmed.add(key.clone(), Object::Dict(kept));
+                    }
+                } else {
+                    trimmed.add(key.clone(), value.clone());
+                }
             }
-            _ => {}
+            _ => trimmed.add(key.clone(), value.clone()),
         }
     }
-    false
+    if changed {
+        Fate::Trim(trimmed)
+    } else {
+        Fate::Keep
+    }
 }
 
 /// Returns the number of hidden layers; with `remove` their content and the groups go. Content is found by parsing
@@ -198,40 +255,132 @@ pub fn run(doc: &mut Document, remove: bool, budget: &Budget) -> Result<usize, R
     }
     let visibility = LayerVisibility::new(doc);
 
-    // The names that mean a hidden layer in some resource dictionary, for content that runs in its caller's resources.
-    let mut anywhere_property: HashSet<Vec<u8>> = HashSet::new();
-    let mut anywhere_xobject: HashSet<Vec<u8>> = HashSet::new();
+    // The resource dictionaries of pages, forms, patterns and Type 3 fonts, and which streams each of them lists.
+    let mut owners: Vec<Dict> = Vec::new();
+    let mut callers: HashMap<u32, Vec<Dict>> = HashMap::new();
+    let mut font_callers: HashMap<u32, Vec<Dict>> = HashMap::new();
     let mut glyph_procs: HashSet<u32> = HashSet::new();
-    let mut tables: Vec<Dict> = Vec::new();
+    let pages = doc.pages();
+    let mut page_contexts: Vec<Option<Dict>> = Vec::new();
+    for page in pages.iter() {
+        let own = page_resources(doc, page.reference.number).map(|(_, d)| d);
+        if let Some(own) = &own {
+            owners.push(own.clone());
+        }
+        page_contexts.push(own);
+    }
+    let mut type3: Vec<(Loc, Dict)> = Vec::new();
     for (number, value) in objects(doc) {
-        each_located(number, &value, &mut |d, _| {
-            if d.contains_key("Properties")
-                || d.contains_key("XObject")
-                || d.contains_key("CharProcs")
-            {
-                tables.push(d.clone());
+        if let Object::Stream(stream) = &*value
+            && let Some(own) = doc.dict_of(&stream.dict, "Resources")
+        {
+            owners.push(own);
+        }
+        each_located(number, &value, &mut |d, loc| {
+            if d.contains_key("CharProcs") {
+                type3.push((loc.clone(), d.clone()));
             }
         });
     }
-    for dict in &tables {
-        if let Some(properties) = doc.dict_of(dict, "Properties") {
-            for (key, entry) in properties.live_entries() {
-                if hidden_entry(doc, &visibility, entry) {
-                    anywhere_property.insert(key.as_bytes().to_vec());
+    for (_, font) in &type3 {
+        if let Some(own) = doc.dict_of(font, "Resources") {
+            owners.push(own);
+        }
+    }
+    for context in &owners {
+        for category in ["XObject", "Pattern"] {
+            if let Some(table) = doc.dict_of(context, category) {
+                for (_, entry) in table.live_entries() {
+                    if let Object::Ref(r) = entry {
+                        callers.entry(r.number).or_default().push(context.clone());
+                    }
                 }
             }
         }
-        if let Some(xobjects) = doc.dict_of(dict, "XObject") {
-            for (key, entry) in xobjects.live_entries() {
-                if xobject_hidden(doc, &visibility, entry) {
-                    anywhere_xobject.insert(key.as_bytes().to_vec());
+        if let Some(table) = doc.dict_of(context, "Font") {
+            for (_, entry) in table.live_entries() {
+                match entry {
+                    Object::Ref(r) => font_callers
+                        .entry(r.number)
+                        .or_default()
+                        .push(context.clone()),
+                    // A glyph procedure of a font written in place runs in the font's resources, or in the table's owner's.
+                    Object::Dict(font) => {
+                        let used = doc
+                            .dict_of(font, "Resources")
+                            .unwrap_or_else(|| context.clone());
+                        if let Some(procs) = doc.dict_of(font, "CharProcs") {
+                            for (_, proc) in procs.live_entries() {
+                                if let Object::Ref(r) = proc {
+                                    callers.entry(r.number).or_default().push(used.clone());
+                                }
+                            }
+                        }
+                    }
+                    _ => {}
                 }
             }
         }
-        if let Some(procs) = doc.dict_of(dict, "CharProcs") {
-            for (_, entry) in procs.live_entries() {
-                if let Object::Ref(r) = entry {
+    }
+    // The appearances of an annotation run in the resources of the page that has it.
+    for (page, context) in pages.iter().zip(&page_contexts) {
+        let Some(context) = context else { continue };
+        let dict = page.dict(doc);
+        let Some(Object::Array(annots)) = doc
+            .lookup(&dict, "Annots")
+            .map(|v| v.into_shared())
+            .as_deref()
+            .cloned()
+        else {
+            continue;
+        };
+        for item in &annots {
+            let Some(Object::Dict(annotation)) = doc
+                .resolve(item)
+                .map(|v| v.into_shared())
+                .as_deref()
+                .cloned()
+            else {
+                continue;
+            };
+            let Some(ap) = doc.dict_of(&annotation, "AP") else {
+                continue;
+            };
+            for (_, value) in ap.live_entries() {
+                let entries: Vec<Object> =
+                    match doc.resolve(value).map(|v| v.into_shared()).as_deref() {
+                        Some(Object::Dict(states)) => {
+                            states.live_entries().map(|(_, v)| v.clone()).collect()
+                        }
+                        _ => vec![value.clone()],
+                    };
+                for entry in entries {
+                    if let Object::Ref(r) = entry {
+                        callers.entry(r.number).or_default().push(context.clone());
+                    }
+                }
+            }
+        }
+    }
+    for (loc, font) in &type3 {
+        let own = doc.dict_of(font, "Resources");
+        let used: Vec<Dict> = match own {
+            Some(own) => vec![own],
+            None if loc.path.is_empty() => {
+                font_callers.get(&loc.number).cloned().unwrap_or_default()
+            }
+            None => Vec::new(),
+        };
+        if let Some(procs) = doc.dict_of(font, "CharProcs") {
+            for (_, proc) in procs.live_entries() {
+                if let Object::Ref(r) = proc {
                     glyph_procs.insert(r.number);
+                    if loc.path.is_empty() || doc.dict_of(font, "Resources").is_some() {
+                        callers
+                            .entry(r.number)
+                            .or_default()
+                            .extend(used.iter().cloned());
+                    }
                 }
             }
         }
@@ -243,20 +392,13 @@ pub fn run(doc: &mut Document, remove: bool, budget: &Budget) -> Result<usize, R
         Stream(u32),
     }
     let mut planned: Vec<(Target, Vec<u8>)> = Vec::new();
-    let pages = doc.pages();
-    for page in pages.iter() {
-        let data = page.contents(doc);
-        if !budget.take(data.len()) {
-            return Err(unreadable("The page contents"));
-        }
-        let own = page_resources(doc, page.reference.number).map(|(_, d)| d);
+    for (page, context) in pages.iter().zip(&page_contexts) {
+        let data = page_data(doc, page, budget)?;
         let names = Names {
             visibility: &visibility,
-            own,
-            anywhere_property: &anywhere_property,
-            anywhere_xobject: &anywhere_xobject,
+            contexts: context.iter().cloned().collect(),
         };
-        let cut = hidden_ranges(doc, &data, &names);
+        let cut = hidden_ranges(doc, &data, &names)?;
         if !cut.is_empty() {
             planned.push((Target::Page(page.reference.number), cut_bytes(&data, cut)));
         }
@@ -271,14 +413,15 @@ pub fn run(doc: &mut Document, remove: bool, budget: &Budget) -> Result<usize, R
         let Some(data) = budget.data(doc, stream) else {
             return Err(unreadable("A form or pattern or glyph procedure"));
         };
-        let own = doc.dict_of(&stream.dict, "Resources");
+        let contexts = match doc.dict_of(&stream.dict, "Resources") {
+            Some(own) => vec![own],
+            None => callers.get(&number).cloned().unwrap_or_default(),
+        };
         let names = Names {
             visibility: &visibility,
-            own,
-            anywhere_property: &anywhere_property,
-            anywhere_xobject: &anywhere_xobject,
+            contexts,
         };
-        let cut = hidden_ranges(doc, &data, &names);
+        let cut = hidden_ranges(doc, &data, &names)?;
         if !cut.is_empty() {
             planned.push((Target::Stream(number), cut_bytes(&data, cut)));
         }
@@ -300,8 +443,25 @@ pub fn run(doc: &mut Document, remove: bool, budget: &Budget) -> Result<usize, R
     if cuts > 0 {
         crate::resources::run(doc, budget);
     }
-    remove_annotations(doc, &mut |doc, annotation| {
-        annotation_hidden(doc, &visibility, annotation)
+    remove_annotations(doc, &mut |doc, annotation, number| {
+        match annotation_fate(doc, &visibility, annotation) {
+            Fate::Keep => false,
+            Fate::Remove => true,
+            Fate::Trim(ap) => match number {
+                Some(n) => {
+                    Node {
+                        loc: Loc::object(n),
+                        dict: Dict::new(),
+                    }
+                    .edit(doc, |d| {
+                        d.insert("AP", Object::Dict(ap));
+                    });
+                    false
+                }
+                // An annotation written in place cannot be changed from here; it goes.
+                None => true,
+            },
+        }
     });
     let numbers: HashSet<u32> = hidden.iter().copied().collect();
     detach(doc, &numbers);

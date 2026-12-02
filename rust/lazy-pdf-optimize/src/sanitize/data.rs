@@ -197,7 +197,7 @@ pub fn embedded_files(doc: &mut Document, remove: bool) -> usize {
                 d.remove("EmbeddedFiles");
             });
         }
-        remove_annotations(doc, &mut |doc, a| {
+        remove_annotations(doc, &mut |doc, a, _| {
             name(doc, a, "Subtype").as_deref() == Some("FileAttachment")
         });
         strip_keys(doc, &["EF", "RF", "AF"], true);
@@ -237,16 +237,23 @@ pub fn comments(doc: &mut Document, remove: bool) -> usize {
         }
     }
     if remove {
-        remove_annotations(doc, &mut |doc, a| is_comment(doc, a));
+        remove_annotations(doc, &mut |doc, a, _| is_comment(doc, a));
     }
     found
+}
+
+fn number_of(item: &Object) -> Option<u32> {
+    match item {
+        Object::Ref(r) => Some(r.number),
+        _ => None,
+    }
 }
 
 /// Takes the annotations `remove` picks out of every page, and every reference to them. The structure tree names
 /// annotations too (OBJR), and the rewrite keeps whatever is reachable.
 pub fn remove_annotations(
     doc: &mut Document,
-    remove: &mut dyn FnMut(&mut Document, &Dict) -> bool,
+    remove: &mut dyn FnMut(&mut Document, &Dict, Option<u32>) -> bool,
 ) {
     let mut gone: HashSet<u32> = HashSet::new();
     let pages = doc.pages();
@@ -271,7 +278,7 @@ pub fn remove_annotations(
                 _ => None,
             };
             match annotation {
-                Some(a) if remove(doc, &a) => {
+                Some(a) if remove(doc, &a, number_of(&item)) => {
                     if let Object::Ref(r) = &item {
                         gone.insert(r.number);
                     }
