@@ -12,7 +12,14 @@ pub struct OrtModel {
     _environment: Arc<Environment>,
     /// The model's bytes and thread count while Core ML runs it, so a Core ML that fails to run can be replaced by the CPU.
     #[cfg(feature = "ort-linked")]
-    cpu_fallback: Mutex<Option<(Arc<Environment>, Vec<u8>, usize)>>,
+    cpu_fallback: Mutex<Option<CpuFallback>>,
+}
+
+#[cfg(feature = "ort-linked")]
+struct CpuFallback {
+    environment: Arc<Environment>,
+    onnx: Vec<u8>,
+    threads: usize,
 }
 
 // ONNX Runtime allows one environment per process, so models loaded later share the first one (and its library).
@@ -47,7 +54,11 @@ impl OrtModel {
         if let Ok(session) = Self::session(&environment, onnx, threads, true) {
             return Ok(OrtModel {
                 session: Mutex::new(session),
-                cpu_fallback: Mutex::new(Some((environment.clone(), onnx.to_vec(), threads))),
+                cpu_fallback: Mutex::new(Some(CpuFallback {
+                    environment: environment.clone(),
+                    onnx: onnx.to_vec(),
+                    threads,
+                })),
                 _environment: environment,
             });
         }
@@ -121,8 +132,13 @@ impl CornerModel for OrtModel {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .take();
-            if let Some((environment, onnx, threads)) = fallback {
-                let cpu = Self::session(&environment, &onnx, threads, false)?;
+            if let Some(fallback) = fallback {
+                let cpu = Self::session(
+                    &fallback.environment,
+                    &fallback.onnx,
+                    fallback.threads,
+                    false,
+                )?;
                 *self.session.lock().unwrap_or_else(|e| e.into_inner()) = cpu;
                 return self.run_once(input);
             }
