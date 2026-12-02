@@ -56,9 +56,11 @@ impl From<DocumentDate> for ReceiptDate {
     }
 }
 
-impl From<ReceiptDate> for DocumentDate {
-    fn from(d: ReceiptDate) -> Self {
-        DocumentDate::new(d.year, d.month, d.day)
+impl ReceiptDate {
+    /// The day, when it exists in the calendar.
+    fn checked(self) -> Result<DocumentDate, ScanError> {
+        DocumentDate::try_create(self.year, self.month, self.day)
+            .ok_or_else(|| invalid("the date is not a day of the calendar"))
     }
 }
 
@@ -128,9 +130,12 @@ pub fn stack_receipt_pieces(pieces: Vec<ScanImage>) -> Result<ScanImage, ScanErr
         .into_iter()
         .map(rgba)
         .collect::<Result<Vec<_>, _>>()?;
+    if pieces.is_empty() {
+        return Err(invalid("there is no piece to stack"));
+    }
     receipt::stack(&pieces)
         .map(image)
-        .ok_or_else(|| invalid("there is no piece to stack"))
+        .ok_or_else(|| invalid("the pieces are too large to stack"))
 }
 
 /// The date a receipt was issued, read from its text (the OCR lines in reading order); `None` when none is found. `prefer_day_first`
@@ -142,7 +147,10 @@ pub fn find_receipt_date(
     prefer_day_first: bool,
     year_first: bool,
 ) -> Result<Option<ReceiptDate>, ScanError> {
-    Ok(receipt_date::find_date(&lines, today.into(), prefer_day_first, year_first).map(Into::into))
+    Ok(
+        receipt_date::find_date(&lines, today.checked()?, prefer_day_first, year_first)
+            .map(Into::into),
+    )
 }
 
 /// A date typed as year-month-day ("2026-03-12"); `None` when it is empty or not a real day.
@@ -156,7 +164,10 @@ pub fn parse_receipt_date(text: String) -> Result<Option<ReceiptDate>, ScanError
 pub fn earliest_receipt_date(
     dates: Vec<Option<ReceiptDate>>,
 ) -> Result<Option<ReceiptDate>, ScanError> {
-    let dates: Vec<Option<DocumentDate>> = dates.into_iter().map(|d| d.map(Into::into)).collect();
+    let dates = dates
+        .into_iter()
+        .map(|d| d.map(ReceiptDate::checked).transpose())
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(document_date::combined_date(&dates).map(Into::into))
 }
 
@@ -258,6 +269,35 @@ mod tests {
         assert!(enhance_receipt(bad.clone(), 100).is_err());
         assert!(stack_receipt_pieces(vec![]).is_err());
         assert!(stack_receipt_pieces(vec![bad]).is_err());
+        let nonsense = ReceiptDate {
+            year: 2026,
+            month: 2,
+            day: 30,
+        };
+        assert!(find_receipt_date(vec![], nonsense, false, false).is_err());
+        assert!(earliest_receipt_date(vec![None, Some(nonsense)]).is_err());
+        // a stack too big to make is refused with its own reason, not as "no piece"
+        let strip = ScanImage {
+            width: 30000,
+            height: 1,
+            pixels: vec![0; 120_000],
+        };
+        let dot = ScanImage {
+            width: 1,
+            height: 1,
+            pixels: vec![0; 4],
+        };
+        let big = stack_receipt_pieces(vec![strip, dot.clone()])
+            .unwrap_err()
+            .to_string();
+        assert!(big.contains("too large"), "{big}");
+        assert!(
+            stack_receipt_pieces(vec![])
+                .unwrap_err()
+                .to_string()
+                .contains("no piece")
+        );
+        assert!(stack_receipt_pieces(vec![dot.clone(), dot]).is_ok());
         let scan = ReceiptScan::new(bed(), 100).unwrap();
         let nan = ScanRegion {
             center_x: f64::NAN,
