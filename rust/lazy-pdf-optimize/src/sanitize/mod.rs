@@ -5,6 +5,7 @@
 
 mod actions;
 mod data;
+mod details;
 mod layers;
 mod pages;
 mod sig;
@@ -38,6 +39,11 @@ pub enum Item {
     ExternalLinks,
     FilePaths,
     Signatures,
+    OutlineTitles,
+    AltText,
+    FormHints,
+    PageLabels,
+    LayerNames,
 }
 
 impl Item {
@@ -59,6 +65,11 @@ impl Item {
             Item::ExternalLinks => "ExternalLinks",
             Item::FilePaths => "FilePaths",
             Item::Signatures => "Signatures",
+            Item::OutlineTitles => "OutlineTitles",
+            Item::AltText => "AltText",
+            Item::FormHints => "FormHints",
+            Item::PageLabels => "PageLabels",
+            Item::LayerNames => "LayerNames",
         }
     }
 }
@@ -69,7 +80,9 @@ pub struct Finding {
     pub count: usize,
 }
 
-/// What the sanitizer removes. Text in render mode 3 may be an OCR layer, so it goes only when asked.
+/// What the sanitizer removes. Text in render mode 3 may be an OCR layer, so it goes only when asked, and so do the kinds
+/// that change what the file says or shows: hidden text, bookmark titles, alternative text, tooltips and choice lists, page
+/// labels and layer names.
 #[derive(Clone)]
 pub struct Options {
     pub java_script: bool,
@@ -85,6 +98,12 @@ pub struct Options {
     pub search_indexes: bool,
     pub external_links: bool,
     pub file_paths: bool,
+    pub hidden_text: bool,
+    pub outline_titles: bool,
+    pub alt_text: bool,
+    pub form_hints: bool,
+    pub page_labels: bool,
+    pub layer_names: bool,
     /// Write the output with the input's encryption; ignored when `security` is given.
     pub keep_encryption: bool,
     pub security: Option<Arc<dyn Security>>,
@@ -107,6 +126,12 @@ impl Default for Options {
             search_indexes: true,
             external_links: true,
             file_paths: true,
+            hidden_text: false,
+            outline_titles: false,
+            alt_text: false,
+            form_hints: false,
+            page_labels: false,
+            layer_names: false,
             keep_encryption: true,
             security: None,
             document_id: None,
@@ -114,8 +139,7 @@ impl Default for Options {
     }
 }
 
-/// `removed` are the findings taken out, `kept` what was found and left (an item switched off, or hidden text, which
-/// is only reported).
+/// `removed` are the findings taken out, `kept` what was found and left (an item switched off).
 #[derive(Debug, Clone)]
 pub struct Result {
     pub bytes: Vec<u8>,
@@ -141,7 +165,12 @@ fn is_removed(item: Item, o: &Options) -> bool {
         Item::ExternalLinks => o.external_links,
         Item::FilePaths => o.file_paths,
         Item::PreviousVersions | Item::Signatures => true,
-        Item::HiddenText => false,
+        Item::HiddenText => o.hidden_text,
+        Item::OutlineTitles => o.outline_titles,
+        Item::AltText => o.alt_text,
+        Item::FormHints => o.form_hints,
+        Item::PageLabels => o.page_labels,
+        Item::LayerNames => o.layer_names,
     }
 }
 
@@ -257,7 +286,13 @@ fn apply(
     } else {
         (0, 0)
     };
-    // A scan only counts: it does not take text out, so a form it cannot read does not stop it.
+    // A scan only counts: it does not take text out, so a form it cannot read does not stop it. The hidden shows go first:
+    // they are found by their place in the streams as they were.
+    let hidden_removed = if strict && o.hidden_text && hidden > 0 {
+        text::strip_hidden(working, &budget)?
+    } else {
+        0
+    };
     let stripped = if strict && o.invisible_text && (invisible > 0 || !interpret) {
         text::strip(working, &budget)?
     } else {
@@ -291,16 +326,39 @@ fn apply(
         data::search_indexes(working, o.search_indexes),
     );
     found.insert(Item::FilePaths, data::file_paths(working, o.file_paths));
+    found.insert(
+        Item::OutlineTitles,
+        details::outline_titles(working, o.outline_titles),
+    );
+    // A scan only counts: a stream it cannot read does not stop it.
+    let alt = match details::alt_text(working, o.alt_text, &budget) {
+        Ok(n) => n,
+        Err(e) if strict => return Err(e),
+        Err(_) => 0,
+    };
+    found.insert(Item::AltText, alt);
+    found.insert(Item::FormHints, details::form_hints(working, o.form_hints));
+    found.insert(
+        Item::PageLabels,
+        details::page_labels(working, o.page_labels),
+    );
+    found.insert(
+        Item::LayerNames,
+        details::layer_names(working, o.layer_names),
+    );
     let versions = original.section_offsets().len();
     found.insert(
         Item::PreviousVersions,
         versions.saturating_sub(if original.was_linearized() { 2 } else { 1 }),
     );
-    let gone = BTreeMap::from([
+    let mut gone = BTreeMap::from([
         (Item::JavaScript, taken.java_script),
         (Item::LaunchActions, taken.launch),
         (Item::ExternalLinks, taken.uri),
     ]);
+    if o.hidden_text {
+        gone.insert(Item::HiddenText, hidden_removed);
+    }
     Ok(Applied {
         found,
         stripped,
@@ -318,6 +376,12 @@ pub fn scan(doc: &mut Document) -> std::result::Result<Vec<Finding>, ReadError> 
     let mut working = working_copy(doc)?;
     let everything = Options {
         invisible_text: true,
+        hidden_text: true,
+        outline_titles: true,
+        alt_text: true,
+        form_hints: true,
+        page_labels: true,
+        layer_names: true,
         ..Options::default()
     };
     let applied = apply(doc, &mut working, &everything, false)?;
