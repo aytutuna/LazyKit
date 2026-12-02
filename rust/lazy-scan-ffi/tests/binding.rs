@@ -222,6 +222,7 @@ fn the_model_finds_every_smartdoc_page_through_the_binding() {
     let source = Arc::new(Bytes(onnx, Default::default()));
     let scanner = Scanner::with_model(source, library.to_string_lossy().into_owned(), 2);
     scanner.ready().unwrap();
+    assert_eq!(scanner.engine().unwrap(), "CPU");
     let list: serde_json::Value =
         serde_json::from_slice(&std::fs::read(pages_dir().join("corners.json")).unwrap()).unwrap();
     let mut clear = 0;

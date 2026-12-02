@@ -328,6 +328,16 @@ impl Scanner {
         }
     }
 
+    /// What runs the corner model once it is loaded: "Core ML" or "CPU". Loads it if it is not.
+    pub fn engine(&self) -> Result<String, ScanError> {
+        match &self.model {
+            Some(model) => model.get().map(|m| m.engine().to_string()),
+            None => Err(ScanError::Model {
+                reason: "no model".into(),
+            }),
+        }
+    }
+
     /// The page in `photo` (upright). A page the model is sure of is moved onto the photo's edges; anything less gives the corner
     /// editor's start, a rectangle inset from the edges.
     pub fn find_page(&self, photo: ScanImage) -> Result<PageFound, ScanError> {

@@ -148,6 +148,20 @@ impl CornerModel for OrtModel {
 }
 
 impl OrtModel {
+    /// What runs the model: "Core ML" while the linked route has it on Core ML, else "CPU".
+    pub fn engine(&self) -> &'static str {
+        #[cfg(feature = "ort-linked")]
+        if self
+            .cpu_fallback
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_some()
+        {
+            return "Core ML";
+        }
+        "CPU"
+    }
+
     fn run_once(&self, input: &[f32]) -> Result<Heatmaps, ModelError> {
         let run = |e: ort::Error| ModelError::Run(e.to_string());
         let tensor = TensorRef::from_array_view(([1usize, 3, 256, 256], input)).map_err(run)?;
