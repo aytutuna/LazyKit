@@ -10,6 +10,7 @@ mod corners;
 pub mod detector;
 mod detector_lines;
 mod detector_regions;
+pub mod document_geometry;
 mod enhancer;
 pub mod frame;
 pub mod frame_quality;
