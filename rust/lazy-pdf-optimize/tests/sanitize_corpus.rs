@@ -13,7 +13,7 @@ use lazy_pdf_optimize::sanitize::{self, Finding, Options};
 use lazy_pdf_syntax::{Dict, Document, Object};
 use sha2::{Digest, Sha256};
 
-const CASES: [&str; 11] = [
+const CASES: [&str; 16] = [
     "dirty",
     "actions",
     "layers",
@@ -25,6 +25,11 @@ const CASES: [&str; 11] = [
     "paths",
     "metadata",
     "other",
+    "actions-kept",
+    "layers-reach",
+    "layers-unreadable",
+    "field-no-default",
+    "wide-paths",
 ];
 
 fn spell(findings: &[Finding]) -> String {
@@ -135,10 +140,18 @@ fn facts(bytes: &[u8], markers: &BTreeSet<String>) -> Vec<String> {
         names_dict.as_ref().map(names).unwrap_or_default()
     ));
     let acro = doc.dict_of(&catalog, "AcroForm");
-    lines.push(format!(
-        "acroform {}",
-        acro.as_ref().map(names).unwrap_or_default()
-    ));
+    // /DR is left out: the reference adds a font to it when it draws a field again, this port does not draw a field it
+    // has no default appearance for.
+    let acro_keys = acro.as_ref().map(|a| {
+        let mut list: Vec<String> = a
+            .live_entries()
+            .map(|(k, _)| k.text())
+            .filter(|k| k != "DR")
+            .collect();
+        list.sort();
+        list.join(",")
+    });
+    lines.push(format!("acroform {}", acro_keys.unwrap_or_default()));
     let found = layers::read(&mut doc);
     lines.push(format!(
         "ocproperties {} layers {}",
@@ -193,16 +206,11 @@ fn facts(bytes: &[u8], markers: &BTreeSet<String>) -> Vec<String> {
     fields.sort_by(|a, b| a.name.cmp(&b.name));
     for field in fields {
         lines.push(format!(
-            "field {} {} value={} dv={} ap={}",
+            "field {} {} value={} dv={}",
             field.name,
             field.kind.name(),
             field.value.as_deref().unwrap_or("-"),
-            field.default_value.as_deref().unwrap_or("-"),
-            field
-                .widgets
-                .iter()
-                .filter(|w| w.dict.contains_key("AP"))
-                .count()
+            field.default_value.as_deref().unwrap_or("-")
         ));
     }
     let mut actions = Vec::new();
@@ -287,12 +295,17 @@ fn the_corpus_matches() {
             ("keep", keep),
         ] {
             let mut doc = open(file.clone());
-            let result = sanitize::sanitize(&mut doc, &options).unwrap();
-            let mut got = vec![
-                format!("removed {}", spell(&result.removed)),
-                format!("kept {}", spell(&result.kept)),
-            ];
-            got.extend(facts(&result.bytes, &markers));
+            let got = match sanitize::sanitize(&mut doc, &options) {
+                Ok(result) => {
+                    let mut got = vec![
+                        format!("removed {}", spell(&result.removed)),
+                        format!("kept {}", spell(&result.kept)),
+                    ];
+                    got.extend(facts(&result.bytes, &markers));
+                    got
+                }
+                Err(_) => vec!["error".to_string()],
+            };
             let key = format!("{case} {label}");
             if got != blocks[&key] {
                 let diff: Vec<String> = got

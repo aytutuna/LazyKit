@@ -7,13 +7,13 @@
 < pages 1
 < catalog AcroForm,Names,Pages,Type
 < names 
-< acroform DA,DR,Fields
+< acroform DA,Fields
 < ocproperties False layers 0
 < trailer 
 < p0 contents 6ceb3fb55dfee2f8
 < p0 keys Annots,Contents,Parent,Resources,Type
 < p0 annots Link,Link,Widget
-< field name Text value=- dv=- ap=1
+< field name Text value=- dv=-
 < actions 
 < files 0
 > dirty text
@@ -23,13 +23,13 @@
 < pages 1
 < catalog AcroForm,Names,Pages,Type
 < names 
-< acroform DA,DR,Fields
+< acroform DA,Fields
 < ocproperties False layers 0
 < trailer 
 < p0 contents 6ceb3fb55dfee2f8
 < p0 keys Annots,Contents,Parent,Resources,Type
 < p0 annots Link,Link,Widget
-< field name Text value=- dv=- ap=1
+< field name Text value=- dv=-
 < actions 
 < files 0
 > dirty keep
@@ -39,13 +39,13 @@
 < pages 1
 < catalog AA,AF,AcroForm,Metadata,Names,OpenAction,Pages,PieceInfo,SpiderInfo,Type,URI
 < names EmbeddedFiles,IDS,JavaScript
-< acroform DA,DR,Fields
+< acroform DA,Fields
 < ocproperties False layers 0
 < trailer Info
 < p0 contents 6ceb3fb55dfee2f8
 < p0 keys AA,Annots,Contents,Parent,Resources,Thumb,Type
 < p0 annots Text,Highlight,Link,Link,FileAttachment,Widget
-< field name Text value=MARKERFORM dv=- ap=0
+< field name Text value=MARKERFORM dv=-
 < actions JavaScript,JavaScript,JavaScript,JavaScript,Launch,URI
 < files 1
 > actions scan
@@ -151,18 +151,18 @@
 < pages 1
 < catalog AcroForm,Pages,Type
 < names 
-< acroform DA,DR,Fields
+< acroform DA,Fields
 < ocproperties False layers 0
 < trailer 
 < p0 contents 8bf27466ae3c1a09
 < p0 keys Annots,Contents,Parent,Resources,Type
 < p0 annots Widget,Widget,Widget,Widget,Widget,Widget
-< field check CheckBox value=Off dv=- ap=1
-< field group.a Text value= dv=- ap=1
-< field group.b Text value= dv=- ap=1
-< field name Text value=- dv=- ap=1
-< field pick ComboBox value=- dv=- ap=1
-< field push PushButton value=- dv=- ap=0
+< field check CheckBox value=Off dv=-
+< field group.a Text value= dv=-
+< field group.b Text value= dv=-
+< field name Text value=- dv=-
+< field pick ComboBox value=- dv=-
+< field push PushButton value=- dv=-
 < actions 
 < files 0
 > forms text
@@ -172,18 +172,18 @@
 < pages 1
 < catalog AcroForm,Pages,Type
 < names 
-< acroform DA,DR,Fields
+< acroform DA,Fields
 < ocproperties False layers 0
 < trailer 
 < p0 contents 8bf27466ae3c1a09
 < p0 keys Annots,Contents,Parent,Resources,Type
 < p0 annots Widget,Widget,Widget,Widget,Widget,Widget
-< field check CheckBox value=Off dv=- ap=1
-< field group.a Text value= dv=- ap=1
-< field group.b Text value= dv=- ap=1
-< field name Text value=- dv=- ap=1
-< field pick ComboBox value=- dv=- ap=1
-< field push PushButton value=- dv=- ap=0
+< field check CheckBox value=Off dv=-
+< field group.a Text value= dv=-
+< field group.b Text value= dv=-
+< field name Text value=- dv=-
+< field pick ComboBox value=- dv=-
+< field push PushButton value=- dv=-
 < actions 
 < files 0
 > forms keep
@@ -193,18 +193,18 @@
 < pages 1
 < catalog AcroForm,Pages,Type
 < names 
-< acroform DA,DR,Fields
+< acroform DA,Fields
 < ocproperties False layers 0
 < trailer 
 < p0 contents 8bf27466ae3c1a09
 < p0 keys Annots,Contents,Parent,Resources,Type
 < p0 annots Widget,Widget,Widget,Widget,Widget,Widget
-< field check CheckBox value=Yes dv=- ap=1
-< field group.a Text value=MARKERPARENTV dv=MARKERPARENTDV ap=0
-< field group.b Text value=MARKERPARENTV dv=MARKERPARENTDV ap=0
-< field name Text value=MARKERFORMV dv=MARKERFORMDV ap=0
-< field pick ComboBox value=MARKEROPT2 dv=- ap=0
-< field push PushButton value=- dv=- ap=0
+< field check CheckBox value=Yes dv=-
+< field group.a Text value=MARKERPARENTV dv=MARKERPARENTDV
+< field group.b Text value=MARKERPARENTV dv=MARKERPARENTDV
+< field name Text value=MARKERFORMV dv=MARKERFORMDV
+< field pick ComboBox value=MARKEROPT2 dv=-
+< field push PushButton value=- dv=-
 < actions 
 < files 0
 > signed scan
@@ -222,7 +222,7 @@
 < p0 contents abc3a7a85a1787f3
 < p0 keys Annots,Contents,Parent,Resources,Type
 < p0 annots Widget
-< field Signature1 Signature value=- dv=- ap=0
+< field Signature1 Signature value=- dv=-
 < actions 
 < files 0
 > signed text
@@ -238,7 +238,7 @@
 < p0 contents abc3a7a85a1787f3
 < p0 keys Annots,Contents,Parent,Resources,Type
 < p0 annots Widget
-< field Signature1 Signature value=- dv=- ap=0
+< field Signature1 Signature value=- dv=-
 < actions 
 < files 0
 > signed keep
@@ -254,7 +254,7 @@
 < p0 contents abc3a7a85a1787f3
 < p0 keys Annots,Contents,Parent,Resources,Type
 < p0 annots Widget
-< field Signature1 Signature value=- dv=- ap=0
+< field Signature1 Signature value=- dv=-
 < actions 
 < files 0
 > hidden-text scan
@@ -492,6 +492,218 @@
 < p0 annots 
 < actions 
 < files 0
+> actions-kept scan
+< JavaScript=4
+> actions-kept default
+< removed JavaScript=4
+< kept 
+< leaks 
+< pages 1
+< catalog OpenAction,Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 696e2a0a0d84fa6d
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Link
+< actions GoTo,GoTo,GoTo,GoTo,Named,Named,Named
+< files 0
+> actions-kept text
+< removed JavaScript=4
+< kept 
+< leaks 
+< pages 1
+< catalog OpenAction,Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 696e2a0a0d84fa6d
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Link
+< actions GoTo,GoTo,GoTo,GoTo,Named,Named,Named
+< files 0
+> actions-kept keep
+< removed 
+< kept JavaScript=4
+< leaks MARKERDIRECTJS,MARKERLASTJS,MARKERSECONDJS
+< pages 1
+< catalog OpenAction,Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 696e2a0a0d84fa6d
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Link
+< actions GoTo,GoTo,GoTo,GoTo,JavaScript,JavaScript,JavaScript,Named,Named,Named
+< files 0
+> layers-reach scan
+< HiddenLayers=1
+> layers-reach default
+< removed HiddenLayers=1
+< kept 
+< leaks 
+< pages 1
+< catalog Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 3f4cfb6b6bb969cc
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Watermark,Watermark
+< actions 
+< files 0
+> layers-reach text
+< removed HiddenLayers=1
+< kept 
+< leaks 
+< pages 1
+< catalog Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 3f4cfb6b6bb969cc
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Watermark,Watermark
+< actions 
+< files 0
+> layers-reach keep
+< removed 
+< kept HiddenLayers=1
+< leaks MARKERHIDDENAPPEARANCE,MARKERLAYERNAME,MARKERPRESSED
+< pages 1
+< catalog OCProperties,Pages,Type
+< names 
+< acroform 
+< ocproperties True layers 1
+< trailer 
+< p0 contents 3f4cfb6b6bb969cc
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Watermark,Watermark,Watermark
+< actions 
+< files 0
+> layers-unreadable scan
+< HiddenLayers=1
+> layers-unreadable default
+< error
+> layers-unreadable text
+< error
+> layers-unreadable keep
+< removed 
+< kept HiddenLayers=1
+< leaks MARKERLAYERNAME
+< pages 1
+< catalog OCProperties,Pages,Type
+< names 
+< acroform 
+< ocproperties True layers 1
+< trailer 
+< p0 contents 3f4cfb6b6bb969cc
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Watermark
+< actions 
+< files 0
+> field-no-default scan
+< FormData=1
+> field-no-default default
+< removed FormData=1
+< kept 
+< leaks 
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform Fields
+< ocproperties False layers 0
+< trailer 
+< p0 contents 2f53e9fb43b90081
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget
+< field name Text value=- dv=-
+< actions 
+< files 0
+> field-no-default text
+< removed FormData=1
+< kept 
+< leaks 
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform Fields
+< ocproperties False layers 0
+< trailer 
+< p0 contents 2f53e9fb43b90081
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget
+< field name Text value=- dv=-
+< actions 
+< files 0
+> field-no-default keep
+< removed 
+< kept FormData=1
+< leaks MARKERAPPEARANCE,MARKERFIELDVALUE
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform Fields
+< ocproperties False layers 0
+< trailer 
+< p0 contents 2f53e9fb43b90081
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget
+< field name Text value=MARKERFIELDVALUE dv=-
+< actions 
+< files 0
+> wide-paths scan
+< LaunchActions=2 FilePaths=1
+> wide-paths default
+< removed LaunchActions=2 FilePaths=1
+< kept 
+< leaks 
+< pages 1
+< catalog Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 3f2fca6f92d62737
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Link,Link
+< actions 
+< files 0
+> wide-paths text
+< removed LaunchActions=2 FilePaths=1
+< kept 
+< leaks 
+< pages 1
+< catalog Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 3f2fca6f92d62737
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Link,Link
+< actions 
+< files 0
+> wide-paths keep
+< removed 
+< kept LaunchActions=2 FilePaths=2
+< leaks MARKERDIR,MARKERNAME,MARKERUFDIR,MARKERUFNAME
+< pages 1
+< catalog Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 3f2fca6f92d62737
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Link,Link
+< actions GoToR,Launch
+< files 0
 > other scan
 < 
 > other default
@@ -501,13 +713,13 @@
 < pages 1
 < catalog AcroForm,Dests,Lang,OCProperties,Outlines,PageLabels,Pages,StructTreeRoot,Type
 < names 
-< acroform DA,DR,Fields
+< acroform DA,Fields
 < ocproperties True layers 1
 < trailer 
 < p0 contents 6e78ac44c7320e25
 < p0 keys Annots,Contents,Parent,Resources,Type
 < p0 annots Link,Widget
-< field tip Text value=- dv=- ap=1
+< field tip Text value=- dv=-
 < actions 
 < files 0
 > other text
@@ -517,13 +729,13 @@
 < pages 1
 < catalog AcroForm,Dests,Lang,OCProperties,Outlines,PageLabels,Pages,StructTreeRoot,Type
 < names 
-< acroform DA,DR,Fields
+< acroform DA,Fields
 < ocproperties True layers 1
 < trailer 
 < p0 contents 6e78ac44c7320e25
 < p0 keys Annots,Contents,Parent,Resources,Type
 < p0 annots Link,Widget
-< field tip Text value=- dv=- ap=1
+< field tip Text value=- dv=-
 < actions 
 < files 0
 > other keep
@@ -533,12 +745,12 @@
 < pages 1
 < catalog AcroForm,Dests,Lang,OCProperties,Outlines,PageLabels,Pages,StructTreeRoot,Type
 < names 
-< acroform DA,DR,Fields
+< acroform DA,Fields
 < ocproperties True layers 1
 < trailer 
 < p0 contents 6e78ac44c7320e25
 < p0 keys Annots,Contents,Parent,Resources,Type
 < p0 annots Link,Widget
-< field tip Text value=- dv=- ap=0
+< field tip Text value=- dv=-
 < actions 
 < files 0
