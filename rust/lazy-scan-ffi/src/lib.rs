@@ -12,6 +12,8 @@ use lazy_scan_model::OrtModel;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
+mod flatbed;
+
 uniffi::setup_scaffolding!();
 
 /// Every call can fail, even the ones that only compute: Swift turns a panic into an error only for a function that declares
