@@ -86,8 +86,12 @@ jobs:
         run: ls -l target/${{ matrix.target }}/release/lazy_link_ffi.dll | awk '{print "${{ matrix.target }} dll", $5}' | tee -a "$GITHUB_STEP_SUMMARY"
 
   apple:
-    runs-on: macos-latest
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
+      - name: Select Xcode 27.2
+        run: xcodebuild -version
       - uses: actions/checkout@v7
       - name: Build environment
         shell: bash
@@ -287,8 +291,12 @@ jobs:
           script: cargo ndk -t x86_64 -P 26 test --locked --release -p lazy-scan --features ort --config "target.x86_64-linux-android.runner=['bash','${{ github.workspace }}/rust/scripts/run-android.sh']" -- --nocapture
 
   scan-ios:
-    runs-on: macos-latest
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
+      - name: Select Xcode 27.2
+        run: xcodebuild -version
       - uses: actions/checkout@v7
       - name: Build environment
         shell: bash
