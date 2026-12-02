@@ -131,21 +131,33 @@ impl CornerModel for OrtModel {
         let first = self.run_once(input);
         #[cfg(feature = "ort-linked")]
         if first.is_err() {
-            // Core ML did not run it: the CPU does from now on.
-            let fallback = self
-                .cpu_fallback
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .take();
-            if let Some(fallback) = fallback {
-                let onnx = (fallback.reload)()?;
-                let cpu = Self::session(&fallback.environment, &onnx, fallback.threads, false)?;
-                *self.session.lock().unwrap_or_else(|e| e.into_inner()) = cpu;
+            // Core ML did not run it: the CPU does from now on. A failure to make the CPU's session leaves the spare where it was.
+            let took = take_over(&self.cpu_fallback, |spare| {
+                let onnx = (spare.reload)()?;
+                Self::session(&spare.environment, &onnx, spare.threads, false)
+            });
+            if let Some(cpu) = took {
+                *self.session.lock().unwrap_or_else(|e| e.into_inner()) = cpu?;
                 return self.run_once(input);
             }
         }
         first
     }
+}
+
+/// Takes what a takeover needs out of `slot` and runs `build` on it. A build that fails puts it back, so one failed attempt does not
+/// end the takeover for the rest of the process. `None` when the takeover has been done already or was never needed.
+#[cfg_attr(not(feature = "ort-linked"), allow(dead_code))]
+fn take_over<S, T>(
+    slot: &Mutex<Option<S>>,
+    build: impl FnOnce(&S) -> Result<T, ModelError>,
+) -> Option<Result<T, ModelError>> {
+    let spare = slot.lock().unwrap_or_else(|e| e.into_inner()).take()?;
+    let made = build(&spare);
+    if made.is_err() {
+        *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(spare);
+    }
+    Some(made)
 }
 
 impl OrtModel {
@@ -176,5 +188,31 @@ impl OrtModel {
             .map_err(run)?;
         let shape: Vec<usize> = shape.iter().map(|&d| d as usize).collect();
         heatmaps(data.to_vec(), &shape)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn a_takeover_that_fails_once_is_tried_again_and_then_done_once() {
+        let slot = Mutex::new(Some(AtomicUsize::new(0)));
+        let build = |spare: &AtomicUsize| {
+            if spare.fetch_add(1, Ordering::SeqCst) == 0 {
+                Err(ModelError::Load("the bytes could not be read".into()))
+            } else {
+                Ok(7)
+            }
+        };
+        assert!(matches!(
+            take_over(&slot, build),
+            Some(Err(ModelError::Load(_)))
+        ));
+        assert!(slot.lock().unwrap().is_some());
+        assert!(matches!(take_over(&slot, build), Some(Ok(7))));
+        assert!(slot.lock().unwrap().is_none());
+        assert!(take_over(&slot, build).is_none());
     }
 }
