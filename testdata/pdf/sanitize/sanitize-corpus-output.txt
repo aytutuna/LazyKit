@@ -1,0 +1,544 @@
+> dirty scan
+< JavaScript=5 LaunchActions=1 EmbeddedFiles=2 Comments=2 FormData=1 Metadata=2 PieceInfo=1 Thumbnails=1 PreviousVersions=1 SearchIndexes=2 ExternalLinks=2 FilePaths=1
+> dirty default
+< removed JavaScript=5 LaunchActions=1 EmbeddedFiles=2 Comments=2 FormData=1 Metadata=2 PieceInfo=1 Thumbnails=1 PreviousVersions=1 SearchIndexes=2 ExternalLinks=2 FilePaths=1
+< kept 
+< leaks MARKERALT
+< pages 1
+< catalog AcroForm,Names,Pages,Type
+< names 
+< acroform DA,DR,Fields
+< ocproperties False layers 0
+< trailer 
+< p0 contents 6ceb3fb55dfee2f8
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Link,Link,Widget
+< field name Text value=- dv=- ap=1
+< actions 
+< files 0
+> dirty text
+< removed JavaScript=5 LaunchActions=1 EmbeddedFiles=2 Comments=2 FormData=1 Metadata=2 PieceInfo=1 Thumbnails=1 PreviousVersions=1 SearchIndexes=2 ExternalLinks=2 FilePaths=1
+< kept 
+< leaks MARKERALT
+< pages 1
+< catalog AcroForm,Names,Pages,Type
+< names 
+< acroform DA,DR,Fields
+< ocproperties False layers 0
+< trailer 
+< p0 contents 6ceb3fb55dfee2f8
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Link,Link,Widget
+< field name Text value=- dv=- ap=1
+< actions 
+< files 0
+> dirty keep
+< removed PreviousVersions=1
+< kept JavaScript=5 LaunchActions=1 EmbeddedFiles=2 Comments=2 FormData=1 Metadata=2 PieceInfo=1 Thumbnails=1 SearchIndexes=2 ExternalLinks=2 FilePaths=1
+< leaks MARKERALT,MARKERATTACH,MARKERAUTHOR,MARKERBASE,MARKERFORM,MARKERHL,MARKERJS1,MARKERJS2,MARKERJS3,MARKERJS4,MARKERLAUNCH,MARKERNOTE,MARKERPATH,MARKERPIECE,MARKERSPIDER,MARKERTHUMB,MARKERTITLE,MARKERURL,MARKERXMP
+< pages 1
+< catalog AA,AF,AcroForm,Metadata,Names,OpenAction,Pages,PieceInfo,SpiderInfo,Type,URI
+< names EmbeddedFiles,IDS,JavaScript
+< acroform DA,DR,Fields
+< ocproperties False layers 0
+< trailer Info
+< p0 contents 6ceb3fb55dfee2f8
+< p0 keys AA,Annots,Contents,Parent,Resources,Thumb,Type
+< p0 annots Text,Highlight,Link,Link,FileAttachment,Widget
+< field name Text value=MARKERFORM dv=- ap=0
+< actions JavaScript,JavaScript,JavaScript,JavaScript,Launch,URI
+< files 1
+> actions scan
+< JavaScript=13 LaunchActions=5 ExternalLinks=5
+> actions default
+< removed JavaScript=13 LaunchActions=5 ExternalLinks=5
+< kept 
+< leaks 
+< pages 1
+< catalog AcroForm,Names,OpenAction,Pages,Type
+< names 
+< acroform Fields
+< ocproperties False layers 0
+< trailer 
+< p0 contents 15870c9e8a1b833b
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Link,Link,Link,Link
+< actions GoTo,GoTo,GoTo,GoTo,Named,Named
+< files 0
+> actions text
+< removed JavaScript=13 LaunchActions=5 ExternalLinks=5
+< kept 
+< leaks 
+< pages 1
+< catalog AcroForm,Names,OpenAction,Pages,Type
+< names 
+< acroform Fields
+< ocproperties False layers 0
+< trailer 
+< p0 contents 15870c9e8a1b833b
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Link,Link,Link,Link
+< actions GoTo,GoTo,GoTo,GoTo,Named,Named
+< files 0
+> actions keep
+< removed 
+< kept JavaScript=15 LaunchActions=5 ExternalLinks=5
+< leaks MARKERBASE,MARKERJS1,MARKERJS2,MARKERJS3,MARKERJS4,MARKERJS5,MARKERJS6,MARKERJS7,MARKERJS8,MARKERJS9,MARKERLAUNCH1,MARKERSUBMIT,MARKERURL1,MARKERURL2,MARKERXFA
+< pages 1
+< catalog AA,AcroForm,Names,OpenAction,Pages,Type,URI
+< names JavaScript,Templates
+< acroform Fields,XFA
+< ocproperties False layers 0
+< trailer 
+< p0 contents 15870c9e8a1b833b
+< p0 keys AA,Annots,Contents,Parent,Resources,Type
+< p0 annots Link,Link,Link,Link
+< actions GoTo,GoTo,GoTo,GoTo,JavaScript,JavaScript,JavaScript,JavaScript,JavaScript,JavaScript,JavaScript,JavaScript,Launch,Named,Named,Rendition,SubmitForm,URI,URI
+< files 0
+> layers scan
+< HiddenLayers=1 Comments=1
+> layers default
+< removed HiddenLayers=1 Comments=1
+< kept 
+< leaks 
+< pages 1
+< catalog OCProperties,Pages,Type
+< names 
+< acroform 
+< ocproperties True layers 1
+< trailer 
+< p0 contents d78b31a82eb804fa
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< actions 
+< files 0
+> layers text
+< removed HiddenLayers=1 Comments=1
+< kept 
+< leaks 
+< pages 1
+< catalog OCProperties,Pages,Type
+< names 
+< acroform 
+< ocproperties True layers 1
+< trailer 
+< p0 contents d78b31a82eb804fa
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< actions 
+< files 0
+> layers keep
+< removed 
+< kept HiddenLayers=1 Comments=2
+< leaks MARKERHIDDENFORM,MARKERHIDDENMEMBER,MARKERHIDDENNOTE,MARKERHIDDENTEXT,MARKERINSIDEHIDDEN,MARKERLAYER
+< pages 1
+< catalog OCProperties,Pages,Type
+< names 
+< acroform 
+< ocproperties True layers 2
+< trailer 
+< p0 contents 6e358ae7b1affce7
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Stamp,Stamp
+< actions 
+< files 0
+> forms scan
+< FormData=5
+> forms default
+< removed FormData=5
+< kept 
+< leaks MARKERBUTTON,MARKEROPT1,MARKEROPT2
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform DA,DR,Fields
+< ocproperties False layers 0
+< trailer 
+< p0 contents 8bf27466ae3c1a09
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget,Widget,Widget,Widget,Widget,Widget
+< field check CheckBox value=Off dv=- ap=1
+< field group.a Text value= dv=- ap=1
+< field group.b Text value= dv=- ap=1
+< field name Text value=- dv=- ap=1
+< field pick ComboBox value=- dv=- ap=1
+< field push PushButton value=- dv=- ap=0
+< actions 
+< files 0
+> forms text
+< removed FormData=5
+< kept 
+< leaks MARKERBUTTON,MARKEROPT1,MARKEROPT2
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform DA,DR,Fields
+< ocproperties False layers 0
+< trailer 
+< p0 contents 8bf27466ae3c1a09
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget,Widget,Widget,Widget,Widget,Widget
+< field check CheckBox value=Off dv=- ap=1
+< field group.a Text value= dv=- ap=1
+< field group.b Text value= dv=- ap=1
+< field name Text value=- dv=- ap=1
+< field pick ComboBox value=- dv=- ap=1
+< field push PushButton value=- dv=- ap=0
+< actions 
+< files 0
+> forms keep
+< removed 
+< kept FormData=5
+< leaks MARKERBUTTON,MARKERFORMDV,MARKERFORMV,MARKEROPT1,MARKEROPT2,MARKERPARENTDV,MARKERPARENTV
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform DA,DR,Fields
+< ocproperties False layers 0
+< trailer 
+< p0 contents 8bf27466ae3c1a09
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget,Widget,Widget,Widget,Widget,Widget
+< field check CheckBox value=Yes dv=- ap=1
+< field group.a Text value=MARKERPARENTV dv=MARKERPARENTDV ap=0
+< field group.b Text value=MARKERPARENTV dv=MARKERPARENTDV ap=0
+< field name Text value=MARKERFORMV dv=MARKERFORMDV ap=0
+< field pick ComboBox value=MARKEROPT2 dv=- ap=0
+< field push PushButton value=- dv=- ap=0
+< actions 
+< files 0
+> signed scan
+< Signatures=1
+> signed default
+< removed Signatures=1
+< kept 
+< leaks 
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform Fields
+< ocproperties False layers 0
+< trailer 
+< p0 contents abc3a7a85a1787f3
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget
+< field Signature1 Signature value=- dv=- ap=0
+< actions 
+< files 0
+> signed text
+< removed Signatures=1
+< kept 
+< leaks 
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform Fields
+< ocproperties False layers 0
+< trailer 
+< p0 contents abc3a7a85a1787f3
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget
+< field Signature1 Signature value=- dv=- ap=0
+< actions 
+< files 0
+> signed keep
+< removed Signatures=1
+< kept 
+< leaks 
+< pages 1
+< catalog AcroForm,Pages,Type
+< names 
+< acroform Fields
+< ocproperties False layers 0
+< trailer 
+< p0 contents abc3a7a85a1787f3
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Widget
+< field Signature1 Signature value=- dv=- ap=0
+< actions 
+< files 0
+> hidden-text scan
+< HiddenText=5 InvisibleText=6
+> hidden-text default
+< removed 
+< kept HiddenText=5 InvisibleText=6
+< leaks MARKERALPHA,MARKERAWAY,MARKERCOVERED,MARKERMIXED,MARKEROCR,MARKEROCRFIVE,MARKEROCRFOUR,MARKEROCRTHREE,MARKEROCRTWO,MARKERTINY,MARKERWHITE
+< pages 1
+< catalog Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 76dd38110b16dd85
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< actions 
+< files 0
+> hidden-text text
+< removed InvisibleText=5
+< kept HiddenText=5 InvisibleText=1
+< leaks MARKERALPHA,MARKERAWAY,MARKERCOVERED,MARKERMIXED,MARKEROCR,MARKEROCRTWO,MARKERTINY,MARKERWHITE
+< pages 1
+< catalog Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 45a790d5c055dfce
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< actions 
+< files 0
+> hidden-text keep
+< removed 
+< kept HiddenText=5 InvisibleText=6
+< leaks MARKERALPHA,MARKERAWAY,MARKERCOVERED,MARKERMIXED,MARKEROCR,MARKEROCRFIVE,MARKEROCRFOUR,MARKEROCRTHREE,MARKEROCRTWO,MARKERTINY,MARKERWHITE
+< pages 1
+< catalog Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 76dd38110b16dd85
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< actions 
+< files 0
+> attachments scan
+< EmbeddedFiles=3
+> attachments default
+< removed EmbeddedFiles=3
+< kept 
+< leaks 
+< pages 1
+< catalog Names,Pages,StructTreeRoot,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 23a16b526d3ef42f
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< actions 
+< files 0
+> attachments text
+< removed EmbeddedFiles=3
+< kept 
+< leaks 
+< pages 1
+< catalog Names,Pages,StructTreeRoot,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 23a16b526d3ef42f
+< p0 keys Contents,Parent,Resources,Type
+< p0 annots 
+< actions 
+< files 0
+> attachments keep
+< removed 
+< kept EmbeddedFiles=3
+< leaks MARKERATTACHA,MARKERATTACHC,MARKERATTACHN,MARKERATTNOTE
+< pages 1
+< catalog AF,Collection,Names,Pages,StructTreeRoot,Type
+< names EmbeddedFiles
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 23a16b526d3ef42f
+< p0 keys AF,Annots,Contents,Parent,Resources,Type
+< p0 annots FileAttachment
+< actions 
+< files 3
+> comments scan
+< Comments=4
+> comments default
+< removed Comments=4
+< kept 
+< leaks 
+< pages 1
+< catalog Pages,StructTreeRoot,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 36bc4a507c43f8f1
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Link
+< actions 
+< files 0
+> comments text
+< removed Comments=4
+< kept 
+< leaks 
+< pages 1
+< catalog Pages,StructTreeRoot,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 36bc4a507c43f8f1
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Link
+< actions 
+< files 0
+> comments keep
+< removed 
+< kept Comments=4
+< leaks MARKERAUTHOR1,MARKERNOTE1,MARKERNOTE2,MARKERNOTE3,MARKERNOTE4
+< pages 1
+< catalog Pages,StructTreeRoot,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 36bc4a507c43f8f1
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Text,Popup,Highlight,FreeText,Link,Stamp
+< actions 
+< files 0
+> paths scan
+< LaunchActions=2 FilePaths=4
+> paths default
+< removed LaunchActions=2 FilePaths=4
+< kept 
+< leaks MARKERURLSPEC
+< pages 1
+< catalog Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 3fc48fe89a7dbc0c
+< p0 keys Annots,Contents,Extra,Parent,Resources,Type
+< p0 annots Link,Link
+< actions 
+< files 0
+> paths text
+< removed LaunchActions=2 FilePaths=4
+< kept 
+< leaks MARKERURLSPEC
+< pages 1
+< catalog Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 3fc48fe89a7dbc0c
+< p0 keys Annots,Contents,Extra,Parent,Resources,Type
+< p0 annots Link,Link
+< actions 
+< files 0
+> paths keep
+< removed 
+< kept LaunchActions=2 FilePaths=6
+< leaks MARKERDOS,MARKERFILEURL,MARKERLAUNCHPATH,MARKERMAC,MARKERNESTED,MARKEROPI,MARKERPATH1,MARKERPATH2,MARKERUNIX,MARKERURLSPEC,MARKERWIND,MARKERWINF,MARKERWINP
+< pages 1
+< catalog Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 3fc48fe89a7dbc0c
+< p0 keys Annots,Contents,Extra,Parent,Resources,Type
+< p0 annots Link,Link
+< actions GoToR,Launch
+< files 0
+> metadata scan
+< Metadata=6 PieceInfo=3 Thumbnails=1 SearchIndexes=4
+> metadata default
+< removed Metadata=6 PieceInfo=3 Thumbnails=1 SearchIndexes=4
+< kept 
+< leaks MARKERCATPRIV,MARKERFORMPRIV,MARKERPAGEPRIV
+< pages 1
+< catalog Co_Private,Names,Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 31d41f5eb519363b
+< p0 keys ACME_Page,Contents,Parent,Resources,Type
+< p0 annots 
+< actions 
+< files 0
+> metadata text
+< removed Metadata=6 PieceInfo=3 Thumbnails=1 SearchIndexes=4
+< kept 
+< leaks MARKERCATPRIV,MARKERFORMPRIV,MARKERPAGEPRIV
+< pages 1
+< catalog Co_Private,Names,Pages,Type
+< names 
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 31d41f5eb519363b
+< p0 keys ACME_Page,Contents,Parent,Resources,Type
+< p0 annots 
+< actions 
+< files 0
+> metadata keep
+< removed 
+< kept Metadata=6 PieceInfo=3 Thumbnails=1 SearchIndexes=4
+< leaks MARKERCATPIECE,MARKERCATPRIV,MARKERFORMPIECE,MARKERFORMPRIV,MARKERPAGEID,MARKERPAGEPIECE,MARKERPAGEPRIV,MARKERSPIDER,MARKERXMPCATALOG,MARKERXMPFORM,MARKERXMPPAGE
+< pages 1
+< catalog Co_Private,LastModified,Metadata,Names,Pages,PieceInfo,SpiderInfo,Type
+< names IDS,URLS
+< acroform 
+< ocproperties False layers 0
+< trailer 
+< p0 contents 31d41f5eb519363b
+< p0 keys ACME_Page,Contents,ID,LastModified,Metadata,Parent,PieceInfo,Resources,Thumb,Type
+< p0 annots 
+< actions 
+< files 0
+> other scan
+< 
+> other default
+< removed 
+< kept 
+< leaks MARKERACTUAL,MARKERIMAGEALT,MARKERLABEL,MARKERLANG,MARKERLINKCONTENTS,MARKEROUTLINE,MARKERSTRUCTALT,MARKERSTRUCTTITLE,MARKERTOOLTIP,MARKERVISIBLELAYER
+< pages 1
+< catalog AcroForm,Dests,Lang,OCProperties,Outlines,PageLabels,Pages,StructTreeRoot,Type
+< names 
+< acroform DA,DR,Fields
+< ocproperties True layers 1
+< trailer 
+< p0 contents 6e78ac44c7320e25
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Link,Widget
+< field tip Text value=- dv=- ap=1
+< actions 
+< files 0
+> other text
+< removed 
+< kept 
+< leaks MARKERACTUAL,MARKERIMAGEALT,MARKERLABEL,MARKERLANG,MARKERLINKCONTENTS,MARKEROUTLINE,MARKERSTRUCTALT,MARKERSTRUCTTITLE,MARKERTOOLTIP,MARKERVISIBLELAYER
+< pages 1
+< catalog AcroForm,Dests,Lang,OCProperties,Outlines,PageLabels,Pages,StructTreeRoot,Type
+< names 
+< acroform DA,DR,Fields
+< ocproperties True layers 1
+< trailer 
+< p0 contents 6e78ac44c7320e25
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Link,Widget
+< field tip Text value=- dv=- ap=1
+< actions 
+< files 0
+> other keep
+< removed 
+< kept 
+< leaks MARKERACTUAL,MARKERIMAGEALT,MARKERLABEL,MARKERLANG,MARKERLINKCONTENTS,MARKEROUTLINE,MARKERSTRUCTALT,MARKERSTRUCTTITLE,MARKERTOOLTIP,MARKERVISIBLELAYER
+< pages 1
+< catalog AcroForm,Dests,Lang,OCProperties,Outlines,PageLabels,Pages,StructTreeRoot,Type
+< names 
+< acroform DA,DR,Fields
+< ocproperties True layers 1
+< trailer 
+< p0 contents 6e78ac44c7320e25
+< p0 keys Annots,Contents,Parent,Resources,Type
+< p0 annots Link,Widget
+< field tip Text value=- dv=- ap=0
+< actions 
+< files 0
