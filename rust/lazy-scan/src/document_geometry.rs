@@ -590,7 +590,7 @@ pub fn background_luminance(gray: &GrayImage) -> usize {
 
 /// The backdrop's luminance (the ring's median) and how far a pixel must differ from it to stand out: `contrast`, or more on a
 /// textured backdrop (BACKDROP_SPREAD times the ring's median absolute deviation).
-fn backdrop(pixels: &[u8], w: usize, h: usize, dpi: f64, contrast: f64) -> (usize, f64) {
+pub(crate) fn backdrop(pixels: &[u8], w: usize, h: usize, dpi: f64, contrast: f64) -> (usize, f64) {
     let ring = ring_width(w, h, if dpi > 0.0 { dpi } else { ANALYSIS_DPI as f64 });
     let (histogram, count) = ring_histogram(pixels, w, h, ring);
     let median = percentile(&histogram, count, 0.5);

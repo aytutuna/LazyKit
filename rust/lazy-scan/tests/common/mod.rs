@@ -33,3 +33,4 @@ pub mod scenes;
 pub mod pages;
 
 pub mod book;
+pub mod receipts;
