@@ -242,3 +242,32 @@ fn hostile_pictures_and_regions_give_nothing_not_a_panic() {
         let _ = extract_photo(&bed, &r, false);
     }
 }
+
+#[test]
+fn a_merge_says_which_regions_came_through_untouched() {
+    use lazy_scan::photo_detector::{merge_overlapping_origins, sort_row_major_by};
+    let at = |x: f64, y: f64, w: f64, h: f64| PhotoRegion::new(Point::new(x, y), w, h, 0.0);
+    let big = at(500.0, 500.0, 200.0, 300.0);
+    let inside = at(520.0, 480.0, 50.0, 50.0);
+    let far = at(100.0, 100.0, 60.0, 60.0);
+    let merged = merge_overlapping_origins(vec![far, big, inside]);
+    assert_eq!(merged.len(), 2);
+    assert_eq!(merged[0].1, Some(0));
+    // the rectangle around the two is the big one's own, and still counts as made by merging
+    assert_eq!(merged[1].1, None);
+    assert!(
+        (merged[1].0.width - big.width).abs() < 1e-6
+            && (merged[1].0.height - big.height).abs() < 1e-6
+    );
+    let apart = merge_overlapping_origins(vec![far, big]);
+    assert_eq!(
+        apart.iter().map(|m| m.1).collect::<Vec<_>>(),
+        vec![Some(0), Some(1)]
+    );
+    // sorting keeps whatever each region carries
+    let sorted = sort_row_major_by(vec![("b", big), ("a", far)], |t| t.1);
+    assert_eq!(
+        sorted.iter().map(|t| t.0).collect::<Vec<_>>(),
+        vec!["a", "b"]
+    );
+}

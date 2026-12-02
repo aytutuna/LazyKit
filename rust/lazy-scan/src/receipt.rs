@@ -7,7 +7,7 @@ use crate::document_geometry::{
 use crate::geometry::Point;
 use crate::gray_image::{ANALYSIS_DPI, GrayImage};
 use crate::mask_ops::{MaskComponent, connected_components, dilate, erode};
-use crate::photo_detector::{extract_photo, merge_overlapping, sort_row_major};
+use crate::photo_detector::{extract_photo, merge_overlapping_origins, sort_row_major_by};
 use crate::region::{PhotoRegion, convex_hull, min_area_rect};
 use crate::resample::resized;
 use lazy_image::{Gray, Rgba};
@@ -282,26 +282,23 @@ pub fn find_counting_gray(
         .map(|(group, rect, hull)| edges(gray, group, rect, hull, dpi))
         .collect();
 
-    // Two blocks of one receipt (a wide blank gap between them) both find its paper: one region.
-    let merged = merge_overlapping(receipts.iter().map(|r| r.region).collect());
-    let found = sort_row_major(merged)
+    // Two blocks of one receipt (a wide blank gap between them) both find its paper: one region. A region that came through the
+    // merge untouched keeps its own basis, even when a rectangle made by merging happens to equal it.
+    let merged = merge_overlapping_origins(receipts.iter().map(|r| r.region).collect());
+    let found = sort_row_major_by(merged, |(region, _)| *region)
         .into_iter()
-        .map(|region| {
+        .map(|(region, origin)| {
             // A region made by merging two holds paper when either did.
-            let basis = receipts
-                .iter()
-                .find(|r| r.region == region)
-                .map(|r| r.basis)
-                .unwrap_or_else(|| {
-                    if receipts
-                        .iter()
-                        .any(|r| r.basis == ReceiptBasis::Paper && overlaps(&r.region, &region))
-                    {
-                        ReceiptBasis::Paper
-                    } else {
-                        ReceiptBasis::Text
-                    }
-                });
+            let basis = match origin {
+                Some(i) => receipts[i].basis,
+                None if receipts
+                    .iter()
+                    .any(|r| r.basis == ReceiptBasis::Paper && overlaps(&r.region, &region)) =>
+                {
+                    ReceiptBasis::Paper
+                }
+                None => ReceiptBasis::Text,
+            };
             ReceiptRegion { region, basis }
         })
         .collect();

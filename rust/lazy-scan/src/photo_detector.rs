@@ -293,13 +293,26 @@ pub fn refine_region(
 
 /// Any two regions whose intersection is more than 0.6 of the smaller one's area become the smallest rectangle around both.
 pub fn merge_overlapping(input: Vec<PhotoRegion>) -> Vec<PhotoRegion> {
-    let mut regions = input;
+    merge_overlapping_origins(input)
+        .into_iter()
+        .map(|(region, _)| region)
+        .collect()
+}
+
+/// `merge_overlapping`, with each region's place among `input` when it came through unmerged (`None` for a rectangle made around
+/// two or more): the identity the apps' copies read off the objects.
+pub fn merge_overlapping_origins(input: Vec<PhotoRegion>) -> Vec<(PhotoRegion, Option<usize>)> {
+    let mut regions: Vec<(PhotoRegion, Option<usize>)> = input
+        .into_iter()
+        .enumerate()
+        .map(|(i, r)| (r, Some(i)))
+        .collect();
     let mut merged = true;
     while merged && regions.len() > 1 {
         merged = false;
         'outer: for i in 0..regions.len() {
             for j in (i + 1)..regions.len() {
-                let (a, b) = (regions[i], regions[j]);
+                let (a, b) = (regions[i].0, regions[j].0);
                 let smaller = (a.width * a.height).min(b.width * b.height);
                 if smaller <= 0.0 {
                     continue;
@@ -310,7 +323,7 @@ pub fn merge_overlapping(input: Vec<PhotoRegion>) -> Vec<PhotoRegion> {
                 }
                 let mut joint = a.corners().to_vec();
                 joint.extend(b.corners());
-                regions[i] = min_area_rect(&convex_hull(&joint));
+                regions[i] = (min_area_rect(&convex_hull(&joint)), None);
                 regions.remove(j);
                 merged = true;
                 break 'outer;
@@ -322,26 +335,32 @@ pub fn merge_overlapping(input: Vec<PhotoRegion>) -> Vec<PhotoRegion> {
 
 /// Top to bottom, then left to right, in rows grouped with a tolerance of half the mean height.
 pub fn sort_row_major(regions: Vec<PhotoRegion>) -> Vec<PhotoRegion> {
-    if regions.len() <= 1 {
-        return regions;
+    sort_row_major_by(regions, |r| *r)
+}
+
+/// `sort_row_major` for items that carry a region, which stay attached to it.
+pub fn sort_row_major_by<T>(items: Vec<T>, region_of: impl Fn(&T) -> PhotoRegion) -> Vec<T> {
+    if items.len() <= 1 {
+        return items;
     }
-    let mean_height = regions.iter().map(|r| r.height).sum::<f64>() / regions.len() as f64;
+    let mean_height = items.iter().map(|t| region_of(t).height).sum::<f64>() / items.len() as f64;
     let tolerance = (mean_height / 2.0).max(1.0);
-    let mut by_y = regions;
-    by_y.sort_by(|a, b| a.center.y.total_cmp(&b.center.y));
-    let mut rows: Vec<Vec<PhotoRegion>> = Vec::new();
-    let mut current: Vec<PhotoRegion> = Vec::new();
+    let mut by_y = items;
+    by_y.sort_by(|a, b| region_of(a).center.y.total_cmp(&region_of(b).center.y));
+    let mut rows: Vec<Vec<T>> = Vec::new();
+    let mut current: Vec<T> = Vec::new();
     let mut row_y = 0.0;
-    for region in by_y {
-        if current.is_empty() || region.center.y - row_y <= tolerance {
+    for item in by_y {
+        let y = region_of(&item).center.y;
+        if current.is_empty() || y - row_y <= tolerance {
             if current.is_empty() {
-                row_y = region.center.y;
+                row_y = y;
             }
-            current.push(region);
+            current.push(item);
         } else {
             rows.push(std::mem::take(&mut current));
-            current.push(region);
-            row_y = region.center.y;
+            current.push(item);
+            row_y = y;
         }
     }
     if !current.is_empty() {
@@ -349,7 +368,7 @@ pub fn sort_row_major(regions: Vec<PhotoRegion>) -> Vec<PhotoRegion> {
     }
     rows.into_iter()
         .flat_map(|mut row| {
-            row.sort_by(|a, b| a.center.x.total_cmp(&b.center.x));
+            row.sort_by(|a, b| region_of(a).center.x.total_cmp(&region_of(b).center.x));
             row
         })
         .collect()
