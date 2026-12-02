@@ -90,8 +90,6 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
-      - name: Select Xcode 27.2
-        run: xcodebuild -version
       - uses: actions/checkout@v7
       - name: Build environment
         shell: bash
@@ -295,8 +293,6 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
-      - name: Select Xcode 27.2
-        run: xcodebuild -version
       - uses: actions/checkout@v7
       - name: Build environment
         shell: bash
