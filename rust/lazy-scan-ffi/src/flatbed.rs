@@ -130,16 +130,18 @@ impl FlatbedScan {
     }
 
     /// The photos on the glass, top to bottom and left to right, in the scan's pixels.
-    pub fn detect_photo_regions(&self, search: PhotoSearch) -> Vec<ScanRegion> {
+    pub fn detect_photo_regions(&self, search: PhotoSearch) -> Result<Vec<ScanRegion>, ScanError> {
         let options = Options {
             min_photo_side_inches: search.min_photo_side_inches,
             max_photo_count: search.max_photo_count as usize,
             edge_inset_pixels: search.edge_inset_pixels as usize,
         };
-        photo_detector::detect_regions(&self.image, self.dpi, &options)
-            .into_iter()
-            .map(out)
-            .collect()
+        Ok(
+            photo_detector::detect_regions(&self.image, self.dpi, &options)
+                .into_iter()
+                .map(out)
+                .collect(),
+        )
     }
 
     /// One photo cut out of the scan: the box around it, or with `deskew` the rectangle turned upright. `None` when nothing is
@@ -170,11 +172,11 @@ impl FlatbedScan {
     }
 
     /// The sheet lying on the scanner's background, in the scan's pixels, or why none was taken.
-    pub fn find_sheet(&self) -> SheetSearch {
+    pub fn find_sheet(&self) -> Result<SheetSearch, ScanError> {
         let gray = self.analysis();
         let search = document_geometry::find_page(gray);
         let scale = if gray.scale > 0.0 { gray.scale } else { 1.0 };
-        SheetSearch {
+        Ok(SheetSearch {
             sheet: search.page.map(|p| {
                 out(PhotoRegion::new(
                     Point::new(p.center.x / scale, p.center.y / scale),
@@ -196,13 +198,13 @@ impl FlatbedScan {
             fill: search.fill,
             outside_marks: search.outside_marks as u32,
             touches_border: search.touches_border,
-        }
+        })
     }
 
     /// Which way the text on the page runs and how far it is turned.
-    pub fn estimate_text_layout(&self) -> TextLayout {
+    pub fn estimate_text_layout(&self) -> Result<TextLayout, ScanError> {
         let layout = document_geometry::estimate_text_layout(self.analysis());
-        TextLayout {
+        Ok(TextLayout {
             direction: match layout.axis {
                 TextAxis::Unknown => TextDirection::Unknown,
                 TextAxis::Horizontal => TextDirection::Horizontal,
@@ -212,13 +214,19 @@ impl FlatbedScan {
             confidence: layout.confidence,
             ink_points: layout.ink_points as u32,
             is_confident: layout.is_confident(),
-        }
+        })
     }
 
     /// The scan cropped to the sheet and straightened as asked; `None` when the page stays as it is.
-    pub fn correct_page(&self, crop: bool, straighten: bool) -> Option<PageCorrection> {
-        let done = document_geometry::correct(&self.image, self.dpi, crop, straighten)?;
-        Some(PageCorrection {
+    pub fn correct_page(
+        &self,
+        crop: bool,
+        straighten: bool,
+    ) -> Result<Option<PageCorrection>, ScanError> {
+        let Some(done) = document_geometry::correct(&self.image, self.dpi, crop, straighten) else {
+            return Ok(None);
+        };
+        Ok(Some(PageCorrection {
             image: ScanImage {
                 width: done.image.width as u32,
                 height: done.image.height as u32,
@@ -232,7 +240,7 @@ impl FlatbedScan {
                 GeometryBasis::Perspective => CorrectionBasis::Perspective,
             },
             region: out(done.region),
-        })
+        }))
     }
 }
 
@@ -269,7 +277,7 @@ mod tests {
     #[test]
     fn finds_and_cuts_one_photo() {
         let scan = FlatbedScan::new(bed(400, 300, 1), 100).unwrap();
-        let regions = scan.detect_photo_regions(search());
+        let regions = scan.detect_photo_regions(search()).unwrap();
         assert_eq!(regions.len(), 1);
         let cut = scan.extract_photo(regions[0], true).unwrap().unwrap();
         assert!((cut.width as i64 - 200).abs() <= 2 && (cut.height as i64 - 140).abs() <= 2);
@@ -278,7 +286,7 @@ mod tests {
     #[test]
     fn the_sheet_comes_back_in_the_scans_pixels_at_300_dpi() {
         let scan = FlatbedScan::new(bed(1200, 900, 3), 300).unwrap();
-        let sheet = scan.find_sheet();
+        let sheet = scan.find_sheet().unwrap();
         assert_eq!(sheet.rejection, SheetRejection::None);
         let r = sheet.sheet.unwrap();
         assert!(
