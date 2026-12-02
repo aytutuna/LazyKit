@@ -1,0 +1,69 @@
+%PDF-1.4
+1 0 obj
+<</Type /Catalog /Pages 2 0 R /StructTreeRoot 20 0 R>>
+endobj
+2 0 obj
+<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200]>>
+endobj
+3 0 obj
+<</Type /Page /Parent 2 0 R /Contents 4 0 R /Resources <</Font <</F1 8 0 R>> /XObject <</Im0 9 0 R /Fm0 10 0 R>> /Properties <</MC0 11 0 R>>>> >>
+endobj
+4 0 obj
+<< /Length 253>>
+stream
+/Figure <</Alt (MARKERINLINEALT) /MCID 0 /Lang (en)>> BDC BT /F1 12 Tf 10 100 Td (Figure) Tj ET EMC /Span <</ActualText (MARKERINLINEACTUAL) /MCID 1>> BDC BT /F1 12 Tf 10 80 Td (Span) Tj ET EMC /P /MCID 2 BDC q /Fm0 Do Q EMC q 10 0 0 10 0 0 cm /Im0 Do Q
+endstream
+endobj
+8 0 obj
+<</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>
+endobj
+9 0 obj
+<</Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Alt (MARKERIMAGEALT) /Length 1>>
+stream
+H
+endstream
+endobj
+10 0 obj
+<</Type /XObject /Subtype /Form /BBox [0 0 50 50] /Length 66>>
+stream
+/Span <</ActualText (MARKERFORMACTUAL)>> BDC BT (inside) Tj ET EMC
+endstream
+endobj
+11 0 obj
+<</MCID 3 /ActualText (MARKERPROPERTYACTUAL)>>
+endobj
+20 0 obj
+<</Type /StructTreeRoot /K 21 0 R>>
+endobj
+21 0 obj
+<</Type /StructElem /S /Figure /Alt (MARKERSTRUCTALT) /ActualText (MARKERSTRUCTACTUAL) /T (MARKERSTRUCTTITLE) /K 0 /Pg 3 0 R>>
+endobj
+xref
+0 22
+0000000000 65535 f 
+0000000009 00000 n 
+0000000079 00000 n 
+0000000158 00000 n 
+0000000319 00000 n 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000622 00000 n 
+0000000690 00000 n 
+0000000854 00000 n 
+0000001017 00000 n 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000000000 00000 f 
+0000001080 00000 n 
+0000001132 00000 n 
+trailer
+<</Size 22 /Root 1 0 R>>
+startxref
+1275
+%%EOF
