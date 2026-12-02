@@ -16,6 +16,8 @@ licences; the licence files found in each crate's source are copied at the end, 
 pdf.js have their own section. The file is made by tools/notices.py from rust/Cargo.lock and native/pins.toml.
 
 UniFFI (MPL-2.0) is used unmodified; its source is at https://github.com/mozilla/uniffi-rs.
+
+This software is based in part on the work of the Independent JPEG Group.
 """
 
 # What the apps are built for. A crate that no build for these reaches (a dependency of another system, a feature

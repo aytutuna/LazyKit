@@ -1,0 +1,30 @@
+[package]
+name = "lazy-pdf-optimize-fuzz"
+version = "0.0.0"
+edition = "2024"
+license-file = "../../../LICENSE"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+
+[dependencies.lazy-pdf-optimize]
+path = ".."
+
+[dependencies.lazy-pdf-syntax]
+path = "../../lazy-pdf-syntax"
+
+[dependencies.lazy-pdf-fonts]
+path = "../../lazy-pdf-fonts"
+
+[[bin]]
+name = "optimize"
+path = "fuzz_targets/optimize.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

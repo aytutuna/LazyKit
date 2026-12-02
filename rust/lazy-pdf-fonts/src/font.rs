@@ -47,6 +47,8 @@ pub struct FontChar {
 }
 
 pub struct PdfFont {
+    /// The font dictionary this was made from.
+    pub dictionary: Dict,
     /// Type1, MMType1, TrueType, Type3 or Type0.
     pub subtype: String,
     /// /BaseFont as written, with any subset tag.
@@ -171,6 +173,7 @@ impl PdfFont {
         };
         let std14 = Standard14::find(&plain);
         let mut font = PdfFont {
+            dictionary: dictionary.clone(),
             subtype,
             base_font: base,
             name: plain,

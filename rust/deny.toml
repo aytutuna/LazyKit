@@ -18,6 +18,9 @@ allow = [
     "CDLA-Permissive-2.0",
     # UniFFI (the Swift, Kotlin and C# bindings) is MPL-2.0: file-level, so unmodified use only needs its notice and source link
     "MPL-2.0",
+    # jpeg-encoder (the JPEG data the PDF optimizer writes) carries parts derived from the Independent JPEG Group's code;
+    # the IJG terms are BSD-like and its text ships in THIRD-PARTY-NOTICES.txt
+    "IJG",
 ]
 confidence-threshold = 0.9
 
