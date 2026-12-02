@@ -109,12 +109,12 @@ impl BookScan {
     }
 
     /// Where the scan holds the gutter of an open book; `None` when it is not clear.
-    pub fn find_gutter(&self) -> Option<BookGutter> {
-        book_splitter::find_gutter(&self.image, self.dpi).map(Into::into)
+    pub fn find_gutter(&self) -> Result<Option<BookGutter>, ScanError> {
+        Ok(book_splitter::find_gutter(&self.image, self.dpi).map(Into::into))
     }
 
     /// The cut of the spread as `options.cut_at` says: the gutter found, else the middle; the middle; or the last cut by hand.
-    pub fn cut(&self, options: BookOptions) -> BookGutter {
+    pub fn cut(&self, options: BookOptions) -> Result<BookGutter, ScanError> {
         let options = BookSplitOptions {
             rotation_quarter_turns: options.rotation_quarter_turns,
             right_to_left: options.right_to_left,
@@ -126,7 +126,7 @@ impl BookScan {
             },
             last_cut: options.last_cut,
         };
-        book_splitter::cut(&self.image, self.dpi, &options).into()
+        Ok(book_splitter::cut(&self.image, self.dpi, &options).into())
     }
 
     /// The pages of the spread cut at `gutter`, each turned `rotation_quarter_turns` clockwise, in reading order.
@@ -149,22 +149,35 @@ impl BookScan {
 
 /// A cut placed by hand at `fraction` (0 to 1) along the axis of a scan `width` x `height`.
 #[uniffi::export]
-pub fn manual_book_gutter(axis: BookAxis, fraction: f64, width: u32, height: u32) -> BookGutter {
+pub fn manual_book_gutter(
+    axis: BookAxis,
+    fraction: f64,
+    width: u32,
+    height: u32,
+) -> Result<BookGutter, ScanError> {
     let axis = match axis {
         BookAxis::Vertical => GutterAxis::Vertical,
         BookAxis::Horizontal => GutterAxis::Horizontal,
     };
-    book_splitter::manual(axis, fraction, width as usize, height as usize).into()
+    Ok(book_splitter::manual(axis, fraction, width as usize, height as usize).into())
 }
 
 /// Whether the part before the cut (left, or top) comes first once the spread is turned `quarter_turns` clockwise.
 #[uniffi::export]
-pub fn book_first_part_leads(axis: BookAxis, quarter_turns: i32, right_to_left: bool) -> bool {
+pub fn book_first_part_leads(
+    axis: BookAxis,
+    quarter_turns: i32,
+    right_to_left: bool,
+) -> Result<bool, ScanError> {
     let axis = match axis {
         BookAxis::Vertical => GutterAxis::Vertical,
         BookAxis::Horizontal => GutterAxis::Horizontal,
     };
-    book_splitter::first_part_leads(axis, quarter_turns, right_to_left)
+    Ok(book_splitter::first_part_leads(
+        axis,
+        quarter_turns,
+        right_to_left,
+    ))
 }
 
 #[cfg(test)]
@@ -182,14 +195,14 @@ mod tests {
     #[test]
     fn a_blank_scan_is_cut_in_the_middle_and_split_in_two() {
         let scan = BookScan::new(plain(40, 20), 100).unwrap();
-        assert!(scan.find_gutter().is_none());
+        assert!(scan.find_gutter().unwrap().is_none());
         let options = BookOptions {
             rotation_quarter_turns: 0,
             right_to_left: false,
             cut_at: BookCut::Automatic,
             last_cut: None,
         };
-        let gutter = scan.cut(options);
+        let gutter = scan.cut(options).unwrap();
         assert_eq!(
             (gutter.axis, gutter.position, gutter.kind),
             (BookAxis::Vertical, 20, BookGutterKind::Manual)
@@ -207,7 +220,7 @@ mod tests {
             pixels: vec![0; 3],
         };
         assert!(BookScan::new(bad, 100).is_err());
-        let gutter = manual_book_gutter(BookAxis::Vertical, 0.5, 1, 5);
+        let gutter = manual_book_gutter(BookAxis::Vertical, 0.5, 1, 5).unwrap();
         assert!(
             BookScan::new(plain(1, 5), 100)
                 .unwrap()
