@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 mod book;
 mod flatbed;
+mod id_card;
 mod receipt;
 
 uniffi::setup_scaffolding!();
