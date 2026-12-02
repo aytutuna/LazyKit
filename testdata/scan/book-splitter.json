@@ -1,4 +1,5 @@
 {
+  "about": "Lazy Scan's synthetic spreads through its C# BookSplitter (LazyScan b31c82fd). Made by tools/scan-vectors/book; splits are FNV-1a sums of the pages' RGBA bytes.",
   "gray": {
     "shadow": {"find":["Vertical",572.5,0.20252548913479357,"Shadow"],"candidates":[["Vertical",572.5,0.20252548913479357,"Shadow"]],"v":{"len":1100,"bsum":249653.8878921568,"isum":83.34904270986793,"shadow":["Vertical",572.5,0.20252548913479357,"Shadow"],"margin":null},"h":{"len":850,"bsum":193408.97623106057,"isum":79.53697383390228,"shadow":null,"margin":null}},
     "margin": {"find":["Vertical",545,0.11454545454545455,"Margin"],"candidates":[["Vertical",545,0.11454545454545455,"Margin"]],"v":{"len":1100,"bsum":252892.52610294108,"isum":76.61855670103125,"shadow":null,"margin":["Vertical",545,0.11454545454545455,"Margin"]},"h":{"len":850,"bsum":196154.2734659088,"isum":70.59613196814557,"shadow":null,"margin":null}},
