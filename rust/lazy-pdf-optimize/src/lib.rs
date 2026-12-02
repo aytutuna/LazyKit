@@ -40,10 +40,17 @@
 //!   take invisible text out, so a form it cannot read does not stop it. Past 128 direct actions in a row the rest of a chain is dropped.
 //! - Counting hidden text needs an interpreter and is charged to the same budget as the optimizer's, fonts once and
 //!   pages as they are read; past it, hidden text is not counted. Invisible text and layers do not depend on it.
-//! - What stays, as in the reference: hidden text is only reported; text in render mode 3 goes only when asked and not
-//!   from a text object that also shows visible text; second-class private keys, outline titles, named destinations,
-//!   page labels, /Lang, structure /Alt, /ActualText and /T, a picture's /Alt, widget tooltips, the /Contents of a link,
-//!   a push button's caption and a choice field's options, the names of visible layers, and the path of a web address.
+//! - What stays: text in render mode 3 goes only when asked and not from a text object that also shows visible text;
+//!   second-class private keys, named destinations, /Lang, structure /T, the /Contents of a link, a push button's caption
+//!   and the path of a web address always stay.
+//! - Off unless asked, and kept identical to the reference: `hidden_text` replaces a show whose every glyph cannot be seen
+//!   (covered by a later picture, white on blank, fully transparent, too small, off the page or clip) with a kerning
+//!   number that moves the text by as much, so what follows keeps its place; text in render modes 3 and 7, vertical text and
+//!   a show of a form that is hidden in one drawing and not in another stay. `outline_titles` empties each bookmark title and
+//!   keeps the tree. `alt_text` takes /Alt and /ActualText out of every dictionary and out of inline BDC and DP property lists.
+//!   `form_hints` takes /TU out of every field and cuts a choice field's /Opt to the entries its value holds (with /I and /TI,
+//!   or all of /Opt when none is held). `page_labels` drops /PageLabels. `layer_names` calls the layers "Layer 1", "Layer 2" in
+//!   the order of /OCGs and removes the configurations' /Name, /Creator and the labels in /Order.
 //!
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 

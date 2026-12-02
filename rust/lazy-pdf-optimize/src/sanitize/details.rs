@@ -35,7 +35,10 @@ pub fn outline_titles(doc: &mut Document, remove: bool) -> usize {
         if seen.len() > MAX_OUTLINE {
             break;
         }
-        if let Some(Object::String(title)) = doc.lookup(&item.dict, "Title").map(|v| v.into_shared()).as_deref()
+        if let Some(Object::String(title)) = doc
+            .lookup(&item.dict, "Title")
+            .map(|v| v.into_shared())
+            .as_deref()
             && !title.bytes.is_empty()
         {
             count += 1;
@@ -440,4 +443,3 @@ fn labels(items: &[Object], depth: usize) -> (Vec<Object>, usize) {
     }
     (kept, count)
 }
-
