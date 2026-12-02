@@ -462,6 +462,12 @@ mod tests {
         let mut late = vec!["no date".to_string(); MAX_LINES];
         late.push("12/03/2026".to_string());
         assert_eq!(find_date(&late, today, true, false), None);
-        assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
+        // about 8 s unoptimized on a fast PC and over 11 s on CI runners, under 2 s in release
+        let limit = if cfg!(debug_assertions) { 60 } else { 10 };
+        assert!(
+            started.elapsed().as_secs() < limit,
+            "{:?}",
+            started.elapsed()
+        );
     }
 }
