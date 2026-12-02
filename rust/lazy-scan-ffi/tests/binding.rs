@@ -1,8 +1,8 @@
 // The calls the apps make, on pictures drawn here and on the SmartDoc frames of testdata/scan/pages. The model test needs
 // rust/lazy-scan-model/scripts/fetch.sh to have run; it is skipped without the files unless LAZY_SCAN_REQUIRE_MODEL=1, which CI sets.
 use lazy_scan_ffi::{
-    CaptureState, LiveScanner, ModelSource, ScanError, ScanFilter, ScanImage, ScanPoint, ScanQuad,
-    Scanner,
+    CaptureState, ImportAction, ImportReason, LiveScanner, ModelSource, PhotoScan, ScanError,
+    ScanFilter, ScanImage, ScanPoint, ScanQuad, Scanner,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -292,4 +292,26 @@ fn a_source_that_fails_keeps_its_reason_on_every_call() {
     }
     assert!(scanner.ready().is_err());
     assert!(Scanner::new().ready().is_err());
+}
+
+#[test]
+fn a_photo_import_without_a_model_falls_back_to_the_page_search() {
+    let photo = PhotoScan::new(Scanner::new(), image(400, 300, 120)).unwrap();
+    let plan = photo.plan().unwrap();
+    assert!(!plan.by_model);
+    assert!(!plan.model_failed);
+    assert_eq!(plan.action, ImportAction::Review);
+    assert_eq!(plan.reason, ImportReason::NothingFound);
+    assert_eq!(plan.corners.top_left.x, 40.0);
+    assert!(photo.whole_page(Some("CA".into())).unwrap().is_some());
+}
+
+#[test]
+fn a_photo_import_cuts_along_the_corners_it_is_given_at_the_scan_sizes() {
+    let photo = PhotoScan::new(Scanner::new(), image(400, 300, 120)).unwrap();
+    let corners = quad([(20.0, 20.0), (380.0, 20.0), (380.0, 280.0), (20.0, 280.0)]);
+    let page = photo.page(corners, None).unwrap().unwrap();
+    assert!(!page.gray);
+    assert!(page.dpi >= 50);
+    assert!(photo.page(quad([(0.0, 0.0); 4]), None).unwrap().is_none());
 }

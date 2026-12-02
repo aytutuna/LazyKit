@@ -15,6 +15,8 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 mod book;
 mod flatbed;
 mod id_card;
+mod photo_import;
+pub use photo_import::{ImportAction, ImportPlan, ImportReason, PhotoScan};
 mod receipt;
 
 uniffi::setup_scaffolding!();
@@ -229,7 +231,7 @@ fn image(i: Rgba) -> ScanImage {
     }
 }
 
-fn cut_page(page: Page) -> CutPage {
+pub(crate) fn cut_page(page: Page) -> CutPage {
     let gray = matches!(
         page.mode,
         Some(EnhanceMode::Gray | EnhanceMode::BlackAndWhite)
@@ -289,7 +291,7 @@ fn load(
 }
 
 /// The corner model, loaded on first use and not tried again if it fails.
-struct LazyModel {
+pub(crate) struct LazyModel {
     source: Mutex<Option<Arc<dyn ModelSource>>>,
     library: PathBuf,
     threads: usize,
@@ -297,7 +299,7 @@ struct LazyModel {
 }
 
 impl LazyModel {
-    fn get(&self) -> Result<&OrtModel, ScanError> {
+    pub(crate) fn get(&self) -> Result<&OrtModel, ScanError> {
         let loaded = self.loaded.get_or_init(|| {
             let source = locked(&self.source).clone().ok_or("no model source")?;
             let onnx = source.model().map_err(|e| e.to_string())?;
@@ -313,7 +315,7 @@ impl LazyModel {
 /// corner editor's start rectangle, and pages are still cut out along corners the caller gives.
 #[derive(uniffi::Object)]
 pub struct Scanner {
-    model: Option<LazyModel>,
+    pub(crate) model: Option<LazyModel>,
 }
 
 #[uniffi::export]
