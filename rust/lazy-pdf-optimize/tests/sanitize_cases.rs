@@ -419,3 +419,36 @@ fn a_scan_counts_invisible_text_even_when_a_form_cannot_be_read() {
     };
     assert!(sanitize::sanitize(&mut doc, &options).is_err());
 }
+
+#[test]
+fn the_two_refusals_say_what_is_wrong_in_plain_words() {
+    // A form drawn where a name means both.
+    let bytes = two_pages("/Fm0 14 0 R", "/Fm0 14 0 R", "q /Fm0 Do Q", |pdf| {
+        pdf.stream(14, FORM, b"/OC /oc1 BDC BT (SHAREDFORM) Tj ET EMC");
+    });
+    let mut doc = open(bytes);
+    let error = sanitize::sanitize(&mut doc, &Options::default()).unwrap_err();
+    assert!(
+        error
+            .detail
+            .contains("the same name means a hidden layer and where it does not")
+    );
+    assert!(!error.detail.contains("  "));
+    // A form nobody uses that names a hidden layer.
+    let bytes = two_pages("", "", "BT (x) Tj ET", |pdf| {
+        pdf.stream(14, FORM, b"/OC /oc1 BDC BT (LOST) Tj ET EMC");
+        pdf.obj(15, "<</Data 14 0 R>>");
+    });
+    let text = String::from_utf8_lossy(&bytes).replace(
+        "/Type /Catalog",
+        "/PieceInfo <</App 15 0 R>> /Type /Catalog",
+    );
+    let mut doc = open(text.chars().map(|c| c as u8).collect());
+    let error = sanitize::sanitize(&mut doc, &Options::default()).unwrap_err();
+    assert!(
+        error
+            .detail
+            .contains("no page, form or font is known to use")
+    );
+    assert!(!error.detail.contains("  "));
+}

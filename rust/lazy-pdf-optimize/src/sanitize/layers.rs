@@ -98,8 +98,24 @@ fn xobject_hidden(doc: &mut Document, visibility: &LayerVisibility, entry: &Obje
 fn mixed() -> ReadError {
     ReadError::new(
         Problem::Unsupported,
-        "Content with no resources of its own is used where the same name means a hidden layer and where it does not, so it          could not be cut; nothing was removed.",
+        "A form, pattern or glyph procedure with no resources of its own is used where the same name means a hidden layer and where it does not, so its hidden layers could not be cut out; nothing was removed.",
     )
+}
+
+fn no_caller() -> ReadError {
+    ReadError::new(
+        Problem::Unsupported,
+        "A stream with no resources of its own that no page, form or font is known to use names a hidden layer, so its hidden layers could not be cut out; nothing was removed.",
+    )
+}
+
+// What a name that is not plainly hidden or visible stops the run with.
+fn refusal(names: &Names) -> ReadError {
+    if names.contexts.is_empty() {
+        no_caller()
+    } else {
+        mixed()
+    }
 }
 
 // The byte ranges of content that is on a hidden layer: marked content up to its end, and pictures and forms drawn.
@@ -122,7 +138,7 @@ fn hidden_ranges(
                 {
                     match names.verdict(doc, "Properties", name.as_bytes()) {
                         Verdict::Hidden => hidden = true,
-                        Verdict::Mixed => return Err(mixed()),
+                        Verdict::Mixed => return Err(refusal(names)),
                         Verdict::Visible => {}
                     }
                 }
@@ -131,7 +147,7 @@ fn hidden_ranges(
                 if let Some(Object::Name(name)) = op.operands.first() {
                     match names.verdict(doc, "XObject", name.as_bytes()) {
                         Verdict::Hidden => cut.push((op.start, op.end)),
-                        Verdict::Mixed => return Err(mixed()),
+                        Verdict::Mixed => return Err(refusal(names)),
                         Verdict::Visible => {}
                     }
                 }
