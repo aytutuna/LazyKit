@@ -587,7 +587,9 @@ impl Emitter<'_> {
             .get(at)
             .cloned()
             .or_else(|| graph.dicts.get(at).cloned())?;
-        let next = base.get("Next")?.clone();
+        let Some(next) = base.get("Next").cloned() else {
+            return Some(base);
+        };
         let replaced = match &next {
             Object::Dict(_) => self.direct(doc, graph, &next, at, None),
             Object::Array(items) => {
