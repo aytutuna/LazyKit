@@ -303,6 +303,8 @@ mod tests {
     }
 
     #[test]
+    // wasm builds abort on a panic, so catch_unwind cannot see the refusal there.
+    #[cfg_attr(target_family = "wasm", ignore)]
     fn what_the_matcher_does_not_know_is_refused_when_the_pattern_is_read() {
         for bad in [
             r"\d",
