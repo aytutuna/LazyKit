@@ -428,6 +428,92 @@ fn blank(doc: &mut Document, node: &Node, depth: usize) {
     }
 }
 
+// Every field node under /AcroForm /Fields, the kids of fields included, with the place it sits at.
+fn field_tree(doc: &mut Document) -> Vec<Node> {
+    let mut found: Vec<Node> = Vec::new();
+    let Some(form) = catalog(doc).and_then(|c| c.child(doc, "AcroForm")) else {
+        return found;
+    };
+    let mut seen: HashSet<Loc> = HashSet::new();
+    let mut pending: Vec<(Loc, Object, usize)> = Vec::new();
+    if let Some(Object::Array(items)) = doc
+        .lookup(&form.dict, "Fields")
+        .map(|v| v.into_shared())
+        .as_deref()
+    {
+        let base = match form.dict.get("Fields") {
+            Some(Object::Ref(r)) => Loc::object(r.number),
+            _ => form.loc.key("Fields"),
+        };
+        for (i, item) in items.iter().enumerate() {
+            pending.push((base.index(i), item.clone(), 0));
+        }
+    }
+    while let Some((slot, item, depth)) = pending.pop() {
+        if depth > MAX_PARENTS || found.len() >= MAX_ANNOTATIONS {
+            continue;
+        }
+        let (loc, dict) = match &item {
+            Object::Ref(r) => match doc.resolve(&item).map(|v| v.into_shared()).as_deref() {
+                Some(Object::Dict(d)) => (Loc::object(r.number), d.clone()),
+                _ => continue,
+            },
+            Object::Dict(d) => (slot, d.clone()),
+            _ => continue,
+        };
+        if !seen.insert(loc.clone()) {
+            continue;
+        }
+        if let Some(Object::Array(kids)) = doc
+            .lookup(&dict, "Kids")
+            .map(|v| v.into_shared())
+            .as_deref()
+        {
+            let base = match dict.get("Kids") {
+                Some(Object::Ref(r)) => Loc::object(r.number),
+                _ => loc.key("Kids"),
+            };
+            for (i, kid) in kids.iter().enumerate() {
+                pending.push((base.index(i), kid.clone(), depth + 1));
+            }
+        }
+        found.push(Node { loc, dict });
+    }
+    found
+}
+
+// Where a field sits: its own object, or the node of the tree that is the same dictionary.
+fn field_place(field: &lazy_pdf_forms::Field, tree: &[Node]) -> Option<Loc> {
+    match field.number {
+        Some(n) => Some(Loc::object(n)),
+        None => tree
+            .iter()
+            .find(|n| n.dict == field.dict)
+            .map(|n| n.loc.clone()),
+    }
+}
+
+// The places of a field's widgets; a field that is its own widget has its own.
+fn widget_places(field: &lazy_pdf_forms::Field, tree: &[Node]) -> Vec<Loc> {
+    let mut places: Vec<Loc> = field
+        .widgets
+        .iter()
+        .filter_map(|w| match w.number {
+            Some(n) => Some(Loc::object(n)),
+            None => tree
+                .iter()
+                .find(|n| n.dict == w.dict)
+                .map(|n| n.loc.clone()),
+        })
+        .collect();
+    if places.is_empty()
+        && let Some(own) = field_place(field, tree)
+    {
+        places.push(own);
+    }
+    places
+}
+
 pub fn form_data(doc: &mut Document, remove: bool) -> usize {
     let mut form = Form::read(doc);
     let entered: Vec<usize> = form
@@ -445,6 +531,13 @@ pub fn form_data(doc: &mut Document, remove: bool) -> usize {
     if !remove {
         return entered.len();
     }
+    let tree = field_tree(doc);
+    // The default values of every field and widget go, whether they are objects of their own or written inside another.
+    for node in &tree {
+        node.edit(doc, |d| {
+            d.remove("DV");
+        });
+    }
     for field in &form.fields {
         if let Some(n) = field.number {
             remove_from_object(doc, n, &["DV"]);
@@ -454,19 +547,37 @@ pub fn form_data(doc: &mut Document, remove: bool) -> usize {
         }
     }
     form.refresh(doc);
+    // Where each field with a value draws it now, to see whether the reset drew something else.
+    let mut drawn: Vec<(Loc, Option<Object>)> = Vec::new();
+    for &i in &entered {
+        // A button keeps its drawings for every state; the reset only picks one.
+        if matches!(form.fields[i].kind, FieldKind::CheckBox | FieldKind::Radio) {
+            continue;
+        }
+        for loc in widget_places(&form.fields[i], &tree) {
+            let ap = dict_at(doc, &loc).and_then(|d| d.get("AP").cloned());
+            drawn.push((loc, ap));
+        }
+    }
     if form.reset(doc, None).is_err() {
         for &i in &entered {
-            if let Some(n) = form.fields[i].number
-                && let Some(dict) = dict_at(doc, &Loc::object(n))
+            if let Some(loc) = field_place(&form.fields[i], &tree)
+                && let Some(dict) = dict_at(doc, &loc)
             {
-                blank(
-                    doc,
-                    &Node {
-                        loc: Loc::object(n),
-                        dict,
-                    },
-                    0,
-                );
+                blank(doc, &Node { loc, dict }, 0);
+            }
+        }
+    } else {
+        // A field the reset could not redraw (it has no default appearance to draw with) still shows its old value.
+        for (loc, before) in drawn {
+            let Some(now) = dict_at(doc, &loc) else {
+                continue;
+            };
+            if before.is_some() && now.get("AP") == before.as_ref() {
+                Node { loc, dict: now }.edit(doc, |d| {
+                    d.remove("AP");
+                    d.remove("AS");
+                });
             }
         }
     }
@@ -557,7 +668,11 @@ pub fn search_indexes(doc: &mut Document, remove: bool) -> usize {
 
 // A web address is not a path on this machine, but a file: address is one (7.11.5).
 fn is_address(text: &str, declared: bool) -> bool {
-    if text.len() >= 5 && text[..5].eq_ignore_ascii_case("file:") {
+    if text
+        .as_bytes()
+        .get(..5)
+        .is_some_and(|head| head.eq_ignore_ascii_case(b"file:"))
+    {
         return false;
     }
     let colon = text.find(':');
