@@ -74,7 +74,16 @@ pub enum CardColorMode {
     BlackWhite,
 }
 
+/// A size that has room in it: a number above zero on both sides.
 fn size(s: CardSize) -> Result<Size, ScanError> {
+    if !(s.width.is_finite() && s.height.is_finite() && s.width > 0.0 && s.height > 0.0) {
+        return Err(invalid("the size is not a number above zero"));
+    }
+    Ok(Size::new(s.width, s.height))
+}
+
+/// A size of a scan in pixels, which the front-place check may find does not fit and say so.
+fn pixel_size(s: CardSize) -> Result<Size, ScanError> {
     if !(s.width.is_finite() && s.height.is_finite()) {
         return Err(invalid("the size is not a number"));
     }
@@ -128,7 +137,7 @@ fn area(a: CardScanArea) -> Result<ScanArea, ScanError> {
     };
     Ok(ScanArea {
         dpi: a.dpi,
-        pixel_size: size(a.pixel_size)?,
+        pixel_size: pixel_size(a.pixel_size)?,
         selection,
     })
 }
@@ -373,6 +382,25 @@ mod tests {
 
     #[test]
     fn the_sides_are_laid_out_and_composed() {
+        let zero = CardSize {
+            width: 0.0,
+            height: 2.0,
+        };
+        let negative = CardSize {
+            width: 3.0,
+            height: -1.0,
+        };
+        let paper = CardSize {
+            width: 8.5,
+            height: 11.0,
+        };
+        assert!(id_card_place(zero, None, paper).is_err());
+        assert!(id_card_place(paper, Some(negative), paper).is_err());
+        assert!(id_card_place(paper, None, zero).is_err());
+        assert!(pick_id_card(vec![], 300, 0.0, 100.0, None).is_err());
+        assert!(pick_id_card(vec![], 300, 100.0, -5.0, None).is_err());
+        assert!(pick_id_card(vec![], 300, 100.0, 100.0, None).is_ok());
+        assert!(id_card_back_needs_turn(zero, paper).is_err());
         let card = CardSize {
             width: 3.37,
             height: 2.125,
