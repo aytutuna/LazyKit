@@ -18,6 +18,10 @@ ort-linked = ["dep:ort"]
 tract-onnx = { version = "0.23", optional = true }
 ort = { version = "=2.0.0-rc.15", optional = true, default-features = false, features = ["std", "api-24"] }
 
+# the Core ML provider's settings are only compiled in on Apple systems, where the linked route uses them
+[target.'cfg(target_vendor = "apple")'.dependencies]
+ort = { version = "=2.0.0-rc.15", optional = true, default-features = false, features = ["std", "api-24", "coreml"] }
+
 # tract pulls getrandom 0.4, which has no source of randomness in the browser until this feature is on
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 getrandom = { version = "0.4", features = ["wasm_js"] }
