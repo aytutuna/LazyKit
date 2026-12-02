@@ -1,0 +1,43 @@
+{
+  "about": "Lazy Scan's synthetic spreads through its C# BookSplitter (LazyScan b31c82fd). Made by tools/scan-vectors/book; splits are FNV-1a sums of the pages' RGBA bytes.",
+  "gray": {
+    "shadow": {"find":["Vertical",572.5,0.20252548913479357,"Shadow"],"candidates":[["Vertical",572.5,0.20252548913479357,"Shadow"]],"v":{"len":1100,"bsum":249653.8878921568,"isum":83.34904270986793,"shadow":["Vertical",572.5,0.20252548913479357,"Shadow"],"margin":null},"h":{"len":850,"bsum":193408.97623106057,"isum":79.53697383390228,"shadow":null,"margin":null}},
+    "margin": {"find":["Vertical",545,0.11454545454545455,"Margin"],"candidates":[["Vertical",545,0.11454545454545455,"Margin"]],"v":{"len":1100,"bsum":252892.52610294108,"isum":76.61855670103125,"shadow":null,"margin":["Vertical",545,0.11454545454545455,"Margin"]},"h":{"len":850,"bsum":196154.2734659088,"isum":70.59613196814557,"shadow":null,"margin":null}},
+    "blank-facing": {"find":["Vertical",550.5,0.2505791274080018,"Shadow"],"candidates":[["Vertical",550.5,0.2505791274080018,"Shadow"]],"v":{"len":1100,"bsum":259223.51789215716,"isum":40.54491899852713,"shadow":["Vertical",550.5,0.2505791274080018,"Shadow"],"margin":null},"h":{"len":850,"bsum":200212.8466477275,"isum":39.255972696245706,"shadow":null,"margin":null}},
+    "single": {"find":null,"candidates":[],"v":{"len":850,"bsum":194259.40867424253,"isum":63.63139931740607,"shadow":null,"margin":null},"h":{"len":1100,"bsum":250970.6058088235,"isum":108.97201767304918,"shadow":null,"margin":null}},
+    "two-column": {"find":null,"candidates":[],"v":{"len":850,"bsum":194305.36761363628,"isum":63.27645051194532,"shadow":null,"margin":null},"h":{"len":1100,"bsum":251360.82850490187,"isum":106.44035346097264,"shadow":null,"margin":null}},
+    "section-gap": {"find":null,"candidates":[],"v":{"len":850,"bsum":195978.01592803025,"isum":55.999999999999915,"shadow":null,"margin":null},"h":{"len":1100,"bsum":252402.9298774509,"isum":100.18851251840978,"shadow":null,"margin":["Horizontal",544.5,0.09727272727272727,"Margin"]}},
+    "beside-empty": {"find":null,"candidates":[],"v":{"len":1100,"bsum":263122.7675245098,"isum":50.63033873343138,"shadow":null,"margin":null},"h":{"len":850,"bsum":203506.33787878815,"isum":50.88509670079598,"shadow":null,"margin":null}},
+    "folded": {"find":null,"candidates":[],"v":{"len":850,"bsum":193519.2583143937,"isum":63.63253697383383,"shadow":null,"margin":null},"h":{"len":1100,"bsum":250212.1131617647,"isum":108.97201767304918,"shadow":null,"margin":null}},
+    "title0": {"find":null,"candidates":[],"v":{"len":1100,"bsum":259669.90997549,"isum":44.7245949926361,"shadow":null,"margin":null},"h":{"len":850,"bsum":200896.83725378747,"isum":43.130830489192235,"shadow":null,"margin":null}},
+    "title250": {"find":["Vertical",550.5,0.25011192663856435,"Shadow"],"candidates":[["Vertical",550.5,0.25011192663856435,"Shadow"]],"v":{"len":1100,"bsum":258270.6908578429,"isum":44.7245949926361,"shadow":["Vertical",550.5,0.25011192663856435,"Shadow"],"margin":null},"h":{"len":850,"bsum":199545.29496212117,"isum":43.13196814562,"shadow":null,"margin":null}},
+    "clean-blank": {"find":null,"candidates":[],"v":{"len":850,"bsum":208250,"isum":0,"shadow":null,"margin":null},"h":{"len":1100,"bsum":269500,"isum":0,"shadow":null,"margin":null}},
+    "text": {"find":null,"candidates":[],"v":{"len":850,"bsum":198448.49863636345,"isum":44.60978384527883,"shadow":null,"margin":null},"h":{"len":1100,"bsum":255597.3277450977,"isum":81.69072164948466,"shadow":null,"margin":null}},
+    "blank-facing-noshadow": {"find":null,"candidates":[],"v":{"len":1100,"bsum":260622.3458333335,"isum":40.54491899852713,"shadow":null,"margin":null},"h":{"len":850,"bsum":201564.1289204545,"isum":39.255972696245706,"shadow":null,"margin":null}},
+    "blank-both": {"find":null,"candidates":[],"v":{"len":1100,"bsum":268108.6392401962,"isum":0,"shadow":null,"margin":null},"h":{"len":850,"bsum":206898.9909848485,"isum":0,"shadow":null,"margin":null}},
+    "dark-line": {"find":["Vertical",572,0.4166942184629736,"Shadow"],"candidates":[["Vertical",572,0.4166942184629736,"Shadow"]],"v":{"len":1100,"bsum":249407.16142156857,"isum":83.34904270986793,"shadow":["Vertical",572,0.4166942184629736,"Shadow"],"margin":null},"h":{"len":850,"bsum":193170.68229166642,"isum":81.47098976109179,"shadow":null,"margin":null}},
+    "q-shadow": {"find":["Horizontal",572.5,0.20252548913479357,"Shadow"],"candidates":[["Horizontal",572.5,0.20252548913479357,"Shadow"]],"v":{"len":850,"bsum":193408.97623106063,"isum":79.53697383390222,"shadow":null,"margin":null},"h":{"len":1100,"bsum":249653.8878921568,"isum":83.34904270986793,"shadow":["Horizontal",572.5,0.20252548913479357,"Shadow"],"margin":null}},
+    "q-margin": {"find":["Horizontal",545,0.11454545454545455,"Margin"],"candidates":[["Horizontal",545,0.11454545454545455,"Margin"]],"v":{"len":850,"bsum":196154.27346590935,"isum":70.59613196814554,"shadow":null,"margin":null},"h":{"len":1100,"bsum":252892.52610294108,"isum":76.61855670103125,"shadow":null,"margin":["Horizontal",545,0.11454545454545455,"Margin"]}},
+    "q-single": {"find":null,"candidates":[],"v":{"len":1100,"bsum":250970.60580882285,"isum":108.97201767304908,"shadow":null,"margin":null},"h":{"len":850,"bsum":194259.40867424253,"isum":63.63139931740607,"shadow":null,"margin":null}},
+    "q-folded": {"find":null,"candidates":[],"v":{"len":1100,"bsum":250212.11316176417,"isum":108.97201767304908,"shadow":null,"margin":null},"h":{"len":850,"bsum":193519.2583143937,"isum":63.63253697383383,"shadow":null,"margin":null}}
+  },
+  "rgba": {
+    "big": ["Vertical",1718,0.19739159891599492,"Shadow"],
+    "book": ["Vertical",573,0.19739159891599492,"Shadow"],
+    "single": null,
+    "cut_auto": ["Vertical",573,0.19739159891599492,"Shadow"],
+    "cut_single": ["Horizontal",550,1,"Manual"],
+    "cut_last": ["Vertical",330,1,"Manual"],
+    "split_0_0": [[573,850,"a708a174459a97d3"],[527,850,"2d4cf1cfbe94a6fe"]],
+    "split_0_1": [[527,850,"2d4cf1cfbe94a6fe"],[573,850,"a708a174459a97d3"]],
+    "split_1_0": [[850,573,"31f7f3a55cd61beb"],[850,527,"18d195165efbcc36"]],
+    "split_1_1": [[850,573,"31f7f3a55cd61beb"],[850,527,"18d195165efbcc36"]],
+    "split_2_0": [[527,850,"113aaaa4f63da10e"],[573,850,"c4df477994eb5d5b"]],
+    "split_2_1": [[573,850,"c4df477994eb5d5b"],[527,850,"113aaaa4f63da10e"]],
+    "split_3_0": [[850,527,"fa5fae5a66b69846"],[850,573,"48a19be67430d073"]],
+    "split_3_1": [[850,527,"fa5fae5a66b69846"],[850,573,"48a19be67430d073"]],
+    "hsplit_0": [[1100,400,"a284df3d300c897e"],[1100,450,"6407b4476ae2d39b"]],
+    "hsplit_1": [[450,1100,"6f5f65d474e0f3f3"],[400,1100,"9cb08dd5754c5626"]],
+    "hsplit_3": [[400,1100,"e2a7e06460f38d16"],[450,1100,"8f6ca87ce6ee1fd3"]]
+  }
+}

@@ -399,7 +399,7 @@ pub fn plan(
 }
 
 // Catmull-Rom weights for a fractional position t, in the order the apps add them.
-fn catmull_rom(t: f64) -> [f64; 4] {
+pub(crate) fn catmull_rom(t: f64) -> [f64; 4] {
     [
         ((-0.5 * t + 1.0) * t - 0.5) * t,
         (1.5 * t - 2.5) * t * t + 1.0,

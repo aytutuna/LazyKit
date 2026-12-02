@@ -213,3 +213,127 @@ pub fn unshadowed_picture_book_page() -> GrayImage {
 pub fn tint_book_page() -> GrayImage {
     book_page(400, 400, 80, 0xB00C_0022, false, true)
 }
+
+/// An 11 x 8.5 in spread at 100 dpi (1100 x 850 unless given): two pages of text, 33 lines every 0.2 in from y = 90, each page's
+/// text from its outer margin to its inner one (`inner_margin` px either side of the spine at `gutter_x`), with the spine's shadow
+/// when `shadow_depth` is above 0. Either page can be blank.
+#[allow(clippy::too_many_arguments)]
+pub fn spread(
+    gutter_x: i64,
+    inner_margin: i64,
+    outer_margin: i64,
+    shadow_depth: i64,
+    shadow_radius: i64,
+    seed: u32,
+    width: usize,
+    height: usize,
+    blank_left: bool,
+    blank_right: bool,
+) -> GrayImage {
+    let mut c = Canvas::new(width, height, 245, seed);
+    let mut rng = Rng::new(seed ^ 0x5A5A_5A5A);
+    let lines = (height as i64 - 180) / 20;
+    let w = width as i64;
+    if !blank_left {
+        c.text_block(
+            outer_margin,
+            90,
+            gutter_x - inner_margin - outer_margin,
+            lines,
+            20,
+            40,
+            &mut rng,
+        );
+    }
+    if !blank_right {
+        c.text_block(
+            gutter_x + inner_margin,
+            90,
+            w - outer_margin - gutter_x - inner_margin,
+            lines,
+            20,
+            40,
+            &mut rng,
+        );
+    }
+    if shadow_depth > 0 {
+        c.shadow_columns(gutter_x, shadow_radius, shadow_depth);
+    }
+    c.gray()
+}
+
+fn plain_spread(
+    gutter_x: i64,
+    inner: i64,
+    outer: i64,
+    depth: i64,
+    radius: i64,
+    seed: u32,
+    blank_left: bool,
+) -> GrayImage {
+    spread(
+        gutter_x, inner, outer, depth, radius, seed, 1100, 850, blank_left, false,
+    )
+}
+
+pub fn shadow_spread() -> GrayImage {
+    plain_spread(572, 20, 80, 250, 17, 0xB00C_0001, false)
+}
+
+pub fn margin_spread() -> GrayImage {
+    plain_spread(550, 60, 80, 0, 0, 0xB00C_0002, false)
+}
+
+pub fn blank_facing_spread() -> GrayImage {
+    plain_spread(550, 40, 80, 250, 17, 0xB00C_0003, true)
+}
+
+/// A single letter page: 45 lines of text 6.5 in long across the middle.
+pub fn single_page_across() -> GrayImage {
+    let mut c = Canvas::new(850, 1100, 245, 0xB00C_0004);
+    c.text_block(100, 100, 650, 45, 20, 40, &mut Rng::new(0xB00C_0005));
+    c.gray()
+}
+
+pub fn two_column_page() -> GrayImage {
+    let mut c = Canvas::new(850, 1100, 245, 0xB00C_0006);
+    c.text_block(80, 100, 330, 45, 20, 40, &mut Rng::new(0xB00C_0007));
+    c.text_block(440, 100, 330, 45, 20, 40, &mut Rng::new(0xB00C_0008));
+    c.gray()
+}
+
+pub fn section_gap_page() -> GrayImage {
+    let mut c = Canvas::new(850, 1100, 245, 0xB00C_0009);
+    c.text_block(100, 100, 650, 20, 20, 40, &mut Rng::new(0xB00C_000A));
+    c.text_block(100, 600, 650, 22, 20, 40, &mut Rng::new(0xB00C_000B));
+    c.gray()
+}
+
+/// A letter folded in three: `single_page_across` with two creases between its lines.
+pub fn folded_letter() -> GrayImage {
+    let mut c = Canvas::new(850, 1100, 245, 0xB00C_0004);
+    c.text_block(100, 100, 650, 45, 20, 40, &mut Rng::new(0xB00C_0005));
+    c.shadow_rows(354, 10, 120);
+    c.shadow_rows(734, 10, 120);
+    c.gray()
+}
+
+/// A spread whose left page holds a short centred title and whose right page is text, the spine at 550 of 1100.
+pub fn title_facing_text(shadow_depth: i64) -> GrayImage {
+    let mut c = Canvas::new(1100, 850, 245, 0xB00C_000F);
+    let mut rng = Rng::new(0xB00C_0010);
+    c.text_block(150, 250, 250, 6, 20, 40, &mut rng);
+    c.text_block(590, 90, 430, 33, 20, 40, &mut rng);
+    if shadow_depth > 0 {
+        c.shadow_columns(550, 17, shadow_depth);
+    }
+    c.gray()
+}
+
+/// A single page lying on the right half of the glass: its left edge a dark line at x = 420 of 1100.
+pub fn page_beside_empty_glass() -> GrayImage {
+    let mut c = Canvas::new(1100, 850, 250, 0xB00C_000C);
+    c.fill_rect(420, 0, 3, 850, 150);
+    c.text_block(500, 90, 520, 34, 20, 40, &mut Rng::new(0xB00C_000D));
+    c.gray()
+}
