@@ -3,7 +3,7 @@
 
 use crate::{CutPage, LazyModel, ScanError, ScanImage, ScanQuad, Scanner, cut_page, rgba};
 use lazy_image::Rgba;
-use lazy_scan::{Action, Filter, PageSizing, Quad, Reason, corrected_page, plan, whole_photo_page};
+use lazy_scan::{Action, Filter, PageSizing, Quad, Reason, corrected_page, plan};
 use lazy_scan_model::CornerModel;
 use std::sync::Arc;
 
@@ -91,17 +91,6 @@ impl PhotoScan {
         let page = corrected_page(
             &self.photo,
             &quad,
-            Filter::Original,
-            PageSizing::SCAN,
-            region.as_deref(),
-        );
-        Ok(page.map(cut_page))
-    }
-
-    /// The whole photo as the page.
-    pub fn whole_page(&self, region: Option<String>) -> Result<Option<CutPage>, ScanError> {
-        let page = whole_photo_page(
-            &self.photo,
             Filter::Original,
             PageSizing::SCAN,
             region.as_deref(),

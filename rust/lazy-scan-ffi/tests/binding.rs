@@ -303,7 +303,6 @@ fn a_photo_import_without_a_model_falls_back_to_the_page_search() {
     assert_eq!(plan.action, ImportAction::Review);
     assert_eq!(plan.reason, ImportReason::NothingFound);
     assert_eq!(plan.corners.top_left.x, 40.0);
-    assert!(photo.whole_page(Some("CA".into())).unwrap().is_some());
 }
 
 #[test]
