@@ -12,6 +12,7 @@ use lazy_scan_model::OrtModel;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
+mod book;
 mod flatbed;
 
 uniffi::setup_scaffolding!();
