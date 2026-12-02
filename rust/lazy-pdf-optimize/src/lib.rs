@@ -25,12 +25,14 @@
 //! copy without it (signatures and their data, hidden layers, JavaScript and the actions that launch or leave, attached
 //! files, comments, form values, document information and XMP, application data, thumbnails, web capture data, file
 //! paths, earlier versions; invisible text on request). Differences from the reference:
-//! - A field with no default appearance gets none when the form is reset; the reference draws an empty one and adds a
-//!   font to /DR.
-//! - A hidden layer's content is cut where the interpreter finds it. An appearance that is itself on a hidden layer is
-//!   left to the annotation's own /OC, and does not cut an operation of the page.
-//! - Page contents the interpreter reads, and the fonts it needs, are charged to the same budget as the optimizer's; past
-//!   it, hidden text and layers are neither counted nor cut.
+//! - A field with no default appearance gets none when the form is reset, and the appearance it had is removed, so that it
+//!   does not go on showing its value; the reference draws an empty one and adds a font to /DR.
+//! - Hidden layers are cut by parsing every stream that holds content (pages, forms, patterns, glyph procedures,
+//!   appearances in every state) against its own resources, not by what an interpreter reached; a stream that cannot be
+//!   read stops the clean up with an error and nothing is removed, and a scan still counts the layers. An annotation
+//!   whose appearance is on a hidden layer is removed, as one with a hidden /OC is.
+//! - Counting hidden text needs an interpreter and is charged to the same budget as the optimizer's, fonts once and
+//!   pages as they are read; past it, hidden text is not counted. Invisible text and layers do not depend on it.
 //! - What stays, as in the reference: hidden text is only reported; text in render mode 3 goes only when asked and not
 //!   from a text object that also shows visible text; second-class private keys, outline titles, named destinations,
 //!   page labels, /Lang, structure /Alt, /ActualText and /T, a picture's /Alt, widget tooltips, the /Contents of a link,
