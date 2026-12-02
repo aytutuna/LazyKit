@@ -6,6 +6,11 @@ on:
     paths:
       - rust/lazy-pdf-optimize/**
       - rust/lazy-pdf-text/**
+      - rust/lazy-pdf-annots/**
+      - rust/lazy-pdf-forms/**
+      - rust/lazy-pdf-embed/**
+      - rust/lazy-pdf-crypt/**
+      - testdata/pdf/sanitize/**
       - rust/lazy-pdf-fonts/**
       - rust/lazy-pdf-syntax/**
       - rust/lazy-pdf-filters/**
@@ -37,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [optimize]
+        target: [optimize, sanitize]
     env:
       # A short run on every push, a long one every week.
       SECONDS_TO_FUZZ: ${{ github.event_name == 'schedule' && 1500 || 30 }}

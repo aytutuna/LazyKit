@@ -21,6 +21,13 @@ path = "../../lazy-pdf-syntax"
 path = "../../lazy-pdf-fonts"
 
 [[bin]]
+name = "sanitize"
+path = "fuzz_targets/sanitize.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "optimize"
 path = "fuzz_targets/optimize.rs"
 test = false
