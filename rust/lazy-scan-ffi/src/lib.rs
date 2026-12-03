@@ -13,8 +13,15 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 mod book;
+pub use book::BookAxis;
 mod flatbed;
 mod id_card;
+mod page;
+pub use page::{
+    AdjustColor, BlankOptions, BlankReading, BlankSensitivity, EnhanceKind, EnhanceOptions,
+    EnhancedPage, GlareFound, PageAdjustments, PageScan, PatchFound, SeparatorCode, SpineEdge,
+    SpineSoftened, spine_gutter_edge,
+};
 mod photo_import;
 pub use photo_import::{ImportAction, ImportPlan, ImportReason, PhotoScan};
 mod receipt;
