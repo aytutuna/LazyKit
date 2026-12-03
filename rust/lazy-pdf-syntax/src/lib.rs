@@ -9,6 +9,7 @@ mod error;
 mod facts;
 mod filters;
 mod lexer;
+mod linearize;
 mod object;
 mod objects;
 mod pages;
