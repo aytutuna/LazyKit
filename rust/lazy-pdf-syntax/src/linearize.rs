@@ -222,6 +222,9 @@ impl Linearizer<'_> {
                 page_item.push(item);
             }
         }
+        if page_item.is_empty() {
+            return Err(ReadError::damaged("No page of the document has an object."));
+        }
         self.page_item = page_item;
         self.follow();
         if let Some(security) = &self.options.security {
@@ -340,9 +343,9 @@ impl Linearizer<'_> {
                 break;
             };
             let reference = *reference;
-            let node = match self.doc.get(reference.number).as_deref() {
-                Some(Object::Dict(node)) => node.clone(),
-                _ => break,
+            let found = self.doc.get(reference.number);
+            let Some(Object::Dict(node)) = found.as_deref() else {
+                break;
             };
             for key in INHERITED {
                 let Some(value) = node.get(key) else { continue };
@@ -353,11 +356,11 @@ impl Linearizer<'_> {
                 copy.get_or_insert_with(|| dictionary.clone())
                     .insert(key, promoted);
             }
-            if INHERITED.iter().any(|k| node.contains_key(k)) {
-                let mut stripped = match self.made.get(&reference.number).map(|a| &**a) {
-                    Some(Object::Dict(made)) => made.clone(),
-                    _ => node.clone(),
-                };
+            // The node is stripped once for all the pages under it.
+            if !self.made.contains_key(&reference.number)
+                && INHERITED.iter().any(|k| node.contains_key(k))
+            {
+                let mut stripped = node.clone();
                 for key in INHERITED {
                     stripped.remove(key);
                 }
@@ -409,9 +412,9 @@ impl Linearizer<'_> {
         if depth > MAX_DEPTH || !seen.insert(reference.number) {
             return None;
         }
-        let node = match self.doc.get(reference.number).as_deref() {
-            Some(Object::Dict(node)) => node.clone(),
-            _ => return None,
+        let found = self.doc.get(reference.number);
+        let Some(Object::Dict(node)) = found.as_deref() else {
+            return None;
         };
         if self.page_numbers.contains(&reference.number) {
             leaves.push(reference.number);
@@ -424,7 +427,7 @@ impl Linearizer<'_> {
         for kid in kids {
             count += self.tree_node(Some(kid), depth + 1, seen, leaves)?;
         }
-        (self.doc.integer_of(&node, "Count") == Some(count)).then_some(count)
+        (self.doc.integer_of(node, "Count") == Some(count)).then_some(count)
     }
 
     /// One node over all the pages, for a tree that is not clean.
