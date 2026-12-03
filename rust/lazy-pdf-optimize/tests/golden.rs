@@ -1,13 +1,13 @@
 // The optimize golden of the reference engine (testdata/pdf/optimize): one line of input is "<op> <argument>", the output
 // the lines the reference printed. Deflate output differs between implementations, so the optimize lines are counts.
-// The ops that belong to ports not made yet are listed in UNPORTED and checked only for being in the golden.
+// The linearize lines are checked in linearize.rs; here they are only checked for being in the golden.
 
 mod common;
 
 use common::{dirty, golden, open};
 use lazy_pdf_optimize::{JpegCodec, Options, Preset, SpaceKind, audit, optimize, sanitize};
 
-const UNPORTED: [&str; 1] = ["linearize"];
+const ELSEWHERE: [&str; 1] = ["linearize"];
 
 fn expected() -> Vec<(String, Vec<String>)> {
     let mut blocks: Vec<(String, Vec<String>)> = Vec::new();
@@ -81,7 +81,7 @@ fn the_golden_matches() {
     let mut ported = 0;
     for (command, output) in expected() {
         let (op, argument) = command.split_once(' ').unwrap();
-        if UNPORTED.contains(&op) {
+        if ELSEWHERE.contains(&op) {
             continue;
         }
         assert_eq!(run(op, argument), output, "{command}");
@@ -101,7 +101,7 @@ fn every_op_of_the_golden_is_known() {
     assert_eq!(ops.len(), 10);
     for op in ops {
         assert!(
-            UNPORTED.contains(&op) || matches!(op, "audit" | "optimize" | "scan" | "sanitize"),
+            ELSEWHERE.contains(&op) || matches!(op, "audit" | "optimize" | "scan" | "sanitize"),
             "{op}"
         );
     }

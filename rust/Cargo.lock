@@ -1502,6 +1502,7 @@ dependencies = [
  "jpeg-decoder",
  "jpeg-encoder",
  "lazy-pdf-annots",
+ "lazy-pdf-crypt",
  "lazy-pdf-filters",
  "lazy-pdf-fonts",
  "lazy-pdf-forms",

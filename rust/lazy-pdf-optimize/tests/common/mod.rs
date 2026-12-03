@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 
+pub mod linear;
 pub mod pdf;
 
 use std::path::PathBuf;
@@ -90,4 +91,95 @@ pub fn dirty() -> Vec<u8> {
         );
     }
     doc.save_incremental().unwrap()
+}
+
+/// The golden's escaping of bytes: backslash, line ends and tab by name, other control and high bytes as \xNN.
+pub fn escape(bytes: &[u8]) -> String {
+    let mut text = String::new();
+    for &b in bytes {
+        match b {
+            b'\\' => text.push_str("\\\\"),
+            b'\n' => text.push_str("\\n"),
+            b'\r' => text.push_str("\\r"),
+            b'\t' => text.push_str("\\t"),
+            0x20..0x7F => text.push(b as char),
+            _ => text.push_str(&format!("\\x{b:02x}")),
+        }
+    }
+    text
+}
+
+/// A file of `count` pages as the reference's linearizer tests build it: catalog 1 with bookmarks, a page tree 2 whose
+/// resources (4) every page inherits unless it has its own, a shared font 3 and form 6, an info 8, pages from 10, then
+/// their contents, then on odd pages a font of their own. Each page links to the next.
+pub fn linearizer_kit(count: u32) -> Vec<u8> {
+    let mut pdf = TestPdf::new();
+    pdf.obj(
+        1,
+        "<</Type /Catalog /Pages 2 0 R /Outlines 5 0 R /PageMode /UseOutlines>>",
+    );
+    let kids: Vec<String> = (0..count).map(|i| format!("{} 0 R", 10 + i)).collect();
+    pdf.obj(
+        2,
+        &format!(
+            "<</Type /Pages /Kids [{}] /Count {count} /MediaBox [0 0 200 300] /Resources 4 0 R>>",
+            kids.join(" ")
+        ),
+    );
+    pdf.obj(3, "<</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>");
+    pdf.obj(4, "<</Font <</F1 3 0 R>> /XObject <</Fm 6 0 R>>>>");
+    pdf.obj(5, "<</Type /Outlines /First 7 0 R /Last 7 0 R /Count 1>>");
+    pdf.stream(
+        6,
+        "/Type /XObject /Subtype /Form /BBox [0 0 10 10]",
+        b"0 0 5 5 re f",
+    );
+    pdf.obj(
+        7,
+        &format!(
+            "<</Title (First) /Parent 5 0 R /Dest [{} 0 R /Fit]>>",
+            10 + count - 1
+        ),
+    );
+    pdf.obj(8, "<</Title (Linearizer test)>>");
+    for i in 0..count {
+        let own = if i % 2 == 1 {
+            format!(
+                " /Resources <</Font <</F1 3 0 R /F2 {} 0 R>> /XObject <</Fm 6 0 R>>>>",
+                10 + 2 * count + i
+            )
+        } else {
+            String::new()
+        };
+        let link = format!(
+            " /Annots [<</Type /Annot /Subtype /Link /Rect [0 0 20 20] /Dest [{} 0 R /Fit]>>]",
+            10 + (i + 1) % count
+        );
+        pdf.obj(
+            10 + i,
+            &format!(
+                "<</Type /Page /Parent 2 0 R /Contents {} 0 R{own}{link}>>",
+                10 + count + i
+            ),
+        );
+    }
+    for i in 0..count {
+        pdf.stream(
+            10 + count + i,
+            "",
+            format!(
+                "BT /F1 12 Tf 20 100 Td (Page number {}) Tj ET q /Fm Do Q",
+                i + 1
+            )
+            .as_bytes(),
+        );
+        if i % 2 == 1 {
+            pdf.obj(
+                10 + 2 * count + i,
+                "<</Type /Font /Subtype /Type1 /BaseFont /Courier>>",
+            );
+        }
+    }
+    let id: String = (1..=16).map(|b| format!("{b:02X}")).collect();
+    pdf.finish_with(&format!("/Root 1 0 R /Info 8 0 R /ID [<{id}> <{id}>]"))
 }
