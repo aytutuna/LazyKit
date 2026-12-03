@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Prints testdata/scan/adjust.json from Lazy Scan's C# ImagePipeline on drawn pages. It compiles ImagePipeline.cs on its own, so the
+       Rust scanner and the language files need not be built; Settings.cs repeats the three types it takes from
+       Models.cs and RgbaImage.cs. Run: dotnet run -c Release > adjust.json (set LazyScanWindows to the
+       LazyScan\windows folder if it is not beside the LazyKit checkout). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LazyScanWindows Condition="'$(LazyScanWindows)' == ''">$(MSBuildThisFileDirectory)..\..\..\..\LazyScan\windows</LazyScanWindows>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(LazyScanWindows)\LazyScan.Core\ImagePipeline.cs" />
+  </ItemGroup>
+</Project>
