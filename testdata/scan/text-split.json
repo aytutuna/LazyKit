@@ -1,0 +1,40 @@
+{
+  "about": "Lazy Scan's C# TextSplit.Split on drawn pages (LazyScan ab71682a). Made by tools/scan-vectors/textsplit. Pages are recipes the Rust test redraws: shadowed is the enhancer.json page, fixture and marks are the adjust.json pages, island a dark page of 20, 22, 24 with a 9 x 6 block of 235, 230, 215 at (width / 3, height / 2). fnv is FNV-1a 32; mask and background are over the packed mask bytes and the RGBA background.",
+  "pages": {
+    "shadowed": {"spec":{"kind":"shadowed","width":240,"height":320,"stamp":true,"picture":false},"fnv":"4329e79a"},
+    "shadowed-picture": {"spec":{"kind":"shadowed","width":240,"height":320,"stamp":true,"picture":true},"fnv":"fb7836bd"},
+    "shadowed-odd": {"spec":{"kind":"shadowed","width":251,"height":333,"stamp":false,"picture":true},"fnv":"fff1cbb1"},
+    "blank": {"spec":{"kind":"solid","width":100,"height":60,"rgb":[230,226,210]},"fnv":"39a6dc45"},
+    "black": {"spec":{"kind":"solid","width":64,"height":48,"rgb":[20,22,24]},"fnv":"711a4dc5"},
+    "island": {"spec":{"kind":"island","width":300,"height":200},"fnv":"3ec6419d"},
+    "fixture": {"spec":{"kind":"fixture","width":120,"height":90},"fnv":"184ef1b5"},
+    "marks": {"spec":{"kind":"marks","width":150,"height":100},"fnv":"6661c1bd"},
+    "thin": {"spec":{"kind":"fixture","width":700,"height":3},"fnv":"43cdbd3d"},
+    "pixel": {"spec":{"kind":"solid","width":1,"height":1,"rgb":[240,240,240]},"fnv":"90098fe8"}
+  },
+  "cases": [
+    {"page":"shadowed","dpi":300,"width":240,"height":320,"ink":10292,"mask":"4c615d8d","backgroundWidth":80,"backgroundHeight":107,"background":"292b2f00"},
+    {"page":"shadowed","dpi":200,"width":240,"height":320,"ink":10292,"mask":"4c615d8d","backgroundWidth":120,"backgroundHeight":160,"background":"b4287d72"},
+    {"page":"shadowed","dpi":100,"width":240,"height":320,"ink":10292,"mask":"4c615d8d","backgroundWidth":240,"backgroundHeight":320,"background":"64d373d6"},
+    {"page":"shadowed","dpi":600,"width":240,"height":320,"ink":10292,"mask":"4c615d8d","backgroundWidth":40,"backgroundHeight":53,"background":"766208c8"},
+    {"page":"shadowed","dpi":72,"width":240,"height":320,"ink":10292,"mask":"4c615d8d","backgroundWidth":240,"backgroundHeight":320,"background":"64d373d6"},
+    {"page":"shadowed","dpi":1,"width":240,"height":320,"ink":10292,"mask":"4c615d8d","backgroundWidth":240,"backgroundHeight":320,"background":"64d373d6"},
+    {"page":"shadowed-picture","dpi":300,"width":240,"height":320,"ink":17324,"mask":"016313d5","backgroundWidth":80,"backgroundHeight":107,"background":"d7ecd06f"},
+    {"page":"shadowed-picture","dpi":150,"width":240,"height":320,"ink":17324,"mask":"016313d5","backgroundWidth":160,"backgroundHeight":213,"background":"3c5465af"},
+    {"page":"shadowed-odd","dpi":300,"width":251,"height":333,"ink":17052,"mask":"1b8899cd","backgroundWidth":84,"backgroundHeight":111,"background":"5812f74b"},
+    {"page":"shadowed-odd","dpi":137,"width":251,"height":333,"ink":17052,"mask":"1b8899cd","backgroundWidth":183,"backgroundHeight":243,"background":"43394eb7"},
+    {"page":"blank","dpi":200,"width":100,"height":60,"ink":0,"mask":"ffbea0c9","backgroundWidth":50,"backgroundHeight":30,"background":"69c66965"},
+    {"page":"black","dpi":300,"width":64,"height":48,"ink":3072,"mask":"25e26bc5","backgroundWidth":21,"backgroundHeight":16,"background":"fe782785"},
+    {"page":"black","dpi":100,"width":64,"height":48,"ink":3072,"mask":"25e26bc5","backgroundWidth":64,"backgroundHeight":48,"background":"187d0dc5"},
+    {"page":"island","dpi":300,"width":300,"height":200,"ink":59946,"mask":"ee5c1551","backgroundWidth":100,"backgroundHeight":67,"background":"8483fd75"},
+    {"page":"island","dpi":600,"width":300,"height":200,"ink":59946,"mask":"ee5c1551","backgroundWidth":50,"backgroundHeight":33,"background":"f6f8452d"},
+    {"page":"island","dpi":150,"width":300,"height":200,"ink":59946,"mask":"ee5c1551","backgroundWidth":200,"backgroundHeight":133,"background":"bc66bbe5"},
+    {"page":"fixture","dpi":300,"width":120,"height":90,"ink":5766,"mask":"ee47abce","backgroundWidth":40,"backgroundHeight":30,"background":"939ce591"},
+    {"page":"fixture","dpi":90,"width":120,"height":90,"ink":5766,"mask":"ee47abce","backgroundWidth":120,"backgroundHeight":90,"background":"ef8c8b7d"},
+    {"page":"marks","dpi":300,"width":150,"height":100,"ink":894,"mask":"84e65721","backgroundWidth":50,"backgroundHeight":33,"background":"3bf4c9ea"},
+    {"page":"marks","dpi":120,"width":150,"height":100,"ink":894,"mask":"84e65721","backgroundWidth":125,"backgroundHeight":83,"background":"bae9e2ae"},
+    {"page":"thin","dpi":300,"width":700,"height":3,"ink":1124,"mask":"e967c424","backgroundWidth":233,"backgroundHeight":1,"background":"7d0a82b2"},
+    {"page":"thin","dpi":100,"width":700,"height":3,"ink":1124,"mask":"e967c424","backgroundWidth":700,"backgroundHeight":3,"background":"0015c978"},
+    {"page":"pixel","dpi":300,"width":1,"height":1,"ink":0,"mask":"7a0b824e","backgroundWidth":1,"backgroundHeight":1,"background":"90098fe8"}
+  ]
+}
