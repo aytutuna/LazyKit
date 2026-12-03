@@ -22,7 +22,7 @@ const BLACK_PERCENTILE: f64 = 0.005;
 const BILEVEL_SHARE: f64 = 0.78;
 pub const DEFAULT_THRESHOLD: f64 = 0.5;
 const MAX_BLACK_POINT: f64 = 0.5;
-const LEVELS: i32 = 1024;
+pub(crate) const LEVELS: i32 = 1024;
 const SAMPLE_STEP: usize = 2;
 const PHOTO_CLIP: f64 = 0.005;
 const MIN_PHOTO_RANGE: usize = 64;
@@ -119,7 +119,7 @@ fn white_balance(image: &Rgba, gray: &Gray, paper: &BackgroundMap) -> [f64; 3] {
 }
 
 // a value against the paper's background, as a level 0..=LEVELS (at most the paper's own)
-fn level(value: f64, background: f64) -> usize {
+pub(crate) fn level(value: f64, background: f64) -> usize {
     ((value / background).min(1.0) * LEVELS as f64 + 0.5).floor() as usize
 }
 
@@ -136,7 +136,7 @@ fn black_point(gray: &Gray, paper: &BackgroundMap) -> f64 {
 }
 
 // the share of the paper black and white makes black at a setting of 0..=1: BILEVEL_SHARE at the default, none at 0, all at 1
-fn black_share(threshold: f64) -> f64 {
+pub(crate) fn black_share(threshold: f64) -> f64 {
     let t = threshold.clamp(0.0, 1.0);
     if t <= DEFAULT_THRESHOLD {
         return BILEVEL_SHARE * t / DEFAULT_THRESHOLD;

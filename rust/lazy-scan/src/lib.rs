@@ -38,6 +38,7 @@ pub mod region;
 pub mod resample;
 pub mod spine_shadow;
 mod stability;
+pub mod text_split;
 pub mod warp;
 
 pub use background::{BackgroundMap, percentile};
