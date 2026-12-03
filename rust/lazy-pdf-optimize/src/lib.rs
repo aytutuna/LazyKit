@@ -19,7 +19,12 @@
 //!   stream leaves it, as it does for one that does not decode. The reference has no such limit.
 //! - A file opened with a password that leaves its permissions binding is refused (`PermissionDenied`): the plain rewrite
 //!   would lift them. The new file is written open unless `Options::security` gives a handler.
-//! - Not ported: the Grayscale step (no preset uses it) and linearization.
+//! - Grayscale (`Options::grayscale`, no preset uses it) is the reference's step: colour operators and pictures turn gray,
+//!   shadings, spot colours, Lab and patterns stay and are counted (`Note::LeftColor`). JPEG goes through the codec
+//!   as for downsampling; with none, or one that cannot read the picture, the picture stays in colour. A content stream of
+//!   more than 2 million operations is left as it is, and so is all content when the passes over it would read more than the
+//!   run may (the pictures are still converted); the reference has neither limit. Linearization is
+//!   `lazy_pdf_syntax::Document::save_linearized`, not part of this crate.
 //!
 //! [`sanitize`] is "Clean for sharing": [`sanitize::scan`] counts what the file holds and [`sanitize::sanitize`] writes a
 //! copy without it (signatures and their data, hidden layers, JavaScript and the actions that launch or leave, attached
@@ -66,6 +71,7 @@ mod duplicates;
 mod edit;
 mod fonts;
 pub mod graph;
+mod gray;
 mod images;
 mod imaging;
 mod locate;

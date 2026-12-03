@@ -70,6 +70,8 @@ pub struct Options {
     /// leaves them.
     pub bilevel_tolerance: i32,
     pub subset_fonts: bool,
+    /// Turns colour into gray: the colour operators and the pictures. Shadings, spot colours, Lab and patterns stay.
+    pub grayscale: bool,
     /// Encrypts the new file; none writes it open, whatever the source was.
     pub security: Option<Arc<dyn Security>>,
     /// First string of the new /ID.
@@ -92,6 +94,7 @@ impl Default for Options {
             jpeg_quality: 75,
             bilevel_tolerance: -1,
             subset_fonts: false,
+            grayscale: false,
             security: None,
             document_id: None,
         }
@@ -195,6 +198,9 @@ pub enum Note {
     LeftPartialFonts,
     /// Pictures with uses that could not be traced were left at their size.
     LeftPartialImages,
+    /// Colour was left as it was: a shading, a spot colour, Lab, a pattern, a picture that could not be read, or content that
+    /// could not be traced.
+    LeftColor,
 }
 
 #[derive(Debug, Clone)]

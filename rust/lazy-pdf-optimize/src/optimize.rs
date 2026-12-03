@@ -9,6 +9,7 @@ use lazy_pdf_syntax::{Document, Object, ReadError, SaveOptions};
 use crate::budget::Budget;
 use crate::codec::ImageCodec;
 use crate::graph::references;
+use crate::gray::Gray;
 use crate::images::Images;
 use crate::types::{Note, OptimizeResult, Options, SpaceAudit, Step};
 use crate::{audit, duplicates, fonts, resources, streams, strip};
@@ -27,6 +28,7 @@ pub fn plan(doc: &mut Document, options: &Options) -> (SpaceAudit, Vec<Step>) {
     add(options.prune_resources, Step::PruneResources);
     add(options.remove_duplicates, Step::RemoveDuplicates);
     add(options.subset_fonts, Step::SubsetFonts);
+    add(options.grayscale, Step::Grayscale);
     add(options.bilevel_tolerance >= 0, Step::BilevelImages);
     add(options.image_dpi > 0, Step::DownsampleImages);
     add(options.recompress_streams, Step::RecompressStreams);
@@ -74,6 +76,17 @@ pub fn optimize(
             notes.push(Note::LeftPartialFonts);
         }
     }
+    if options.grayscale {
+        let mut gray = Gray::new(&budget, codec, options.jpeg_quality);
+        gray.run(&mut working);
+        results.push((Step::Grayscale, gray.streams + gray.images));
+        if gray.left > 0 {
+            notes.push(Note::LeftColor);
+        }
+        if gray.needs_codec {
+            notes.push(Note::NeedsCodec);
+        }
+    }
     if options.bilevel_tolerance >= 0 || options.image_dpi > 0 {
         let mut images = Images::new(options, codec, &budget);
         images.run(&mut working);
@@ -116,8 +129,11 @@ pub fn optimize(
         }
         results.push((Step::ObjectStreams, usize::from(packed_wins)));
     }
-    // A plain rewrite is the floor, unless the file was asked to be encrypted or given an id.
-    if best.len() > plain.bytes.len() && options.security.is_none() && options.document_id.is_none()
+    // A plain rewrite is the floor, unless the file was asked to change its look or to be encrypted or given an id.
+    if best.len() > plain.bytes.len()
+        && !options.grayscale
+        && options.security.is_none()
+        && options.document_id.is_none()
     {
         best = plain.bytes;
     }

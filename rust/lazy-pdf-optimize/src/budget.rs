@@ -4,7 +4,7 @@
 
 use std::cell::Cell;
 
-use lazy_pdf_syntax::{DEFAULT_MAX_SIZE, Document, Stream};
+use lazy_pdf_syntax::{DEFAULT_MAX_SIZE, Decoded, Document, Stream};
 
 const BASE: usize = 256 << 20;
 const PER_FILE_BYTE: usize = 64;
@@ -51,6 +51,26 @@ impl Budget {
             }
             Err(_) => {
                 // A stream that fails may have run far before it did: charge what its stored size could have grown to.
+                self.spend(
+                    doc.raw_data(stream)
+                        .len()
+                        .saturating_mul(MAX_GROWTH)
+                        .min(limit),
+                );
+                None
+            }
+        }
+    }
+
+    /// A stream decoded as far as its image codec, charged like [`Budget::data`].
+    pub fn data_to_codec(&self, doc: &mut Document, stream: &Stream) -> Option<Decoded> {
+        let limit = self.limit();
+        match doc.stream_data_to_codec(stream, limit) {
+            Ok(decoded) => {
+                self.spend(decoded.data.len());
+                Some(decoded)
+            }
+            Err(_) => {
                 self.spend(
                     doc.raw_data(stream)
                         .len()
