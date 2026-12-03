@@ -84,18 +84,7 @@ impl Document {
     /// A file opened with a password that leaves its permissions binding (the user's, with /P restricting something)
     /// can only be saved with its own handler: changing or removing the encryption is the owner's right.
     pub fn save_rewrite(&mut self, options: &SaveOptions) -> Result<Rewritten, ReadError> {
-        if let Some(own) = &self.security
-            && own.restricts_reader()
-            && !options
-                .security
-                .as_ref()
-                .is_some_and(|new| std::ptr::addr_eq(Arc::as_ptr(new), Arc::as_ptr(own)))
-        {
-            return Err(ReadError::new(
-                Problem::PermissionDenied,
-                "The file restricts its permissions and was not opened with the rights to change its encryption.",
-            ));
-        }
+        self.require_encryption_rights(options)?;
         let mut rewriter = Rewriter {
             document: self,
             options,
@@ -110,6 +99,23 @@ impl Document {
             bytes,
             dropped: rewriter.dropped.len(),
         })
+    }
+
+    /// A file opened with a password that leaves its permissions binding keeps its own handler, or the save is refused.
+    pub(crate) fn require_encryption_rights(&self, options: &SaveOptions) -> Result<(), ReadError> {
+        if let Some(own) = &self.security
+            && own.restricts_reader()
+            && !options
+                .security
+                .as_ref()
+                .is_some_and(|new| std::ptr::addr_eq(Arc::as_ptr(new), Arc::as_ptr(own)))
+        {
+            return Err(ReadError::new(
+                Problem::PermissionDenied,
+                "The file restricts its permissions and was not opened with the rights to change its encryption.",
+            ));
+        }
+        Ok(())
     }
 
     fn build_update(&mut self) -> Result<Vec<u8>, ReadError> {
@@ -450,29 +456,11 @@ impl Rewriter<'_> {
     /// The value with its references renumbered; one to an object that is not there is dropped from a dictionary and
     /// null in an array.
     fn remap(&self, value: &Object) -> Object {
-        match value {
-            Object::Ref(reference) => match self.numbers.get(&reference.number) {
-                Some(n) => Object::reference(*n, 0),
-                None => Object::Null,
-            },
-            Object::Array(items) => Object::Array(items.iter().map(|i| self.remap(i)).collect()),
-            Object::Dict(dict) => Object::Dict(self.remap_dict(dict, false)),
-            other => other.clone(),
-        }
+        remap_value(&self.numbers, value)
     }
 
     fn remap_dict(&self, source: &Dict, stream: bool) -> Dict {
-        let mut copy = Dict::new();
-        for (key, item) in source.live_entries() {
-            if stream && key.is("Length") {
-                continue;
-            }
-            let mapped = self.remap(item);
-            if mapped != Object::Null {
-                copy.add(key.clone(), mapped);
-            }
-        }
-        copy
+        remap_entries(&self.numbers, source, stream)
     }
 
     fn pack(&mut self, members: &[u32]) -> (Dict, Vec<u8>) {
@@ -596,24 +584,8 @@ impl Rewriter<'_> {
         true
     }
 
-    /// The first /ID string, by the order [`SaveOptions`] gives: a kept handler's, a new older-revision handler's,
-    /// the given one, the file's own (which names the document across its versions, ISO 32000-1 14.4.1), one made
-    /// from the content.
     fn first_id(&mut self, written: &[u8], keep: bool) -> Vec<u8> {
-        // The older handlers make their key from the first string, so a kept handler keeps it, and a new one decides.
-        if keep {
-            return self.document.first_id().unwrap_or_default();
-        }
-        if let Some(id) = self.options.security.as_ref().and_then(|s| s.document_id()) {
-            return id.to_vec();
-        }
-        if let Some(id) = &self.options.document_id {
-            return id.clone();
-        }
-        match self.document.first_id() {
-            Some(kept) if !kept.is_empty() => kept,
-            _ => digest16(&[b"first", written]),
-        }
+        first_id_for(self.document, self.options, written, keep)
     }
 
     fn header_version(&mut self) -> String {
@@ -630,49 +602,114 @@ impl Rewriter<'_> {
 
     /// Takes the /Crypt stage out of the stream's filters in `dict`; true when there was one.
     fn drop_crypt(&mut self, stream: &Stream, dict: &mut Dict) -> bool {
-        let filter = self.document.flatten(stream.dict.get("Filter"), 2, true);
-        let parameters = self
-            .document
-            .flatten(stream.dict.get("DecodeParms"), 3, true);
-        let at = match &filter {
-            Some(Object::Name(name)) if name.is("Crypt") => {
-                dict.remove("Filter");
-                dict.remove("DecodeParms");
-                return true;
-            }
-            Some(Object::Array(items)) => items
-                .iter()
-                .position(|i| matches!(i, Object::Name(n) if n.is("Crypt"))),
-            _ => None,
-        };
-        let (Some(at), Some(Object::Array(items))) = (at, filter) else {
-            return false;
-        };
-        let without = |list: Vec<Object>| -> Vec<Object> {
-            list.into_iter()
-                .enumerate()
-                .filter(|(i, _)| *i != at)
-                .map(|(_, item)| item)
-                .collect()
-        };
-        let rest = without(items);
-        dict.remove("DecodeParms");
-        if rest.is_empty() {
+        let numbers = &self.numbers;
+        drop_crypt_filters(self.document, stream, dict, &|v| remap_value(numbers, v))
+    }
+}
+
+/// The value with its references renumbered through `numbers`; one to an object that is not there is dropped from a
+/// dictionary and null in an array.
+fn remap_value(numbers: &HashMap<u32, u32>, value: &Object) -> Object {
+    match value {
+        Object::Ref(reference) => match numbers.get(&reference.number) {
+            Some(n) => Object::reference(*n, 0),
+            None => Object::Null,
+        },
+        Object::Array(items) => {
+            Object::Array(items.iter().map(|i| remap_value(numbers, i)).collect())
+        }
+        Object::Dict(dict) => Object::Dict(remap_entries(numbers, dict, false)),
+        other => other.clone(),
+    }
+}
+
+fn remap_entries(numbers: &HashMap<u32, u32>, source: &Dict, stream: bool) -> Dict {
+    let mut copy = Dict::new();
+    for (key, item) in source.live_entries() {
+        if stream && key.is("Length") {
+            continue;
+        }
+        let mapped = remap_value(numbers, item);
+        if mapped != Object::Null {
+            copy.add(key.clone(), mapped);
+        }
+    }
+    copy
+}
+
+/// The first /ID string, by the order [`SaveOptions`] gives: a kept handler's, a new older-revision handler's, the
+/// given one, the file's own (which names the document across its versions, ISO 32000-1 14.4.1), one made from the
+/// content written.
+pub(crate) fn first_id_for(
+    document: &mut Document,
+    options: &SaveOptions,
+    written: &[u8],
+    keep: bool,
+) -> Vec<u8> {
+    // The older handlers make their key from the first string, so a kept handler keeps it, and a new one decides.
+    if keep {
+        return document.first_id().unwrap_or_default();
+    }
+    if let Some(id) = options.security.as_ref().and_then(|s| s.document_id()) {
+        return id.to_vec();
+    }
+    if let Some(id) = &options.document_id {
+        return id.clone();
+    }
+    match document.first_id() {
+        Some(kept) if !kept.is_empty() => kept,
+        _ => digest16(&[b"first", written]),
+    }
+}
+
+/// Takes the /Crypt stage out of the stream's filters in `dict`, renumbering what is left through `remap`; true when
+/// there was one.
+pub(crate) fn drop_crypt_filters(
+    document: &mut Document,
+    stream: &Stream,
+    dict: &mut Dict,
+    remap: &dyn Fn(&Object) -> Object,
+) -> bool {
+    let filter = document.flatten(stream.dict.get("Filter"), 2, true);
+    let parameters = document.flatten(stream.dict.get("DecodeParms"), 3, true);
+    let at = match &filter {
+        Some(Object::Name(name)) if name.is("Crypt") => {
             dict.remove("Filter");
+            dict.remove("DecodeParms");
             return true;
         }
-        dict.insert("Filter", self.remap(&Object::Array(rest)));
-        let parameters = match parameters {
-            Some(Object::Array(list)) if at < list.len() => Some(Object::Array(without(list))),
-            other => other,
-        };
-        if let Some(parameters) = parameters
-            && parameters != Object::Null
-        {
-            dict.insert("DecodeParms", self.remap(&parameters));
-        }
-        true
+        Some(Object::Array(items)) => items
+            .iter()
+            .position(|i| matches!(i, Object::Name(n) if n.is("Crypt"))),
+        _ => None,
+    };
+    let (Some(at), Some(Object::Array(items))) = (at, filter) else {
+        return false;
+    };
+    let without = |list: Vec<Object>| -> Vec<Object> {
+        list.into_iter()
+            .enumerate()
+            .filter(|(i, _)| *i != at)
+            .map(|(_, item)| item)
+            .collect()
+    };
+    let rest = without(items);
+    dict.remove("DecodeParms");
+    if rest.is_empty() {
+        dict.remove("Filter");
+        return true;
     }
+    dict.insert("Filter", remap(&Object::Array(rest)));
+    let parameters = match parameters {
+        Some(Object::Array(list)) if at < list.len() => Some(Object::Array(without(list))),
+        other => other,
+    };
+    if let Some(parameters) = parameters
+        && parameters != Object::Null
+    {
+        dict.insert("DecodeParms", remap(&parameters));
+    }
+    true
 }
 
 fn is_signature(dict: &Dict) -> bool {
@@ -681,7 +718,7 @@ fn is_signature(dict: &Dict) -> bool {
 }
 
 /// `version`, or `least` when that is newer.
-fn raised(version: &str, least: [u32; 2]) -> String {
+pub(crate) fn raised(version: &str, least: [u32; 2]) -> String {
     let parts: Option<Vec<u32>> = version.split('.').map(|p| p.parse().ok()).collect();
     match parts {
         Some(p) if p.as_slice() >= least.as_slice() => version.to_owned(),
