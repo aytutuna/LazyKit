@@ -1,0 +1,937 @@
+> corpus-images none
+< steps Grayscale=6
+< notes -
+< pages 1
+< p0 contents q 100 0 0 75 10 10 cm /Im0 Do Q q 100 0 0 100 10 100 cm /Im1 Do Q q 50 0 0 50 120 10 cm /Im2 Do Q q 100 0 0 75 10 10 cm /Im3 Do Q q 100 0 0 75 120 100 cm /Im4 Do Q q 50 0 0 50 120 160 cm /Im5 Do Q q 90 0 0 90 0 0 cm /Fm0 Do Q
+< form q 100 0 0 100 0 0 cm /Im0 Do Q
+< image 200x200 bpc16 DeviceGray FlateDecode a10d7fd40ed456f3 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 256x128 bpc8 DeviceGray FlateDecode 5c9156f8d8230902 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 300x300 bpc8 DeviceGray FlateDecode 31c8c809ba3f3cfe keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 300x300 bpc8 DeviceGray FlateDecode c83a2b4a2887376a keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 400x300 bpc8 DeviceGray FlateDecode 8a9fd36b1ec29b41 keys BitsPerComponent,ColorSpace,Filter,Height,SMask,Subtype,Type,Width
+< image 400x300 bpc8 DeviceGray FlateDecode 8a9fd36b1ec29b41 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 400x300 bpc8 DeviceGray FlateDecode 8a9fd36b1ec29b41 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 400x300 bpc8 DeviceGray FlateDecode 8a9fd36b1ec29b41 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 400x300 bpc8 DeviceGray FlateDecode 8fc658f61ed25f2b keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> corpus-images fake
+< steps Grayscale=6
+< notes -
+< decodes 0
+< pages 1
+< p0 contents q 100 0 0 75 10 10 cm /Im0 Do Q q 100 0 0 100 10 100 cm /Im1 Do Q q 50 0 0 50 120 10 cm /Im2 Do Q q 100 0 0 75 10 10 cm /Im3 Do Q q 100 0 0 75 120 100 cm /Im4 Do Q q 50 0 0 50 120 160 cm /Im5 Do Q q 90 0 0 90 0 0 cm /Fm0 Do Q
+< form q 100 0 0 100 0 0 cm /Im0 Do Q
+< image 200x200 bpc16 DeviceGray FlateDecode a10d7fd40ed456f3 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 256x128 bpc8 DeviceGray FlateDecode 5c9156f8d8230902 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 300x300 bpc8 DeviceGray FlateDecode 31c8c809ba3f3cfe keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 300x300 bpc8 DeviceGray FlateDecode c83a2b4a2887376a keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 400x300 bpc8 DeviceGray FlateDecode 8a9fd36b1ec29b41 keys BitsPerComponent,ColorSpace,Filter,Height,SMask,Subtype,Type,Width
+< image 400x300 bpc8 DeviceGray FlateDecode 8a9fd36b1ec29b41 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 400x300 bpc8 DeviceGray FlateDecode 8a9fd36b1ec29b41 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 400x300 bpc8 DeviceGray FlateDecode 8a9fd36b1ec29b41 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 400x300 bpc8 DeviceGray FlateDecode 8fc658f61ed25f2b keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> corpus-font-simple none
+< steps Grayscale=0
+< notes -
+< pages 1
+< p0 contents BT /F1 18 Tf 10 100 Td (Hello World) Tj ET
+> corpus-font-simple fake
+< steps Grayscale=0
+< notes -
+< decodes 0
+< pages 1
+< p0 contents BT /F1 18 Tf 10 100 Td (Hello World) Tj ET
+> corpus-font-unused none
+< steps Grayscale=0
+< notes -
+< pages 1
+< p0 contents BT /F1 18 Tf 10 100 Td (Hello) Tj ET
+> corpus-font-unused fake
+< steps Grayscale=0
+< notes -
+< decodes 0
+< pages 1
+< p0 contents BT /F1 18 Tf 10 100 Td (Hello) Tj ET
+> corpus-font-composite none
+< steps Grayscale=0
+< notes -
+< pages 1
+< p0 contents BT /F1 18 Tf 10 100 Td <000F003B04740474006F> Tj ET
+> corpus-font-composite fake
+< steps Grayscale=0
+< notes -
+< decodes 0
+< pages 1
+< p0 contents BT /F1 18 Tf 10 100 Td <000F003B04740474006F> Tj ET
+> corpus-font-form-dr none
+< steps Grayscale=0
+< notes -
+< pages 1
+< p0 contents BT /F1 18 Tf 10 100 Td (Hello) Tj ET
+> corpus-font-form-dr fake
+< steps Grayscale=0
+< notes -
+< decodes 0
+< pages 1
+< p0 contents BT /F1 18 Tf 10 100 Td (Hello) Tj ET
+> corpus-streams none
+< steps Grayscale=0
+< notes -
+< pages 1
+< p0 contents BT /F1 12 Tf 10 100 Td (Visible) Tj ET
+> corpus-streams fake
+< steps Grayscale=0
+< notes -
+< decodes 0
+< pages 1
+< p0 contents BT /F1 12 Tf 10 100 Td (Visible) Tj ET
+> corpus-resources none
+< steps Grayscale=0
+< notes -
+< pages 1
+< p0 contents BT /F1 12 Tf 10 100 Td (Used) Tj ET /GS1 gs /Cs1 cs 1 g /Im1 Do
+< image 2x2 bpc8 DeviceGray FlateDecode 9f64a747e1b97f13 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> corpus-resources fake
+< steps Grayscale=0
+< notes -
+< decodes 0
+< pages 1
+< p0 contents BT /F1 12 Tf 10 100 Td (Used) Tj ET /GS1 gs /Cs1 cs 1 g /Im1 Do
+< image 2x2 bpc8 DeviceGray FlateDecode 9f64a747e1b97f13 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> corpus-duplicates none
+< steps Grayscale=0
+< notes -
+< pages 1
+< p0 contents BT /F1 12 Tf 10 100 Td (A) Tj /F2 12 Tf (B) Tj ET q 20 0 0 20 0 0 cm /Im1 Do /Im2 Do Q
+< image 2x2 bpc8 DeviceGray FlateDecode 63d987d1c6d69751 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 2x2 bpc8 DeviceGray FlateDecode 63d987d1c6d69751 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> corpus-duplicates fake
+< steps Grayscale=0
+< notes -
+< decodes 0
+< pages 1
+< p0 contents BT /F1 12 Tf 10 100 Td (A) Tj /F2 12 Tf (B) Tj ET q 20 0 0 20 0 0 cm /Im1 Do /Im2 Do Q
+< image 2x2 bpc8 DeviceGray FlateDecode 63d987d1c6d69751 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 2x2 bpc8 DeviceGray FlateDecode 63d987d1c6d69751 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> corpus-strip none
+< steps Grayscale=0
+< notes -
+< pages 1
+< p0 contents BT /F1 12 Tf 10 100 Td (Strip) Tj ET q 20 0 0 20 0 0 cm /Im1 Do Q
+< image 2x2 bpc8 DeviceGray FlateDecode 9f64a747e1b97f13 keys ACME_Tag,BitsPerComponent,ColorSpace,Filter,GTS_Keep,Height,LastModified,PieceInfo,Subtype,Type,Width
+> corpus-strip fake
+< steps Grayscale=0
+< notes -
+< decodes 0
+< pages 1
+< p0 contents BT /F1 12 Tf 10 100 Td (Strip) Tj ET q 20 0 0 20 0 0 cm /Im1 Do Q
+< image 2x2 bpc8 DeviceGray FlateDecode 9f64a747e1b97f13 keys ACME_Tag,BitsPerComponent,ColorSpace,Filter,GTS_Keep,Height,LastModified,PieceInfo,Subtype,Type,Width
+> corpus-inherited none
+< steps Grayscale=0
+< notes -
+< pages 2
+< p0 contents BT /F1 12 Tf 10 100 Td (One) Tj ET q 10 0 0 10 0 0 cm /Im1 Do Q
+< p1 contents BT /F2 12 Tf 10 100 Td (Two) Tj ET
+< image 2x2 bpc8 DeviceGray FlateDecode 9f64a747e1b97f13 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> corpus-inherited fake
+< steps Grayscale=0
+< notes -
+< decodes 0
+< pages 2
+< p0 contents BT /F1 12 Tf 10 100 Td (One) Tj ET q 10 0 0 10 0 0 cm /Im1 Do Q
+< p1 contents BT /F2 12 Tf 10 100 Td (Two) Tj ET
+< image 2x2 bpc8 DeviceGray FlateDecode 9f64a747e1b97f13 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> corpus-dr-shared none
+< steps Grayscale=0
+< notes -
+< pages 1
+< p0 contents BT /F1 12 Tf 10 100 Td (Hi) Tj ET
+> corpus-dr-shared fake
+< steps Grayscale=0
+< notes -
+< decodes 0
+< pages 1
+< p0 contents BT /F1 12 Tf 10 100 Td (Hi) Tj ET
+> corpus-appearance-bare none
+< steps Grayscale=0
+< notes -
+< pages 1
+< p0 contents BT /F1 12 Tf 10 100 Td (Hi) Tj ET
+> corpus-appearance-bare fake
+< steps Grayscale=0
+< notes -
+< decodes 0
+< pages 1
+< p0 contents BT /F1 12 Tf 10 100 Td (Hi) Tj ET
+> corpus-type3 none
+< steps Grayscale=0
+< notes -
+< pages 1
+< p0 contents BT /F1 12 Tf 10 100 Td (a) Tj ET
+< image 300x300 bpc8 DeviceGray FlateDecode c83a2b4a2887376a keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> corpus-type3 fake
+< steps Grayscale=0
+< notes -
+< decodes 0
+< pages 1
+< p0 contents BT /F1 12 Tf 10 100 Td (a) Tj ET
+< image 300x300 bpc8 DeviceGray FlateDecode c83a2b4a2887376a keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> corpus-multipage none
+< steps Grayscale=2
+< notes -
+< pages 3
+< p0 contents q 100 0 0 100 0 0 cm /Im1 Do Q BT /F1 12 Tf 10 100 Td (A) Tj ET
+< p1 contents q 50 0 0 50 0 0 cm /Im1 Do Q q 200 0 0 150 0 0 cm /Im2 Do Q BT /F2 12 Tf 10 100 Td (B) Tj ET
+< p2 contents q 100 0 0 100 0 0 cm\n/Im2 Do Q
+< image 300x300 bpc8 DeviceGray FlateDecode 31c8c809ba3f3cfe keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 400x400 bpc8 DeviceGray FlateDecode 8b458411bd00fd06 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> corpus-multipage fake
+< steps Grayscale=2
+< notes -
+< decodes 0
+< pages 3
+< p0 contents q 100 0 0 100 0 0 cm /Im1 Do Q BT /F1 12 Tf 10 100 Td (A) Tj ET
+< p1 contents q 50 0 0 50 0 0 cm /Im1 Do Q q 200 0 0 150 0 0 cm /Im2 Do Q BT /F2 12 Tf 10 100 Td (B) Tj ET
+< p2 contents q 100 0 0 100 0 0 cm\n/Im2 Do Q
+< image 300x300 bpc8 DeviceGray FlateDecode 31c8c809ba3f3cfe keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 400x400 bpc8 DeviceGray FlateDecode 8b458411bd00fd06 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> colours none
+< steps Grayscale=1
+< notes -
+< pages 1
+< p0 contents 0.299 g 0 0 50 50 re f 0.114 G 0.5733 g 0 0 20 20 re B /DeviceGray cs 0.38175 sc 0 0 9 9 re f /DeviceGray cs 0.4911 sc 0 0 5 5 re f
+> colours fake
+< steps Grayscale=1
+< notes -
+< decodes 0
+< pages 1
+< p0 contents 0.299 g 0 0 50 50 re f 0.114 G 0.5733 g 0 0 20 20 re B /DeviceGray cs 0.38175 sc 0 0 9 9 re f /DeviceGray cs 0.4911 sc 0 0 5 5 re f
+> clamped none
+< steps Grayscale=1
+< notes -
+< pages 1
+< p0 contents 0.356 g 0 0 5 5 re f 0 G 0 0 5 5 re S 0.5 g 0.25 G
+> clamped fake
+< steps Grayscale=1
+< notes -
+< decodes 0
+< pages 1
+< p0 contents 0.356 g 0 0 5 5 re f 0 G 0 0 5 5 re S 0.5 g 0.25 G
+> stray-restore none
+< steps Grayscale=1
+< notes -
+< pages 1
+< p0 contents Q Q q 0.299 g Q 0.587 g 0 0 5 5 re f
+> stray-restore fake
+< steps Grayscale=1
+< notes -
+< decodes 0
+< pages 1
+< p0 contents Q Q q 0.299 g Q 0.587 g 0 0 5 5 re f
+> form-operands none
+< steps Grayscale=2
+< notes -
+< pages 1
+< p0 contents q 0.299 g /Fm0 Do Q
+< form 0.587 g 0 0 10 10 re f 0 g 0 0 5 5 re f
+> form-operands fake
+< steps Grayscale=2
+< notes -
+< decodes 0
+< pages 1
+< p0 contents q 0.299 g /Fm0 Do Q
+< form 0.587 g 0 0 10 10 re f 0 g 0 0 5 5 re f
+> shading-spot none
+< steps Grayscale=0
+< notes LeftColor
+< pages 1
+< p0 contents /Sh0 sh /Sp0 cs 1 scn 0 0 10 10 re f
+> shading-spot fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents /Sh0 sh /Sp0 cs 1 scn 0 0 10 10 re f
+> pattern-space none
+< steps Grayscale=1
+< notes -
+< pages 1
+< p0 contents /Pattern cs /P1 scn 0 0 5 5 re f /Cs1 cs 0.5 0.5 0.5 sc 0 0 5 5 re f
+> pattern-space fake
+< steps Grayscale=1
+< notes -
+< decodes 0
+< pages 1
+< p0 contents /Pattern cs /P1 scn 0 0 5 5 re f /Cs1 cs 0.5 0.5 0.5 sc 0 0 5 5 re f
+> red-words none
+< steps Grayscale=1
+< notes -
+< pages 1
+< p0 contents 0.299 g BT /F1 12 Tf 10 100 Td (red words) Tj ET
+> red-words fake
+< steps Grayscale=1
+< notes -
+< decodes 0
+< pages 1
+< p0 contents 0.299 g BT /F1 12 Tf 10 100 Td (red words) Tj ET
+> inline-image none
+< steps Grayscale=0
+< notes LeftColor
+< pages 1
+< p0 contents q 10 0 0 10 0 0 cm BI /W 2 /H 2 /CS /RGB /BPC 8 ID abcdefghijkl EI Q q 10 0 0 10 0 0 cm BI /W 2 /H 2 /CS /G /BPC 8 ID abcd EI Q
+> inline-image fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents q 10 0 0 10 0 0 cm BI /W 2 /H 2 /CS /RGB /BPC 8 ID abcdefghijkl EI Q q 10 0 0 10 0 0 cm BI /W 2 /H 2 /CS /G /BPC 8 ID abcd EI Q
+> image-smask none
+< steps Grayscale=1
+< notes -
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 8x8 bpc8 DeviceGray FlateDecode 953a80af86b5a66b keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 8x8 bpc8 DeviceGray FlateDecode ff3b1e70b442b35f keys BitsPerComponent,ColorSpace,Filter,Height,SMask,Subtype,Type,Width
+> image-smask fake
+< steps Grayscale=1
+< notes -
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 8x8 bpc8 DeviceGray FlateDecode 953a80af86b5a66b keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 8x8 bpc8 DeviceGray FlateDecode ff3b1e70b442b35f keys BitsPerComponent,ColorSpace,Filter,Height,SMask,Subtype,Type,Width
+> indexed-matte none
+< steps Grayscale=1
+< notes -
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 8x8 bpc8 DeviceGray FlateDecode 8667e718294e9e0d keys BitsPerComponent,ColorSpace,Filter,Height,SMask,Subtype,Type,Width
+< image 8x8 bpc8 DeviceGray FlateDecode 953a80af86b5a66b keys BitsPerComponent,ColorSpace,Filter,Height,Matte,Subtype,Type,Width matte [0]
+> indexed-matte fake
+< steps Grayscale=1
+< notes -
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 8x8 bpc8 DeviceGray FlateDecode 8667e718294e9e0d keys BitsPerComponent,ColorSpace,Filter,Height,SMask,Subtype,Type,Width
+< image 8x8 bpc8 DeviceGray FlateDecode 953a80af86b5a66b keys BitsPerComponent,ColorSpace,Filter,Height,Matte,Subtype,Type,Width matte [0]
+> rgb-matte none
+< steps Grayscale=1
+< notes -
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 8x8 bpc8 DeviceGray FlateDecode 953a80af86b5a66b keys BitsPerComponent,ColorSpace,Filter,Height,Matte,Subtype,Type,Width matte [0.363]
+< image 8x8 bpc8 DeviceGray FlateDecode ff3b1e70b442b35f keys BitsPerComponent,ColorSpace,Filter,Height,SMask,Subtype,Type,Width
+> rgb-matte fake
+< steps Grayscale=1
+< notes -
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 8x8 bpc8 DeviceGray FlateDecode 953a80af86b5a66b keys BitsPerComponent,ColorSpace,Filter,Height,Matte,Subtype,Type,Width matte [0.363]
+< image 8x8 bpc8 DeviceGray FlateDecode ff3b1e70b442b35f keys BitsPerComponent,ColorSpace,Filter,Height,SMask,Subtype,Type,Width
+> shared-matte none
+< steps Grayscale=0
+< notes LeftColor
+< pages 1
+< p0 contents q 50 0 0 50 0 0 cm /Im0 Do /Im1 Do Q
+< image 16x16 bpc8 DeviceRGB DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,SMask,Subtype,Type,Width
+< image 8x8 bpc8 DeviceGray FlateDecode 953a80af86b5a66b keys BitsPerComponent,ColorSpace,Filter,Height,Matte,Subtype,Type,Width matte [1 0 0]
+< image 8x8 bpc8 DeviceRGB FlateDecode 3a9e58392f22b515 keys BitsPerComponent,ColorSpace,Filter,Height,SMask,Subtype,Type,Width
+> shared-matte fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents q 50 0 0 50 0 0 cm /Im0 Do /Im1 Do Q
+< image 16x16 bpc8 DeviceRGB DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,SMask,Subtype,Type,Width
+< image 8x8 bpc8 DeviceGray FlateDecode 953a80af86b5a66b keys BitsPerComponent,ColorSpace,Filter,Height,Matte,Subtype,Type,Width matte [1 0 0]
+< image 8x8 bpc8 DeviceRGB FlateDecode 3a9e58392f22b515 keys BitsPerComponent,ColorSpace,Filter,Height,SMask,Subtype,Type,Width
+> images-mixed none
+< steps Grayscale=6
+< notes LeftColor
+< pages 1
+< p0 contents q 10 0 0 10 0 0 cm /Im0 Do /Im1 Do /Im2 Do /Im3 Do /Im4 Do /Im5 Do /Im6 Do /Im7 Do /Im8 Do /Im9 Do Q
+< image 2x2 bpc8 [Lab ?] FlateDecode e7de319ad147c57e keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 3x3 bpc8 DeviceGray FlateDecode 8955b8301831c615 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 4x2 bpc8 [Separation Spot DeviceRGB ?] FlateDecode 6de99c667aad155d keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 4x4 bpc8 DeviceGray FlateDecode 43577edf2e31af0f keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 5x5 bpc8 DeviceGray FlateDecode e5858244934125ed keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 6x2 bpc8 DeviceGray FlateDecode f2ba860b7597a296 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 7x3 bpc8 DeviceRGB FlateDecode 7f8ed2e4b78bf868 keys BitsPerComponent,ColorSpace,Filter,Height,Mask,Subtype,Type,Width
+< image 8x2 bpc8 DeviceGray FlateDecode 5e5693f37a7248d6 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 8x4 bpc8 DeviceGray FlateDecode 36309304a37e6587 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 9x9 bpc1 - FlateDecode 77df6bb9e717e02a keys BitsPerComponent,Filter,Height,ImageMask,Subtype,Type,Width
+> images-mixed fake
+< steps Grayscale=6
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents q 10 0 0 10 0 0 cm /Im0 Do /Im1 Do /Im2 Do /Im3 Do /Im4 Do /Im5 Do /Im6 Do /Im7 Do /Im8 Do /Im9 Do Q
+< image 2x2 bpc8 [Lab ?] FlateDecode e7de319ad147c57e keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 3x3 bpc8 DeviceGray FlateDecode 8955b8301831c615 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 4x2 bpc8 [Separation Spot DeviceRGB ?] FlateDecode 6de99c667aad155d keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 4x4 bpc8 DeviceGray FlateDecode 43577edf2e31af0f keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 5x5 bpc8 DeviceGray FlateDecode e5858244934125ed keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 6x2 bpc8 DeviceGray FlateDecode f2ba860b7597a296 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 7x3 bpc8 DeviceRGB FlateDecode 7f8ed2e4b78bf868 keys BitsPerComponent,ColorSpace,Filter,Height,Mask,Subtype,Type,Width
+< image 8x2 bpc8 DeviceGray FlateDecode 5e5693f37a7248d6 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 8x4 bpc8 DeviceGray FlateDecode 36309304a37e6587 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+< image 9x9 bpc1 - FlateDecode 77df6bb9e717e02a keys BitsPerComponent,Filter,Height,ImageMask,Subtype,Type,Width
+> jpeg-rgb none
+< steps Grayscale=0
+< notes LeftColor,NeedsCodec
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpeg-rgb fake
+< steps Grayscale=1
+< notes -
+< decodes 1
+< encoded 16x16 q75 d017111e1e1fccbd
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB DCTDecode 277d97e7a4e8a2ab keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpeg-icc none
+< steps Grayscale=0
+< notes LeftColor,NeedsCodec
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 [ICCBased ?] DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpeg-icc fake
+< steps Grayscale=1
+< notes -
+< decodes 1
+< encoded 16x16 q75 d017111e1e1fccbd
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB DCTDecode 277d97e7a4e8a2ab keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpeg-gray none
+< steps Grayscale=0
+< notes -
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceGray DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpeg-gray fake
+< steps Grayscale=0
+< notes -
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceGray DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpeg-decode none
+< steps Grayscale=0
+< notes LeftColor,NeedsCodec
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Decode,Filter,Height,Subtype,Type,Width
+> jpeg-decode fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Decode,Filter,Height,Subtype,Type,Width
+> jpeg-indexed none
+< steps Grayscale=0
+< notes LeftColor,NeedsCodec
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 [Indexed DeviceRGB 1 ?] DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpeg-indexed fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 [Indexed DeviceRGB 1 ?] DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpeg-separation none
+< steps Grayscale=0
+< notes LeftColor
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 [Separation Spot DeviceRGB ?] DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpeg-separation fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 [Separation Spot DeviceRGB ?] DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpeg-lab none
+< steps Grayscale=0
+< notes LeftColor
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 [Lab ?] DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpeg-lab fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 [Lab ?] DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpeg-cmyk-marked none
+< steps Grayscale=0
+< notes LeftColor,NeedsCodec
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceCMYK DCTDecode 6a85da95a14d62db keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpeg-cmyk-marked fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceCMYK DCTDecode 6a85da95a14d62db keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpeg-cmyk-plain none
+< steps Grayscale=0
+< notes LeftColor,NeedsCodec
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceCMYK DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpeg-cmyk-plain fake
+< steps Grayscale=1
+< notes -
+< decodes 1
+< encoded 16x16 q75 d017111e1e1fccbd
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB DCTDecode 277d97e7a4e8a2ab keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpeg-cmyk-inverted none
+< steps Grayscale=0
+< notes LeftColor,NeedsCodec
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceCMYK DCTDecode 6a85da95a14d62db keys BitsPerComponent,ColorSpace,Decode,Filter,Height,Subtype,Type,Width
+> jpeg-cmyk-inverted fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceCMYK DCTDecode 6a85da95a14d62db keys BitsPerComponent,ColorSpace,Decode,Filter,Height,Subtype,Type,Width
+> jpeg-cmyk-plain-inverted none
+< steps Grayscale=0
+< notes LeftColor,NeedsCodec
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceCMYK DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Decode,Filter,Height,Subtype,Type,Width
+> jpeg-cmyk-plain-inverted fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceCMYK DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Decode,Filter,Height,Subtype,Type,Width
+> jpeg-cmyk-odd-decode none
+< steps Grayscale=0
+< notes LeftColor,NeedsCodec
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceCMYK DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Decode,Filter,Height,Subtype,Type,Width
+> jpeg-cmyk-odd-decode fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceCMYK DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Decode,Filter,Height,Subtype,Type,Width
+> jpeg-zero-height none
+< steps Grayscale=0
+< notes LeftColor,NeedsCodec
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB DCTDecode df5f1d5d464e9200 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpeg-zero-height fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 1
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB DCTDecode df5f1d5d464e9200 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpeg-mask-array none
+< steps Grayscale=0
+< notes LeftColor
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,Mask,Subtype,Type,Width
+> jpeg-mask-array fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,Mask,Subtype,Type,Width
+> jpeg-smask-matte none
+< steps Grayscale=0
+< notes LeftColor,NeedsCodec
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB DCTDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,SMask,Subtype,Type,Width
+< image 8x8 bpc8 DeviceGray FlateDecode 953a80af86b5a66b keys BitsPerComponent,ColorSpace,Filter,Height,Matte,Subtype,Type,Width matte [0.5 0.25 1]
+> jpeg-smask-matte fake
+< steps Grayscale=1
+< notes -
+< decodes 1
+< encoded 16x16 q75 d017111e1e1fccbd
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB DCTDecode 277d97e7a4e8a2ab keys BitsPerComponent,ColorSpace,Filter,Height,SMask,Subtype,Type,Width
+< image 8x8 bpc8 DeviceGray FlateDecode 953a80af86b5a66b keys BitsPerComponent,ColorSpace,Filter,Height,Matte,Subtype,Type,Width matte [0.41025 0.41025 0.41025]
+> jpx-plain none
+< steps Grayscale=0
+< notes LeftColor,NeedsCodec
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB JPXDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpx-plain fake
+< steps Grayscale=1
+< notes -
+< decodes 1
+< encoded 16x16 q75 d017111e1e1fccbd
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB DCTDecode 277d97e7a4e8a2ab keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpx-plain alpha0
+< steps Grayscale=0
+< notes LeftColor
+< decodes 1
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB JPXDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpx-no-space none
+< steps Grayscale=0
+< notes -
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 - JPXDecode fd0db6301a338433 keys BitsPerComponent,Filter,Height,Subtype,Type,Width
+> jpx-no-space fake
+< steps Grayscale=0
+< notes -
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 - JPXDecode fd0db6301a338433 keys BitsPerComponent,Filter,Height,Subtype,Type,Width
+> jpx-no-space alpha0
+< steps Grayscale=0
+< notes -
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 - JPXDecode fd0db6301a338433 keys BitsPerComponent,Filter,Height,Subtype,Type,Width
+> jpx-indexed none
+< steps Grayscale=0
+< notes LeftColor,NeedsCodec
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 [Indexed DeviceRGB 1 ?] JPXDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpx-indexed fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 [Indexed DeviceRGB 1 ?] JPXDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpx-indexed alpha0
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 [Indexed DeviceRGB 1 ?] JPXDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,Subtype,Type,Width
+> jpx-smaskindata-0 none
+< steps Grayscale=0
+< notes LeftColor,NeedsCodec
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB JPXDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,SMaskInData,Subtype,Type,Width
+> jpx-smaskindata-0 fake
+< steps Grayscale=1
+< notes -
+< decodes 1
+< encoded 16x16 q75 d017111e1e1fccbd
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB DCTDecode 277d97e7a4e8a2ab keys BitsPerComponent,ColorSpace,Filter,Height,SMaskInData,Subtype,Type,Width
+> jpx-smaskindata-0 alpha0
+< steps Grayscale=0
+< notes LeftColor
+< decodes 1
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB JPXDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,SMaskInData,Subtype,Type,Width
+> jpx-smaskindata-1 none
+< steps Grayscale=0
+< notes LeftColor,NeedsCodec
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB JPXDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,SMaskInData,Subtype,Type,Width
+> jpx-smaskindata-1 fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB JPXDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,SMaskInData,Subtype,Type,Width
+> jpx-smaskindata-1 alpha0
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB JPXDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,SMaskInData,Subtype,Type,Width
+> jpx-smaskindata-2 none
+< steps Grayscale=0
+< notes LeftColor,NeedsCodec
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB JPXDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,SMaskInData,Subtype,Type,Width
+> jpx-smaskindata-2 fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB JPXDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,SMaskInData,Subtype,Type,Width
+> jpx-smaskindata-2 alpha0
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB JPXDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,SMaskInData,Subtype,Type,Width
+> jpx-smaskindata-minus none
+< steps Grayscale=0
+< notes LeftColor,NeedsCodec
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB JPXDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,SMaskInData,Subtype,Type,Width
+> jpx-smaskindata-minus fake
+< steps Grayscale=1
+< notes -
+< decodes 1
+< encoded 16x16 q75 d017111e1e1fccbd
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB DCTDecode 277d97e7a4e8a2ab keys BitsPerComponent,ColorSpace,Filter,Height,SMaskInData,Subtype,Type,Width
+> jpx-smaskindata-minus alpha0
+< steps Grayscale=0
+< notes LeftColor
+< decodes 1
+< pages 1
+< p0 contents q 80 0 0 80 0 0 cm /Im0 Do Q
+< image 16x16 bpc8 DeviceRGB JPXDecode fd0db6301a338433 keys BitsPerComponent,ColorSpace,Filter,Height,SMaskInData,Subtype,Type,Width
+> form-lab-inherited none
+< steps Grayscale=0
+< notes LeftColor
+< pages 1
+< p0 contents /L cs /Fm0 Do
+< form 50 20 30 sc 0 0 5 5 re f
+> form-lab-inherited fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents /L cs /Fm0 Do
+< form 50 20 30 sc 0 0 5 5 re f
+> form-every-inherited none
+< steps Grayscale=1
+< notes -
+< pages 1
+< p0 contents /Fm0 Do
+< form 0.299 g 0 0 5 5 re f 0.587 g 5 5 5 5 re f
+> form-every-inherited fake
+< steps Grayscale=1
+< notes -
+< decodes 0
+< pages 1
+< p0 contents /Fm0 Do
+< form 0.299 g 0 0 5 5 re f 0.587 g 5 5 5 5 re f
+> form-unknown-space none
+< steps Grayscale=0
+< notes LeftColor
+< pages 1
+< p0 contents /Fm0 Do
+< form /Cs1 cs 1 0 0 sc 0 0 5 5 re f
+> form-unknown-space fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents /Fm0 Do
+< form /Cs1 cs 1 0 0 sc 0 0 5 5 re f
+> rgb-and-lab-form none
+< steps Grayscale=2
+< notes -
+< pages 1
+< p0 contents /DeviceGray cs /Fm0 Do
+< form 0.363 g 0 0 5 5 re f
+> rgb-and-lab-form fake
+< steps Grayscale=2
+< notes -
+< decodes 0
+< pages 1
+< p0 contents /DeviceGray cs /Fm0 Do
+< form 0.363 g 0 0 5 5 re f
+> straddle none
+< steps Grayscale=0
+< notes LeftColor
+< pages 1
+< p0 contents /DeviceRGB cs 1 0 0\nsc 0 0 5 5 re f
+> straddle fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents /DeviceRGB cs 1 0 0\nsc 0 0 5 5 re f
+> spot-stroke none
+< steps Grayscale=2
+< notes LeftColor
+< pages 1
+< p0 contents /Sp CS 1 SCN /DeviceGray cs 0.299 sc /Fm0 Do
+< form 0.363 g 0 0 5 5 re f
+> spot-stroke fake
+< steps Grayscale=2
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents /Sp CS 1 SCN /DeviceGray cs 0.299 sc /Fm0 Do
+< form 0.363 g 0 0 5 5 re f
+> lab-stroke none
+< steps Grayscale=2
+< notes LeftColor
+< pages 1
+< p0 contents /L CS /DeviceGray cs /Fm0 Do
+< form 0.363 g 0.2 0.4 0.6 SC 0 0 5 5 re B
+> lab-stroke fake
+< steps Grayscale=2
+< notes LeftColor
+< decodes 0
+< pages 1
+< p0 contents /L CS /DeviceGray cs /Fm0 Do
+< form 0.363 g 0.2 0.4 0.6 SC 0 0 5 5 re B
+> rg-then-sc none
+< steps Grayscale=1
+< notes -
+< pages 1
+< p0 contents 0.299 g 0 0 5 5 re f 0.587 sc 5 5 5 5 re f
+> rg-then-sc fake
+< steps Grayscale=1
+< notes -
+< decodes 0
+< pages 1
+< p0 contents 0.299 g 0 0 5 5 re f 0.587 sc 5 5 5 5 re f
+> rg-then-form none
+< steps Grayscale=2
+< notes -
+< pages 1
+< p0 contents 0.299 g /Fm0 Do
+< form 0.363 g 0 0 5 5 re f
+> rg-then-form fake
+< steps Grayscale=2
+< notes -
+< decodes 0
+< pages 1
+< p0 contents 0.299 g /Fm0 Do
+< form 0.363 g 0 0 5 5 re f
+> form-in-form none
+< steps Grayscale=2
+< notes -
+< pages 1
+< p0 contents /DeviceGray cs /Fm0 Do
+< form /Fm1 Do
+< form 0.363 g 0 0 5 5 re f
+> form-in-form fake
+< steps Grayscale=2
+< notes -
+< decodes 0
+< pages 1
+< p0 contents /DeviceGray cs /Fm0 Do
+< form /Fm1 Do
+< form 0.363 g 0 0 5 5 re f
+> form-sets-own-space none
+< steps Grayscale=2
+< notes -
+< pages 1
+< p0 contents /Fm0 Do
+< form /DeviceGray cs /Fm1 Do
+< form 0.363 g 0 0 5 5 re f
+> form-sets-own-space fake
+< steps Grayscale=2
+< notes -
+< decodes 0
+< pages 1
+< p0 contents /Fm0 Do
+< form /DeviceGray cs /Fm1 Do
+< form 0.363 g 0 0 5 5 re f
+> form-under-lab-and-rgb none
+< steps Grayscale=0
+< notes LeftColor
+< pages 2
+< p0 contents /L cs /Fm0 Do
+< p1 contents /Cs0 cs /Fm0 Do
+< form 0.2 0.4 0.6 sc 0 0 5 5 re f
+> form-under-lab-and-rgb fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 2
+< p0 contents /L cs /Fm0 Do
+< p1 contents /Cs0 cs /Fm0 Do
+< form 0.2 0.4 0.6 sc 0 0 5 5 re f
+> lab-caller-through-form none
+< steps Grayscale=0
+< notes LeftColor
+< pages 2
+< p0 contents /L cs /Fm0 Do
+< p1 contents /Cs0 cs /Fm0 Do
+< form /Fm1 Do
+< form 0.2 0.4 0.6 sc 0 0 5 5 re f
+> lab-caller-through-form fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 2
+< p0 contents /L cs /Fm0 Do
+< p1 contents /Cs0 cs /Fm0 Do
+< form /Fm1 Do
+< form 0.2 0.4 0.6 sc 0 0 5 5 re f
+> shared-stream none
+< steps Grayscale=3
+< notes -
+< pages 2
+< p0 contents /DeviceGray cs\n0.363 sc 0 0 5 5 re f
+< p1 contents /DeviceGray cs\n0.2185 sc 0 0 5 5 re f
+> shared-stream fake
+< steps Grayscale=3
+< notes -
+< decodes 0
+< pages 2
+< p0 contents /DeviceGray cs\n0.363 sc 0 0 5 5 re f
+< p1 contents /DeviceGray cs\n0.2185 sc 0 0 5 5 re f
+> shared-stream-different-spaces none
+< steps Grayscale=0
+< notes LeftColor
+< pages 2
+< p0 contents /Cs0 cs 0.2 0.4 0.6 sc 0 0 5 5 re f
+< p1 contents /Cs0 cs 0.2 0.4 0.6 sc 0 0 5 5 re f
+> shared-stream-different-spaces fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 2
+< p0 contents /Cs0 cs 0.2 0.4 0.6 sc 0 0 5 5 re f
+< p1 contents /Cs0 cs 0.2 0.4 0.6 sc 0 0 5 5 re f
+> shared-stream-left-alone none
+< steps Grayscale=0
+< notes LeftColor
+< pages 2
+< p0 contents /Cs0 cs\n0.2 0.4 0.6 sc 0 0 5 5 re f
+< p1 contents 0 g\n0.2 0.4 0.6 sc 0 0 5 5 re f
+> shared-stream-left-alone fake
+< steps Grayscale=0
+< notes LeftColor
+< decodes 0
+< pages 2
+< p0 contents /Cs0 cs\n0.2 0.4 0.6 sc 0 0 5 5 re f
+< p1 contents 0 g\n0.2 0.4 0.6 sc 0 0 5 5 re f
