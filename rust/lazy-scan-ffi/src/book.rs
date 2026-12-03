@@ -180,7 +180,7 @@ mod tests {
         ScanImage {
             width: w,
             height: h,
-            pixels: vec![255; (w * h * 4) as usize],
+            pixels: vec![255; (w * h * 4) as usize].into(),
         }
     }
 
@@ -209,7 +209,7 @@ mod tests {
         let bad = ScanImage {
             width: 4,
             height: 4,
-            pixels: vec![0; 3],
+            pixels: vec![0; 3].into(),
         };
         assert!(BookScan::new(bad, 100).is_err());
         let gutter = manual_book_gutter(BookAxis::Vertical, 0.5, 1, 5).unwrap();

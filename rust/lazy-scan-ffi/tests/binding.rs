@@ -21,7 +21,9 @@ fn image(width: u32, height: u32, shade: u8) -> ScanImage {
     ScanImage {
         width,
         height,
-        pixels: [shade, shade, shade, 255].repeat((width * height) as usize),
+        pixels: [shade, shade, shade, 255]
+            .repeat((width * height) as usize)
+            .into(),
     }
 }
 
@@ -132,7 +134,7 @@ fn a_model_that_does_not_load_says_so() {
 }
 
 fn frame(width: u32, height: u32) -> Vec<u8> {
-    image(width, height, 100).pixels
+    image(width, height, 100).pixels.0
 }
 
 #[test]
@@ -242,7 +244,7 @@ fn the_model_finds_every_smartdoc_page_through_the_binding() {
         let photo = ScanImage {
             width: info.width as u32,
             height: info.height as u32,
-            pixels,
+            pixels: pixels.into(),
         };
         let found = scanner.find_page(photo).unwrap();
         let diagonal = (info.width as f64).hypot(info.height as f64);

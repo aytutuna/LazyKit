@@ -16,12 +16,12 @@ fn scan(i: &Rgba) -> ScanImage {
     ScanImage {
         width: i.width as u32,
         height: i.height as u32,
-        pixels: i.data.clone(),
+        pixels: i.data.clone().into(),
     }
 }
 
 fn rgba(i: &ScanImage) -> Rgba {
-    Rgba::new(i.width as usize, i.height as usize, i.pixels.clone())
+    Rgba::new(i.width as usize, i.height as usize, i.pixels.0.clone())
 }
 
 fn held(i: &Rgba, dpi: u32) -> std::sync::Arc<PageScan> {
@@ -596,7 +596,7 @@ fn fingers_are_painted_with_paper() {
     }
     let got = held(&rgba, 100).fill_fingers().unwrap();
     let want = lazy_scan::page_flatten::fill_fingers(&rgba, 100.0);
-    assert_eq!(got.map(|i| i.pixels), want.map(|i| i.data));
+    assert_eq!(got.map(|i| i.pixels.0), want.map(|i| i.data));
 }
 
 // ---- adjustments ----
@@ -807,7 +807,7 @@ fn a_page_must_match_its_size() {
             ScanImage {
                 width,
                 height,
-                pixels: vec![0; len],
+                pixels: vec![0; len].into(),
             },
             300,
         )

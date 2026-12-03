@@ -350,7 +350,7 @@ mod tests {
         ScanImage {
             width,
             height,
-            pixels,
+            pixels: pixels.into(),
         }
     }
 
@@ -444,7 +444,7 @@ mod tests {
         let bad = ScanImage {
             width: 4,
             height: 4,
-            pixels: vec![0; 3],
+            pixels: vec![0; 3].into(),
         };
         assert!(CardScan::new(bad.clone(), 100).is_err());
         let nan = CardSize {

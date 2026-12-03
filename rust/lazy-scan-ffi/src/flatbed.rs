@@ -173,7 +173,7 @@ impl FlatbedScan {
         Ok(cut.map(|c| ScanImage {
             width: c.width as u32,
             height: c.height as u32,
-            pixels: c.data,
+            pixels: c.data.into(),
         }))
     }
 
@@ -236,7 +236,7 @@ impl FlatbedScan {
             image: ScanImage {
                 width: done.image.width as u32,
                 height: done.image.height as u32,
-                pixels: done.image.data,
+                pixels: done.image.data.into(),
             },
             cropped: done.geometry.cropped,
             angle_degrees: done.geometry.angle_degrees,
@@ -268,7 +268,7 @@ mod tests {
         ScanImage {
             width: w,
             height: h,
-            pixels,
+            pixels: pixels.into(),
         }
     }
 
@@ -310,7 +310,7 @@ mod tests {
         let bad = ScanImage {
             width: 10,
             height: 10,
-            pixels: vec![0; 12],
+            pixels: vec![0; 12].into(),
         };
         assert!(FlatbedScan::new(bad, 100).is_err());
         let scan = FlatbedScan::new(bed(400, 300, 1), 100).unwrap();

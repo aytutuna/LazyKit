@@ -205,7 +205,7 @@ mod tests {
         ScanImage {
             width: w as u32,
             height: h as u32,
-            pixels,
+            pixels: pixels.into(),
         }
     }
 
@@ -263,7 +263,7 @@ mod tests {
         let bad = ScanImage {
             width: 4,
             height: 4,
-            pixels: vec![0; 3],
+            pixels: vec![0; 3].into(),
         };
         assert!(ReceiptScan::new(bad.clone(), 100).is_err());
         assert!(enhance_receipt(bad.clone(), 100).is_err());
@@ -280,12 +280,12 @@ mod tests {
         let strip = ScanImage {
             width: 30000,
             height: 1,
-            pixels: vec![0; 120_000],
+            pixels: vec![0; 120_000].into(),
         };
         let dot = ScanImage {
             width: 1,
             height: 1,
-            pixels: vec![0; 4],
+            pixels: vec![0; 4].into(),
         };
         let big = stack_receipt_pieces(vec![strip, dot.clone()])
             .unwrap_err()

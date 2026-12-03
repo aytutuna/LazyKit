@@ -24,6 +24,8 @@ pub use page::{
 };
 mod photo_import;
 pub use photo_import::{ImportAction, ImportPlan, ImportReason, PhotoScan};
+mod pixels;
+pub use pixels::Pixels;
 mod receipt;
 
 uniffi::setup_scaffolding!();
@@ -58,7 +60,7 @@ pub struct ScanQuad {
 pub struct ScanImage {
     pub width: u32,
     pub height: u32,
-    pub pixels: Vec<u8>,
+    pub pixels: Pixels,
 }
 
 /// The clean-up a page gets; Original leaves the pixels as cut out.
@@ -227,14 +229,14 @@ fn rgba(image: ScanImage) -> Result<Rgba, ScanError> {
     if width == 0 || height == 0 || size != Some(image.pixels.len()) {
         return Err(invalid("the pixels do not match the size"));
     }
-    Ok(Rgba::new(width, height, image.pixels))
+    Ok(Rgba::new(width, height, image.pixels.0))
 }
 
 fn image(i: Rgba) -> ScanImage {
     ScanImage {
         width: i.width as u32,
         height: i.height as u32,
-        pixels: i.data,
+        pixels: i.data.into(),
     }
 }
 
@@ -250,7 +252,7 @@ pub(crate) fn cut_page(page: Page) -> CutPage {
         image: ScanImage {
             width: page.image.width as u32,
             height: page.image.height as u32,
-            pixels: page.image.data,
+            pixels: page.image.data.into(),
         },
     }
 }
