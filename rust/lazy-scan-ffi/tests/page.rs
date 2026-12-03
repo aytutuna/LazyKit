@@ -818,3 +818,133 @@ fn a_page_must_match_its_size() {
     assert!(bad(4, 4, 10));
     assert!(bad(u32::MAX, u32::MAX, 16));
 }
+
+// ---- split text ----
+
+fn solid(w: usize, h: usize, c: [u8; 3]) -> Rgba {
+    drawn(w, h, |_, _| c)
+}
+
+fn split_page(spec: &Value) -> Rgba {
+    let w = spec["width"].as_u64().unwrap() as usize;
+    let h = spec["height"].as_u64().unwrap() as usize;
+    match spec["kind"].as_str().unwrap() {
+        "shadowed" => {
+            let (stamp, picture) = (
+                spec["stamp"].as_bool().unwrap(),
+                spec["picture"].as_bool().unwrap(),
+            );
+            drawn(w, h, |x, y| {
+                let mut c = PAPER;
+                if x >= 24
+                    && x < w - 24
+                    && y >= 70
+                    && y < h - 30
+                    && (y - 70) % 12 < 3
+                    && (x - 24) / 18 % 5 != 4
+                {
+                    c = INK;
+                }
+                if stamp && (150..200).contains(&x) && (24..52).contains(&y) {
+                    c = STAMP;
+                }
+                if picture && (40..140).contains(&x) && (200..290).contains(&y) {
+                    c = DARK;
+                }
+                lit(
+                    c,
+                    255 - (130 * x / (w - 1)) as i32 - (30 * y / (h - 1)) as i32,
+                )
+            })
+        }
+        "solid" => {
+            let c = spec["rgb"].as_array().unwrap();
+            solid(w, h, [0, 1, 2].map(|i| c[i].as_u64().unwrap() as u8))
+        }
+        "island" => {
+            let mut page = solid(w, h, [20, 22, 24]);
+            for y in h / 2..h / 2 + 6 {
+                for x in w / 3..w / 3 + 9 {
+                    let i = (y * w + x) * 4;
+                    page.data[i..i + 3].copy_from_slice(&[235, 230, 215]);
+                }
+            }
+            page
+        }
+        "fixture" => fixture(w, h),
+        "marks" => marks(w, h),
+        other => panic!("unknown page kind {other}"),
+    }
+}
+
+#[test]
+fn split_pages_start_from_the_same_pixels() {
+    let data = json("text-split.json");
+    for (name, want) in data["pages"].as_object().unwrap() {
+        assert_eq!(
+            sum(&split_page(&want["spec"]).data),
+            want["fnv"].as_str().unwrap(),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn split_text_gives_the_bytes_of_the_app() {
+    let data = json("text-split.json");
+    let cases = data["cases"].as_array().unwrap();
+    assert!(cases.len() > 20);
+    for c in cases {
+        let name = c["page"].as_str().unwrap();
+        let dpi = c["dpi"].as_u64().unwrap() as u32;
+        let got = held(&split_page(&data["pages"][name]["spec"]), dpi)
+            .split_text()
+            .unwrap();
+        let what = format!("{name} at {dpi}");
+        assert_eq!(got.width as u64, c["width"].as_u64().unwrap(), "{what}");
+        assert_eq!(got.height as u64, c["height"].as_u64().unwrap(), "{what}");
+        assert_eq!(sum(&got.mask), c["mask"].as_str().unwrap(), "{what}");
+        let ink = (0..got.height as usize)
+            .flat_map(|y| (0..got.width as usize).map(move |x| (x, y)))
+            .filter(|&(x, y)| lazy_scan::bilevel::is_black(&got.mask, got.width as usize, x, y))
+            .count();
+        assert_eq!(ink as u64, c["ink"].as_u64().unwrap(), "{what}");
+        assert_eq!(
+            got.background.width as u64,
+            c["backgroundWidth"].as_u64().unwrap(),
+            "{what}"
+        );
+        assert_eq!(
+            got.background.height as u64,
+            c["backgroundHeight"].as_u64().unwrap(),
+            "{what}"
+        );
+        assert_eq!(
+            sum(&got.background.pixels),
+            c["background"].as_str().unwrap(),
+            "{what}"
+        );
+    }
+}
+
+#[test]
+fn split_text_is_the_direct_call() {
+    let page = solid(100, 60, [230, 226, 210]);
+    let got = held(&page, 200).split_text().unwrap();
+    let direct = lazy_scan::text_split::split(&page, 200).unwrap();
+    assert_eq!(got.mask, direct.mask);
+    assert_eq!(got.background.pixels, direct.background.data);
+}
+
+#[test]
+fn split_text_refuses_what_it_cannot_split() {
+    // a zero dpi is read as one, as for the other steps
+    assert!(held(&solid(8, 8, [200, 200, 200]), 0).split_text().is_ok());
+    // one row over 2^28 pixels, in zeroed memory the system hands out untouched
+    let big = ScanImage {
+        width: 1 << 14,
+        height: (1 << 14) + 1,
+        pixels: vec![0; (1 << 30) + (1 << 16)].into(),
+    };
+    assert!(PageScan::new(big, 300).unwrap().split_text().is_err());
+}

@@ -2,19 +2,23 @@
 //! the spine's shadow, glare, flattening and the adjustments.
 
 use crate::book::BookAxis;
-use crate::{ScanError, ScanImage, ScanQuad, image, invalid, rgba};
+use crate::{Pixels, ScanError, ScanImage, ScanQuad, image, invalid, rgba};
 use lazy_image::Rgba;
 use lazy_scan::adjust::{self, Adjustments, ColorMode};
 use lazy_scan::blank_page::{self, Sensitivity};
 use lazy_scan::gray_image::GrayImage;
 use lazy_scan::patch_code::{self, PatchCode};
 use lazy_scan::spine_shadow::{self, PageEdge};
+use lazy_scan::text_split;
 use lazy_scan::warp::{self, Options as WarpOptions};
 use lazy_scan::{EnhanceMode, Quad, enhance as enhance_page, glare_measure, page_flatten};
 use std::sync::{Arc, OnceLock};
 
 /// The most pixels a cut-out page may have.
 const MAX_WARP_PIXELS: usize = 1 << 28;
+
+/// The most pixels a page may have to be split into text and background.
+const MAX_SPLIT_PIXELS: usize = 1 << 28;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum EnhanceKind {
@@ -209,6 +213,17 @@ pub struct PageAdjustments {
     pub remove_specks: bool,
 }
 
+/// A page cut into the two layers of a mixed-raster PDF page.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct TextSplitPage {
+    /// The ink, one bit a pixel (0 = ink, rows start on a byte), `width` x `height` pixels.
+    pub mask: Pixels,
+    pub width: u32,
+    pub height: u32,
+    /// The page without its ink, at about 100 dpi.
+    pub background: ScanImage,
+}
+
 fn quad(corners: ScanQuad) -> Result<Quad, ScanError> {
     let q: Quad = corners.into();
     if q.0.iter().all(|p| p.x.is_finite() && p.y.is_finite()) {
@@ -358,6 +373,22 @@ impl PageScan {
     /// The fingers at the page's margins painted with paper; `None` when there are none.
     pub fn fill_fingers(&self) -> Result<Option<ScanImage>, ScanError> {
         Ok(page_flatten::fill_fingers(&self.image, self.dpi as f64).map(image))
+    }
+
+    /// The page cut into a one-bit text mask at its own resolution and a color background at about 100 dpi with the ink filled in
+    /// from the paper around it.
+    pub fn split_text(&self) -> Result<TextSplitPage, ScanError> {
+        if self.image.width.saturating_mul(self.image.height) > MAX_SPLIT_PIXELS {
+            return Err(invalid("the page is too large to split"));
+        }
+        let split = text_split::split(&self.image, self.dpi)
+            .ok_or_else(|| invalid("the page has no paper to split"))?;
+        Ok(TextSplitPage {
+            mask: split.mask.into(),
+            width: split.width as u32,
+            height: split.height as u32,
+            background: image(split.background),
+        })
     }
 
     /// The page with `adjustments` applied and then `color`; `None` when nothing is asked for.
