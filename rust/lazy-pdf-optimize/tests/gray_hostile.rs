@@ -115,6 +115,173 @@ fn content_with_millions_of_operations_is_left() {
     let result = optimize(&mut doc, &gray_only(), None).unwrap();
     eprintln!("8 million operations: {:?}", started.elapsed());
     assert_eq!(count(&result.steps), 0);
+    assert!(result.notes.contains(&Note::LeftColor));
+}
+
+fn loose(objects: &[Vec<u8>]) -> Vec<u8> {
+    let mut file = b"%PDF-1.4\n".to_vec();
+    for (i, body) in objects.iter().enumerate() {
+        file.extend(format!("{} 0 obj\n", i + 1).bytes());
+        file.extend(body);
+        file.extend(b"\nendobj\n");
+    }
+    file.extend(b"trailer\n<</Root 1 0 R>>\n");
+    file
+}
+
+fn stream(entries: &str, data: &[u8]) -> Vec<u8> {
+    let mut v = format!("<<{entries} /Length {}>>\nstream\n", data.len()).into_bytes();
+    v.extend(data);
+    v.extend(b"\nendstream");
+    v
+}
+
+fn page_of(contents: &str, streams: Vec<Vec<u8>>) -> Vec<u8> {
+    let mut objects = vec![
+        b"<</Type /Catalog /Pages 2 0 R>>".to_vec(),
+        b"<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200]>>".to_vec(),
+        format!("<</Type /Page /Parent 2 0 R /Contents {contents} /Resources <<>>>>").into_bytes(),
+    ];
+    objects.extend(streams);
+    loose(&objects)
+}
+
+fn contents_of(bytes: Vec<u8>) -> Vec<u8> {
+    let mut doc = open(bytes);
+    let pages = doc.pages();
+    pages[0].contents(&mut doc)
+}
+
+// A page that lists one 1 MB stream 600 times used to be joined into 600 MB, and about 6,000 times into the whole address space.
+#[test]
+fn a_contents_array_that_repeats_a_stream_is_not_joined_at_its_full_length() {
+    let content = b"0 0 m\n".repeat(1_000_000 / 6);
+    let packed = encode::flate(&content, 9);
+    let refs = "4 0 R ".repeat(600);
+    let bytes = page_of(
+        &format!("[{refs}]"),
+        vec![stream("/Filter /FlateDecode", &packed)],
+    );
+    let started = Instant::now();
+    let mut doc = open(bytes);
+    let result = optimize(&mut doc, &gray_only(), None).unwrap();
+    eprintln!("600 repeats of 1 MB: {:?}", started.elapsed());
+    assert_eq!(count(&result.steps), 0);
+    assert!(result.notes.contains(&Note::LeftColor));
+}
+
+// The first stream of a page must not be converted when the second cannot be read.
+#[test]
+fn a_page_with_a_stream_that_is_too_long_is_left_whole() {
+    let mut big = b"1 0 0 sc 0 0 5 5 re f\n".to_vec();
+    big.extend(b"q Q ".repeat(1_100_000));
+    let bytes = page_of(
+        "[4 0 R 5 0 R]",
+        vec![stream("", b"/DeviceRGB cs"), stream("", &big)],
+    );
+    let mut doc = open(bytes);
+    let result = optimize(&mut doc, &gray_only(), None).unwrap();
+    assert_eq!(count(&result.steps), 0);
+    assert!(result.notes.contains(&Note::LeftColor));
+    assert!(contents_of(result.bytes).starts_with(b"/DeviceRGB cs\n1 0 0 sc"));
+}
+
+#[test]
+fn a_page_with_a_stream_that_does_not_decode_is_left_whole() {
+    let bytes = page_of(
+        "[4 0 R 5 0 R]",
+        vec![
+            stream("", b"/DeviceRGB cs"),
+            stream("/Filter /FlateDecode", b"not deflate data"),
+        ],
+    );
+    let mut doc = open(bytes);
+    let result = optimize(&mut doc, &gray_only(), None).unwrap();
+    assert_eq!(count(&result.steps), 0);
+    assert!(result.notes.contains(&Note::LeftColor));
+    assert!(contents_of(result.bytes).starts_with(b"/DeviceRGB cs"));
+}
+
+#[test]
+fn pages_sharing_a_list_of_streams_join_it_once() {
+    let pages = 2000;
+    let kids: String = (0..pages).map(|n| format!("{} 0 R ", 10 + n)).collect();
+    let mut objects = vec![
+        b"<</Type /Catalog /Pages 2 0 R>>".to_vec(),
+        format!("<</Type /Pages /Kids [{kids}] /Count {pages} /MediaBox [0 0 20 20]>>")
+            .into_bytes(),
+    ];
+    let filler = "1 0 0 rg 0 0 5 5 re f\n".repeat(50_000);
+    objects.push(stream("", filler.as_bytes()));
+    objects.push(stream("", filler.as_bytes()));
+    while objects.len() < 9 {
+        objects.push(b"null".to_vec());
+    }
+    for _ in 0..pages {
+        objects.push(
+            b"<</Type /Page /Parent 2 0 R /Contents [3 0 R 4 0 R] /Resources <<>>>>".to_vec(),
+        );
+    }
+    let started = Instant::now();
+    let mut doc = open(loose(&objects));
+    optimize(&mut doc, &gray_only(), None).unwrap();
+    eprintln!("{pages} pages over the list [A B]: {:?}", started.elapsed());
+    assert!(started.elapsed().as_secs() < 60);
+}
+
+/// A codec that counts what it is asked to read.
+struct Counting(std::cell::Cell<usize>);
+
+impl lazy_pdf_optimize::ImageCodec for Counting {
+    fn decode(&self, _: &[u8], _: &str, _: usize) -> Option<lazy_pdf_optimize::Rgba> {
+        self.0.set(self.0.get() + 1);
+        None
+    }
+
+    fn encode_jpeg(&self, _: &lazy_pdf_optimize::Rgba, _: u8) -> Option<Vec<u8>> {
+        None
+    }
+}
+
+/// A JPEG that says it is 65,535 by 65,535 pixels, in a picture whose dictionary says 3,000 by 3,000.
+fn liar() -> Vec<u8> {
+    let mut jpeg = vec![0xFF, 0xD8, 0xFF, 0xC0, 0, 17, 8, 0xFF, 0xFF, 0xFF, 0xFF, 3];
+    jpeg.extend([1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0]);
+    jpeg.extend([0xFF, 0xD9]);
+    jpeg
+}
+
+fn liar_file() -> Vec<u8> {
+    let mut objects = vec![
+        b"<</Type /Catalog /Pages 2 0 R>>".to_vec(),
+        b"<</Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200]>>".to_vec(),
+        b"<</Type /Page /Parent 2 0 R /Contents 4 0 R /Resources <</XObject <</Im0 5 0 R>>>>>>"
+            .to_vec(),
+        stream("", b"q 72 0 0 72 0 0 cm /Im0 Do Q"),
+    ];
+    objects.push(stream(
+        "/Type /XObject /Subtype /Image /Width 3000 /Height 3000 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode",
+        &liar(),
+    ));
+    loose(&objects)
+}
+
+#[test]
+fn a_picture_is_charged_by_the_size_its_data_declares() {
+    let codec = Counting(std::cell::Cell::new(0));
+    let mut doc = open(liar_file());
+    let result = optimize(&mut doc, &gray_only(), Some(&codec)).unwrap();
+    assert_eq!(codec.0.get(), 0);
+    assert_eq!(count(&result.steps), 0);
+
+    let shrink = Options {
+        image_dpi: 100,
+        image_dpi_above: 150,
+        ..Options::default()
+    };
+    let mut doc = open(liar_file());
+    optimize(&mut doc, &shrink, Some(&codec)).unwrap();
+    assert_eq!(codec.0.get(), 0);
 }
 
 #[test]

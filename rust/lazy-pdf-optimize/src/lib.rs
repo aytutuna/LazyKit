@@ -22,7 +22,7 @@
 //! - Grayscale (`Options::grayscale`, no preset uses it) is the reference's step: colour operators and pictures turn gray,
 //!   shadings, spot colours, Lab and patterns stay and are counted (`Note::LeftColor`). JPEG goes through the codec
 //!   as for downsampling; with none, or one that cannot read the picture, the picture stays in colour. A content stream of
-//!   more than 2 million operations is left as it is, and so is all content when the passes over it would read more than the
+//!   more than 1 million operations is left as it is, and so is all content when the passes over it would read more than the
 //!   run may (the pictures are still converted); the reference has neither limit. Linearization is
 //!   `lazy_pdf_syntax::Document::save_linearized`, not part of this crate.
 //!

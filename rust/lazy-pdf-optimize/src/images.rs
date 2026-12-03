@@ -8,7 +8,7 @@ use lazy_pdf_filters::encode;
 use lazy_pdf_syntax::{Dict, Document, Object, Stream};
 
 use crate::budget::Budget;
-use crate::codec::{ImageCodec, Rgba};
+use crate::codec::{ImageCodec, Rgba, coded_size};
 use crate::edit::{name, set_stream};
 use crate::graph::objects;
 use crate::imaging::{Family, describe, shrink, to_rgba, unpack};
@@ -380,13 +380,24 @@ impl<'a> Images<'a> {
             self.needs_codec = true;
             return false;
         };
-        if !self.budget.take(source.0 * source.1 * 4) {
+        // The pixels are charged by the size the data declares when that is bigger than the dictionary's.
+        let declared = coded_size(data, codec_name).map_or(source.0 * source.1, |(w, h)| {
+            (w.saturating_mul(h)).max(source.0 * source.1)
+        });
+        if declared > MAX_PIXELS || !self.budget.take(declared * 4) {
             return false;
         }
         let Some(image) = codec.decode(data, codec_name, 0) else {
             return false;
         };
         if image.width < 1 || image.height < 1 || image.width * image.height > MAX_PIXELS {
+            return false;
+        }
+        // The three-byte copy of the pixels and its shrunk twin.
+        if !self
+            .budget
+            .take(image.width * image.height * 3 + new_width * new_height * 3)
+        {
             return false;
         }
         let rgb = rgb_of(&image);

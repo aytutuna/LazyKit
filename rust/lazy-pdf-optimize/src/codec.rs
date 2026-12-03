@@ -71,3 +71,38 @@ impl ImageCodec for JpegCodec {
         Some(out)
     }
 }
+
+/// The width and height a JPEG or JPEG 2000 stream declares in its own header; none when the header does not show them.
+/// Callers charge the pixels by these, since a dictionary may claim a small picture for a big one.
+pub(crate) fn coded_size(data: &[u8], codec: &str) -> Option<(usize, usize)> {
+    if codec == "DCTDecode" {
+        let mut p = 2;
+        while p + 9 <= data.len() && data[p] == 0xFF {
+            let marker = data[p + 1];
+            let length = usize::from(data[p + 2]) << 8 | usize::from(data[p + 3]);
+            if matches!(marker, 0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF) {
+                let height = usize::from(data[p + 5]) << 8 | usize::from(data[p + 6]);
+                let width = usize::from(data[p + 7]) << 8 | usize::from(data[p + 8]);
+                return Some((width, height));
+            }
+            if marker == 0xDA {
+                return None;
+            }
+            p += 2 + length;
+        }
+        return None;
+    }
+    // JPEG 2000: the image header box, or the codestream's own size marker.
+    let head = &data[..data.len().min(4096)];
+    let be = |at: usize| -> Option<usize> {
+        let bytes: [u8; 4] = head.get(at..at + 4)?.try_into().ok()?;
+        Some(u32::from_be_bytes(bytes) as usize)
+    };
+    if let Some(at) = head.windows(4).position(|w| w == b"ihdr") {
+        return Some((be(at + 8)?, be(at + 4)?));
+    }
+    let at = head.windows(2).position(|w| w == [0xFF, 0x51])?;
+    let width = be(at + 6)?.checked_sub(be(at + 14)?)?;
+    let height = be(at + 10)?.checked_sub(be(at + 18)?)?;
+    Some((width, height))
+}

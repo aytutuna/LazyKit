@@ -17,7 +17,7 @@ use lazy_pdf_fonts::{ContentOperation, InlineImage, parse_content_limited};
 use lazy_pdf_syntax::{Dict, Document, Number, Object, Stream};
 
 use crate::budget::Budget;
-use crate::codec::{ImageCodec, Rgba};
+use crate::codec::{ImageCodec, Rgba, coded_size};
 use crate::edit::{name, set_dict, set_stream};
 use crate::graph::{each_dict, objects};
 use crate::imaging::{Family, describe, to_rgba};
@@ -29,7 +29,10 @@ use crate::walk::is_form;
 const MAX_PIXELS: usize = 32_000_000;
 
 /// A content stream with more operations than this is left as it is.
-const MAX_OPERATIONS: usize = 2_000_000;
+const MAX_OPERATIONS: usize = 1_000_000;
+
+/// The most the streams of a page may add up to for them to be read together.
+const MAX_JOINED: usize = 64 << 20;
 
 /// Alien is a space of three or more components that gray cannot stand in for, or one that was not found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -81,7 +84,8 @@ impl State {
 struct PageRun {
     resources: Option<(Loc, Dict)>,
     streams: Vec<u32>,
-    straddles: bool,
+    /// The page stays as it is: an operator straddles two of its streams, or one of them cannot be read.
+    skip: bool,
 }
 
 /// What a stream's rewrite is made of while it runs.
@@ -126,8 +130,10 @@ pub struct Gray<'a> {
     callers: HashMap<(u32, bool), HashSet<Space>>,
     analysing: bool,
     data: HashMap<u32, Option<Rc<Vec<u8>>>>,
-    /// Streams with more operations than are read, so that the second pass does not parse them again.
-    too_long: HashSet<u32>,
+    /// Whether a stream decodes and has few enough operations to be read, judged once.
+    parseable: HashMap<u32, bool>,
+    /// Whether an operator straddles the streams of a page, by the list of them; none when they cannot be joined.
+    joins: HashMap<Vec<u32>, Option<bool>>,
     pub streams: usize,
     pub images: usize,
     pub left: usize,
@@ -157,7 +163,8 @@ impl<'a> Gray<'a> {
             callers: HashMap::new(),
             analysing: false,
             data: HashMap::new(),
-            too_long: HashSet::new(),
+            parseable: HashMap::new(),
+            joins: HashMap::new(),
             streams: 0,
             images: 0,
             left: 0,
@@ -172,15 +179,16 @@ impl<'a> Gray<'a> {
         for page in doc.pages().iter() {
             let dict = page.dict(doc);
             let streams = content_streams(doc, &dict);
-            let straddles = self.straddles(doc, &streams);
-            if straddles {
+            let skip =
+                !self.all_parseable(doc, &streams) || self.straddles(doc, &streams) != Some(false);
+            if skip {
                 self.frozen.extend(&streams);
             }
             used.extend(&streams);
             pages.push(PageRun {
                 resources: page_resources(doc, page.reference.number),
                 streams,
-                straddles,
+                skip,
             });
         }
         let all: Vec<(u32, Arc<Object>)> = objects(doc)
@@ -275,7 +283,7 @@ impl<'a> Gray<'a> {
     /// is left as it is, since half a rewrite would leave a form with operands for a space its callers dropped.
     fn affordable(&mut self, doc: &mut Document, pages: &[PageRun], forms: &[u32]) -> bool {
         let mut work = 0usize;
-        for page in pages.iter().filter(|p| !p.straddles) {
+        for page in pages.iter().filter(|p| !p.skip) {
             for &stream in &page.streams {
                 work = work.saturating_add(self.decoded(doc, stream).map_or(0, |d| d.len()));
             }
@@ -286,39 +294,79 @@ impl<'a> Gray<'a> {
         self.budget.take(work.saturating_mul(2))
     }
 
-    // An operator may sit in a later stream than its operands (7.8.2), and each stream is rewritten on its own.
-    fn straddles(&mut self, doc: &mut Document, streams: &[u32]) -> bool {
-        if streams.len() < 2 {
-            return false;
+    /// Whether a stream decodes and has no more operations than are read; each stream is judged once and the parse is
+    /// charged to the run.
+    fn is_parseable(&mut self, doc: &mut Document, number: u32) -> bool {
+        if let Some(known) = self.parseable.get(&number) {
+            return *known;
         }
-        let mut joined: Vec<u8> = Vec::new();
-        let mut ends: Vec<usize> = Vec::new();
+        let ok = match self.decoded(doc, number) {
+            Some(data) => {
+                self.budget.take(data.len()) && parse_content_limited(&data, MAX_OPERATIONS).is_ok()
+            }
+            None => false,
+        };
+        self.parseable.insert(number, ok);
+        ok
+    }
+
+    fn all_parseable(&mut self, doc: &mut Document, streams: &[u32]) -> bool {
+        let mut all = true;
         for &stream in streams {
-            let Some(data) = self.decoded(doc, stream) else {
-                return false;
-            };
-            joined.extend_from_slice(&data);
+            all &= self.is_parseable(doc, stream);
+        }
+        all
+    }
+
+    // An operator may sit in a later stream than its operands (7.8.2), and each stream is rewritten on its own. The
+    // streams are joined once for each list of them, and the join is charged before it is made; none when it is
+    // too long to make.
+    fn straddles(&mut self, doc: &mut Document, streams: &[u32]) -> Option<bool> {
+        if streams.len() < 2 {
+            return Some(false);
+        }
+        if let Some(known) = self.joins.get(streams) {
+            return *known;
+        }
+        let found = self.join(doc, streams);
+        self.joins.insert(streams.to_vec(), found);
+        found
+    }
+
+    fn join(&mut self, doc: &mut Document, streams: &[u32]) -> Option<bool> {
+        let mut parts = Vec::with_capacity(streams.len());
+        let mut total = 0usize;
+        for &stream in streams {
+            let data = self.decoded(doc, stream)?;
+            total = total.saturating_add(data.len() + 1);
+            parts.push(data);
+        }
+        if total > MAX_JOINED || !self.budget.take(total) {
+            return None;
+        }
+        let mut joined: Vec<u8> = Vec::with_capacity(total);
+        let mut ends: Vec<usize> = Vec::with_capacity(streams.len());
+        for data in &parts {
+            joined.extend_from_slice(data);
             ends.push(joined.len());
             joined.push(b'\n');
         }
-        let Ok(operations) = parse_content_limited(&joined, MAX_OPERATIONS) else {
-            return false;
-        };
+        let operations = parse_content_limited(&joined, MAX_OPERATIONS).ok()?;
         for op in &operations {
             let at = match ends.binary_search(&op.start) {
                 Ok(found) => found + 1,
                 Err(insert) => insert,
             };
             if at < ends.len() && op.end > ends[at] {
-                return true;
+                return Some(true);
             }
         }
-        false
+        Some(false)
     }
 
     fn pass(&mut self, doc: &mut Document, pages: &[PageRun], forms: &[u32]) {
         for page in pages {
-            if page.straddles {
+            if page.skip {
                 self.left += 1;
                 continue;
             }
@@ -343,6 +391,10 @@ impl<'a> Gray<'a> {
             }
         }
         for &form in forms {
+            if !self.is_parseable(doc, form) {
+                self.left += 1;
+                continue;
+            }
             let resources = match doc.get(form).as_deref() {
                 Some(Object::Stream(s)) => doc.dict_of(&s.dict, "Resources"),
                 _ => None,
@@ -488,14 +540,10 @@ impl<'a> Gray<'a> {
         resources: Option<&Dict>,
         state: &mut State,
     ) {
-        if self.too_long.contains(&stream) {
-            return;
-        }
         let Some(data) = self.decoded(doc, stream) else {
             return;
         };
         let Ok(operations) = parse_content_limited(&data, MAX_OPERATIONS) else {
-            self.too_long.insert(stream);
             return;
         };
         let frozen = self.frozen.contains(&stream);
@@ -808,14 +856,22 @@ impl<'a> Gray<'a> {
                 let readable = self.codec.is_some()
                     && !dict.contains_key("Decode")
                     && self.decodable(doc, dict, kind, &decoded.data);
+                // The pixels are charged by the size the data declares when that is bigger than the dictionary's.
+                let declared = coded_size(&decoded.data, kind).map_or(width * height, |(w, h)| {
+                    (w.saturating_mul(h)).max(width * height)
+                });
                 let image = match self.codec {
-                    Some(codec) if readable && self.budget.take(width * height * 4) => codec
-                        .decode(
-                            &decoded.data,
-                            kind,
-                            if kind == "JPXDecode" { components } else { 0 },
-                        )
-                        .filter(|image| kind != "JPXDecode" || opaque(image)),
+                    Some(codec)
+                        if readable && declared <= MAX_PIXELS && self.budget.take(declared * 4) =>
+                    {
+                        codec
+                            .decode(
+                                &decoded.data,
+                                kind,
+                                if kind == "JPXDecode" { components } else { 0 },
+                            )
+                            .filter(|image| kind != "JPXDecode" || opaque(image))
+                    }
                     _ => None,
                 };
                 match image {
@@ -842,8 +898,16 @@ impl<'a> Gray<'a> {
             self.left += 1;
             return;
         }
-        let matte = self.matte_gray(doc, dict, family, components);
         let count = pixels.width * pixels.height;
+        // The gray samples, and for a coded picture the pixels and the JPEG written from them.
+        if !self
+            .budget
+            .take(count * if coded.is_some() { 5 } else { 1 })
+        {
+            self.left += 1;
+            return;
+        }
+        let matte = self.matte_gray(doc, dict, family, components);
         let gray: Vec<u8> = (0..count)
             .map(|i| {
                 luminance8(
