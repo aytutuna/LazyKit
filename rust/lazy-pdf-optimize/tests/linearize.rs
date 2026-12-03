@@ -433,6 +433,18 @@ fn many_pages_over_many_shared_objects_pass_the_checks() {
     assert_eq!(parameters["N"], 300);
 }
 
+// Every page lists each shared object it uses, which was 16 bytes a time: 750 KB of file reached 1 GB.
+#[test]
+fn lists_of_shared_objects_are_limited_by_the_file() {
+    let started = std::time::Instant::now();
+    let mut doc = open(crowd(5000, 5000));
+    let result = doc.save_linearized(&SaveOptions::default());
+    eprintln!("crowd of 5000 x 5000: {:?}", started.elapsed());
+    let error = result.expect_err("refused");
+    assert!(error.detail.contains("too large"), "{error}");
+    assert!(started.elapsed().as_secs() < 30);
+}
+
 #[test]
 fn a_crowd_past_the_visit_limit_is_refused_in_good_time() {
     // About 2 * pages * shared visits: more than the 100 million the walks may make.

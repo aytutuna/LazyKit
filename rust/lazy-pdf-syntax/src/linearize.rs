@@ -122,7 +122,7 @@ struct Linearizer<'a> {
     part9: Vec<usize>,
     /// The objects each page's section holds, in order; the first page's is the first-page section.
     page_objects: Vec<Vec<usize>>,
-    page_shared: Vec<Vec<usize>>,
+    page_shared: Vec<Vec<u32>>,
 
     blob: Vec<u8>,
     start: Vec<usize>,
@@ -541,11 +541,15 @@ impl Linearizer<'_> {
         self.page_objects = Vec::with_capacity(count);
         self.page_shared = Vec::with_capacity(count);
         let mut part8 = Vec::new();
+        // Each page lists the shared objects it uses, so the lists can add up to pages times shared objects: they are
+        // limited by what the file could hold of them.
+        let max_references = (1 << 20) + self.doc.length().saturating_mul(4).min(7 << 20);
+        let mut references = 0usize;
         for p in 0..count {
             token += 1;
             let start = self.page_item[p];
             let mut own = Vec::new();
-            let mut uses = Vec::new();
+            let mut uses: Vec<u32> = Vec::new();
             self.walk(start, &mut mark, token, |o| {
                 if open[o] {
                     return false;
@@ -561,10 +565,16 @@ impl Linearizer<'_> {
                         placed[o] = true;
                         part8.push(o);
                     }
-                    uses.push(o);
+                    if references < max_references {
+                        references += 1;
+                        uses.push(o as u32);
+                    }
                 }
                 true
             })?;
+            if references >= max_references {
+                return Err(too_large());
+            }
             self.page_objects.push(own);
             self.page_shared.push(uses);
         }
@@ -931,12 +941,12 @@ impl Linearizer<'_> {
     /// The hint stream object, from offsets that do not count the stream itself.
     fn hint_stream(&self, at: &[u64]) -> Result<Vec<u8>, ReadError> {
         let part6 = self.part6();
-        let mut entry_of: HashMap<usize, i64> = HashMap::new();
+        let mut entry_of: HashMap<u32, u32> = HashMap::new();
         for (i, &o) in part6.iter().enumerate() {
-            entry_of.insert(o, i as i64);
+            entry_of.insert(o as u32, i as u32);
         }
         for (i, &o) in self.part8.iter().enumerate() {
-            entry_of.insert(o, (part6.len() + i) as i64);
+            entry_of.insert(o as u32, (part6.len() + i) as u32);
         }
 
         let mut pages = Vec::with_capacity(self.page_item.len());
@@ -1103,7 +1113,7 @@ fn entry(offset: u64) -> String {
 struct PageHint {
     objects: i64,
     length: i64,
-    shared: Vec<i64>,
+    shared: Vec<u32>,
     content_offset: i64,
     content_length: i64,
 }
@@ -1143,7 +1153,7 @@ fn tables(
     let bits_id = bits(
         pages
             .iter()
-            .map(|p| p.shared.last().copied().unwrap_or(0))
+            .map(|p| i64::from(p.shared.last().copied().unwrap_or(0)))
             .max()
             .unwrap_or(0),
     );
@@ -1176,7 +1186,7 @@ fn tables(
     w.align();
     for p in pages {
         for &id in &p.shared {
-            w.write(id, bits_id);
+            w.write(i64::from(id), bits_id);
         }
     }
     w.align();
