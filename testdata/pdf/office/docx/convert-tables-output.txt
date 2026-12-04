@@ -1,0 +1,595 @@
+> table grid and widths
+page 1 612.00 792.00
+text 89.40 81.34 Times New Roman/Regular 10.00 000000 +0.00 "a1"
+text 189.40 81.34 Times New Roman/Regular 10.00 000000 +0.00 "b1"
+text 189.40 92.83 Times New Roman/Regular 10.00 000000 +0.00 "b1 second"
+text 89.40 104.33 Times New Roman/Regular 10.00 000000 +0.00 "a2"
+text 72.00 115.83 Times New Roman/Regular 10.00 000000 +0.00 "after"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 89.4 710.66 Td
+| <00040002> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 189.4 710.66 Td
+| <00050002> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 189.4 699.17 Td
+| <000500020001000D00080006000B000A0007> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 89.4 687.67 Td
+| <00040003> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 676.17 Td
+| <00040009000E0008000C> Tj
+| ET
+> table without a grid takes widths from the cells
+page 1 612.00 792.00
+text 236.40 81.34 Times New Roman/Regular 10.00 000000 +0.00 "a"
+text 286.40 81.34 Times New Roman/Regular 10.00 000000 +0.00 "b"
+text 286.40 92.83 Times New Roman/Regular 10.00 000000 +0.00 "c"
+text 336.40 92.83 Times New Roman/Regular 10.00 000000 +0.00 "d"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 236.4 710.66 Td
+| <0001> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 286.4 710.66 Td
+| <0002> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 286.4 699.17 Td
+| <0003> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 336.4 699.17 Td
+| <0004> Tj
+| ET
+> table spans and vertical merge
+page 1 612.00 792.00
+text 77.40 81.34 Times New Roman/Regular 10.00 000000 +0.00 "wide"
+text 177.40 81.34 Times New Roman/Regular 10.00 000000 +0.00 "tall"
+text 77.40 92.83 Times New Roman/Regular 10.00 000000 +0.00 "x"
+text 127.40 92.83 Times New Roman/Regular 10.00 000000 +0.00 "y"
+text 77.40 104.33 Times New Roman/Regular 10.00 000000 +0.00 "left"
+text 127.40 104.33 Times New Roman/Regular 10.00 000000 +0.00 "m"
+text 127.40 115.83 Times New Roman/Regular 10.00 000000 +0.00 "n"
+text 177.40 115.83 Times New Roman/Regular 10.00 000000 +0.00 "o"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 77.4 710.66 Td
+| <000B000500020003> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 177.4 710.66 Td
+| <000A000100060006> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 77.4 699.17 Td
+| <000C> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 127.4 699.17 Td
+| <000D> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 77.4 687.67 Td
+| <000600030004000A> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 127.4 687.67 Td
+| <0007> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 127.4 676.17 Td
+| <0008> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 177.4 676.17 Td
+| <0009> Tj
+| ET
+> table borders from the table and the cells
+page 1 612.00 792.00
+text 77.40 81.34 Times New Roman/Regular 10.00 000000 +0.00 "a"
+text 177.40 81.34 Times New Roman/Regular 10.00 000000 +0.00 "b"
+rect 71.50 71.50 101.00 1.00 ff0000
+rect 71.00 82.50 102.00 2.00 0000ff
+rect 71.50 71.50 1.00 12.50 ff0000
+rect 171.50 71.50 101.00 1.00 ff0000
+rect 171.75 83.25 100.50 0.50 000000
+rect 271.50 71.50 1.00 12.50 ff0000
+text 77.40 92.83 Times New Roman/Regular 10.00 000000 +0.00 "c"
+text 177.40 92.83 Times New Roman/Regular 10.00 000000 +0.00 "d"
+rect 71.00 82.50 102.00 2.00 0000ff
+rect 71.50 94.50 101.00 1.00 ff0000
+rect 71.50 83.00 1.00 12.50 ff0000
+rect 171.25 82.75 1.50 13.00 000000
+rect 171.75 83.25 100.50 0.50 000000
+rect 271.50 83.00 1.00 12.50 ff0000
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 77.4 710.66 Td
+| <0001> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 177.4 710.66 Td
+| <0002> Tj
+| ET
+| 1 0 0 rg
+| 71.5 719.5 101 1 re
+| f
+| 0 0 1 rg
+| 71 707.5 102 2 re
+| f
+| 1 0 0 rg
+| 71.5 708 1 12.5 re
+| f
+| 171.5 719.5 101 1 re
+| f
+| 0 0 0 rg
+| 171.75 708.25 100.5 0.5 re
+| f
+| 1 0 0 rg
+| 271.5 708 1 12.5 re
+| f
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 77.4 699.17 Td
+| <0003> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 177.4 699.17 Td
+| <0004> Tj
+| ET
+| 0 0 1 rg
+| 71 707.5 102 2 re
+| f
+| 1 0 0 rg
+| 71.5 696.5 101 1 re
+| f
+| 71.5 696.5 1 12.5 re
+| f
+| 0 0 0 rg
+| 171.25 696.25 1.5 13 re
+| f
+| 171.75 708.25 100.5 0.5 re
+| f
+| 1 0 0 rg
+| 271.5 696.5 1 12.5 re
+| f
+> table border conflicts
+page 1 612.00 792.00
+text 77.40 81.34 Times New Roman/Regular 10.00 000000 +0.00 "a"
+text 177.40 81.34 Times New Roman/Regular 10.00 000000 +0.00 "b"
+rect 71.50 83.00 101.00 1.00 808080
+rect 171.50 71.50 1.00 12.50 000000
+rect 171.75 83.25 100.50 0.50 000000
+text 77.40 92.83 Times New Roman/Regular 10.00 000000 +0.00 "c"
+text 177.40 92.83 Times New Roman/Regular 10.00 000000 +0.00 "d"
+rect 71.50 83.00 101.00 1.00 808080
+rect 171.75 83.25 100.50 0.50 000000
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 77.4 710.66 Td
+| <0001> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 177.4 710.66 Td
+| <0002> Tj
+| ET
+| 0.502 0.502 0.502 rg
+| 71.5 708 101 1 re
+| f
+| 0 0 0 rg
+| 171.5 708 1 12.5 re
+| f
+| 171.75 708.25 100.5 0.5 re
+| f
+| BT
+| /F1 10 Tf
+| 77.4 699.17 Td
+| <0003> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 177.4 699.17 Td
+| <0004> Tj
+| ET
+| 0.502 0.502 0.502 rg
+| 71.5 708 101 1 re
+| f
+| 0 0 0 rg
+| 171.75 708.25 100.5 0.5 re
+| f
+> table shading margins and vertical alignment
+page 1 612.00 792.00
+rect 72.00 72.00 100.00 40.00 ffff00
+rect 172.00 72.00 100.00 40.00 00ff00
+text 82.00 96.59 Times New Roman/Regular 10.00 000000 +0.00 "yellow"
+text 172.00 109.84 Times New Roman/Regular 10.00 000000 +0.00 "green"
+text 282.00 83.34 Times New Roman/Regular 10.00 000000 +0.00 "none"
+rect 72.00 112.00 100.00 25.00 eeeeee
+| 1 1 0 rg
+| 72 680 100 40 re
+| f
+| 0 1 0 rg
+| 172 680 100 40 re
+| f
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 82 695.41 Td
+| <000800010003000300050007> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 172 682.16 Td
+| <00020006000100010004> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 282 708.66 Td
+| <0004000500040001> Tj
+| ET
+| 0.933 0.933 0.933 rg
+| 72 655 100 25 re
+| f
+> table header rows
+page 1 612.00 792.00
+text 77.40 81.34 Times New Roman/Regular 10.00 000000 +0.00 "head"
+text 77.40 92.83 Times New Roman/Regular 10.00 000000 +0.00 "not a header"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 77.4 710.66 Td
+| <0005000400020003> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 77.4 699.17 Td
+| <000600070009000100020001000500040002000300040008> Tj
+| ET
+> table style supplies borders, banding and text format
+page 1 612.00 792.00
+rect 72.00 72.00 100.00 12.65 1f3864
+rect 172.00 72.00 100.00 12.65 1f3864
+text 77.40 82.27 Times New Roman/Bold, Italic 11.00 ffffff +0.00 "h1"
+text 177.40 82.27 Times New Roman/Bold 11.00 ffffff +0.00 "h2"
+rect 71.75 71.75 100.50 0.50 000000
+rect 71.75 84.40 100.50 0.50 000000
+rect 71.75 71.75 0.50 13.15 000000
+rect 171.75 71.75 0.50 13.15 000000
+rect 171.75 71.75 100.50 0.50 000000
+rect 171.75 84.40 100.50 0.50 000000
+rect 271.75 71.75 0.50 13.15 000000
+rect 72.00 84.65 100.00 12.65 d9e2f3
+rect 172.00 84.65 100.00 12.65 d9e2f3
+text 77.40 94.92 Times New Roman/Italic 11.00 000000 +0.00 "r1c1"
+text 177.40 94.92 Times New Roman/Regular 11.00 000000 +0.00 "r1c2"
+rect 71.75 84.40 100.50 0.50 000000
+rect 71.75 97.05 100.50 0.50 000000
+rect 71.75 84.40 0.50 13.15 000000
+rect 171.75 84.40 0.50 13.15 000000
+rect 171.75 84.40 100.50 0.50 000000
+rect 171.75 97.05 100.50 0.50 000000
+rect 271.75 84.40 0.50 13.15 000000
+rect 172.00 97.30 100.00 12.65 ffc000
+text 77.40 107.57 Times New Roman/Italic 11.00 000000 +0.00 "r2c1"
+text 177.40 107.57 Times New Roman/Regular 11.00 000000 +0.00 "r2c2"
+rect 71.75 97.05 100.50 0.50 000000
+rect 71.75 109.70 100.50 0.50 000000
+rect 71.75 97.05 0.50 13.15 000000
+rect 171.75 97.05 0.50 13.15 000000
+rect 171.75 97.05 100.50 0.50 000000
+rect 171.75 109.70 100.50 0.50 000000
+rect 271.75 97.05 0.50 13.15 000000
+rect 72.00 109.95 100.00 12.65 d9e2f3
+rect 172.00 109.95 100.00 12.65 d9e2f3
+text 77.40 120.22 Times New Roman/Italic 11.00 000000 +0.00 "r3c1"
+text 177.40 120.22 Times New Roman/Regular 11.00 000000 +0.00 "r3c2"
+rect 71.75 109.70 100.50 0.50 000000
+rect 71.75 122.35 100.50 0.50 000000
+rect 71.75 109.70 0.50 13.15 000000
+rect 171.75 109.70 0.50 13.15 000000
+rect 171.75 109.70 100.50 0.50 000000
+rect 171.75 122.35 100.50 0.50 000000
+rect 271.75 109.70 0.50 13.15 000000
+| 0.122 0.22 0.392 rg
+| 72 707.35 100 12.65 re
+| f
+| 172 707.35 100 12.65 re
+| f
+| 1 1 1 rg
+| BT
+| /F1 11 Tf
+| 77.4 709.73 Td
+| <00020001> Tj
+| ET
+| BT
+| /F2 11 Tf
+| 177.4 709.73 Td
+| <00020001> Tj
+| ET
+| 0 0 0 rg
+| 71.75 719.75 100.5 0.5 re
+| f
+| 71.75 707.1 100.5 0.5 re
+| f
+| 71.75 707.1 0.5 13.15 re
+| f
+| 171.75 707.1 0.5 13.15 re
+| f
+| 171.75 719.75 100.5 0.5 re
+| f
+| 171.75 707.1 100.5 0.5 re
+| f
+| 271.75 707.1 0.5 13.15 re
+| f
+| 0.851 0.886 0.953 rg
+| 72 694.7 100 12.65 re
+| f
+| 172 694.7 100 12.65 re
+| f
+| 0 0 0 rg
+| BT
+| /F3 11 Tf
+| 77.4 697.08 Td
+| <0005000100040001> Tj
+| ET
+| BT
+| /F4 11 Tf
+| 177.4 697.08 Td
+| <0005000100040002> Tj
+| ET
+| 71.75 707.1 100.5 0.5 re
+| f
+| 71.75 694.45 100.5 0.5 re
+| f
+| 71.75 694.45 0.5 13.15 re
+| f
+| 171.75 694.45 0.5 13.15 re
+| f
+| 171.75 707.1 100.5 0.5 re
+| f
+| 171.75 694.45 100.5 0.5 re
+| f
+| 271.75 694.45 0.5 13.15 re
+| f
+| 1 0.753 0 rg
+| 172 682.05 100 12.65 re
+| f
+| 0 0 0 rg
+| BT
+| /F3 11 Tf
+| 77.4 684.43 Td
+| <0005000200040001> Tj
+| ET
+| BT
+| /F4 11 Tf
+| 177.4 684.43 Td
+| <0005000200040002> Tj
+| ET
+| 71.75 694.45 100.5 0.5 re
+| f
+| 71.75 681.8 100.5 0.5 re
+| f
+| 71.75 681.8 0.5 13.15 re
+| f
+| 171.75 681.8 0.5 13.15 re
+| f
+| 171.75 694.45 100.5 0.5 re
+| f
+| 171.75 681.8 100.5 0.5 re
+| f
+| 271.75 681.8 0.5 13.15 re
+| f
+| 0.851 0.886 0.953 rg
+| 72 669.4 100 12.65 re
+| f
+| 172 669.4 100 12.65 re
+| f
+| 0 0 0 rg
+| BT
+| /F3 11 Tf
+| 77.4 671.78 Td
+| <0005000300040001> Tj
+| ET
+| BT
+| /F4 11 Tf
+| 177.4 671.78 Td
+| <0005000300040002> Tj
+| ET
+| 71.75 681.8 100.5 0.5 re
+| f
+| 71.75 669.15 100.5 0.5 re
+| f
+| 71.75 669.15 0.5 13.15 re
+| f
+| 171.75 669.15 0.5 13.15 re
+| f
+| 171.75 681.8 100.5 0.5 re
+| f
+| 171.75 669.15 100.5 0.5 re
+| f
+| 271.75 669.15 0.5 13.15 re
+| f
+> table content: page breaks and sections stay in the cell
+page 1 612.00 792.00
+text 77.40 81.34 Times New Roman/Regular 10.00 000000 +0.00 "one"
+text 77.40 92.83 Times New Roman/Regular 10.00 000000 +0.00 "two"
+text 77.40 104.33 Times New Roman/Regular 10.00 000000 +0.00 "three"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 77.4 710.66 Td
+| <000400030001> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 77.4 699.17 Td
+| <000600070004> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 77.4 687.67 Td
+| <00060002000500010001> Tj
+| ET
+> nested tables and tables in headers are read as their paragraphs
+page 1 612.00 792.00
+text 72.00 45.34 Times New Roman/Regular 10.00 000000 +0.00 "in header"
+text 77.40 81.34 Times New Roman/Regular 10.00 000000 +0.00 "outer"
+text 77.40 92.83 Times New Roman/Regular 10.00 000000 +0.00 "inner"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 746.66 Td
+| <000600070001000500040002000300040009> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 77.4 710.66 Td
+| <0008000B000A00040009> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 77.4 699.17 Td
+| <00060007000700040009> Tj
+| ET
+skipped table 2
+> table in a right to left section reads from the right
+page 1 612.00 792.00
+rect 278.00 72.00 250.00 11.50 ffff00
+text 283.40 81.34 Times New Roman/Regular 10.00 000000 +0.00 rtl "אבג"
+text 233.40 81.34 Times New Roman/Regular 10.00 000000 +0.00 "b"
+rect 277.75 71.75 0.50 12.00 00ff00
+rect 527.50 71.50 1.00 12.50 ff0000
+rect 227.00 71.00 2.00 13.50 0000ff
+text 283.00 92.83 Times New Roman/Regular 10.00 000000 +0.00 "c"
+text 233.40 92.83 Times New Roman/Regular 10.00 000000 +0.00 "d"
+rect 277.75 83.25 0.50 12.00 00ff00
+rect 427.25 82.75 1.50 13.00 000000
+rect 227.00 82.50 2.00 13.50 0000ff
+| 1 1 0 rg
+| 278 708.5 250 11.5 re
+| f
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 283.4 710.66 Td
+| <000600050004> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 233.4 710.66 Td
+| <0001> Tj
+| ET
+| 0 1 0 rg
+| 277.75 708.25 0.5 12 re
+| f
+| 1 0 0 rg
+| 527.5 708 1 12.5 re
+| f
+| 0 0 1 rg
+| 227 707.5 2 13.5 re
+| f
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 283 699.17 Td
+| <0002> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 233.4 699.17 Td
+| <0003> Tj
+| ET
+| 0 1 0 rg
+| 277.75 696.75 0.5 12 re
+| f
+| 0 0 0 rg
+| 427.25 696.25 1.5 13 re
+| f
+| 0 0 1 rg
+| 227 696 2 13.5 re
+| f
+> table alignment in a right to left table
+page 1 612.00 792.00
+text 495.40 81.34 Times New Roman/Regular 10.00 000000 +0.00 "left is the"
+text 495.40 92.83 Times New Roman/Regular 10.00 000000 +0.00 "start"
+text 77.40 104.33 Times New Roman/Regular 10.00 000000 +0.00 "end"
+text 286.40 115.83 Times New Roman/Regular 10.00 000000 +0.00 "center"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 495.4 710.66 Td
+| <000900050006000D00010008000C0001000D00070005> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 495.4 699.17 Td
+| <000C000D0002000B000D> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 77.4 687.67 Td
+| <0005000A0004> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 286.4 676.17 Td
+| <00030005000A000D0005000B> Tj
+| ET
+> table direction from the style and switched off
+page 1 612.00 792.00
+text 495.40 81.34 Times New Roman/Regular 10.00 000000 +0.00 "a"
+text 395.40 81.34 Times New Roman/Regular 10.00 000000 +0.00 "b"
+text 77.40 92.83 Times New Roman/Regular 10.00 000000 +0.00 "a"
+text 127.40 92.83 Times New Roman/Regular 10.00 000000 +0.00 "b"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 495.4 710.66 Td
+| <0001> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 395.4 710.66 Td
+| <0002> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 77.4 699.17 Td
+| <0001> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 127.4 699.17 Td
+| <0002> Tj
+| ET

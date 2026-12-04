@@ -1,0 +1,1209 @@
+> plain paragraphs without styles
+page 1 612.00 792.00
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "Hello "
+text 96.72 81.34 Times New Roman/Bold 10.00 000000 +0.00 "bold words"
+text 72.00 104.33 Times New Roman/Regular 10.00 000000 +0.00 "Two runs, one format"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <0003000600080008000B0001> Tj
+| ET
+| BT
+| /F2 10 Tf
+| 96.72 710.66 Td
+| <0002000500040003000100080005000600030007> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 687.67 Td
+| <00040010000B0001000C000F000A000D00020001000B000A000600010007000B000C00090005000E> Tj
+| ET
+> defaults and style chain
+page 1 612.00 792.00
+text 289.33 99.86 Cambria/Bold 16.00 2f5496 +0.00 "Title"
+text 108.00 128.74 Cambria/Bold, Italic 13.00 2f5496 +0.00 "Sub"
+text 72.00 143.53 Calibri/Regular 11.00 000000 +0.00 "Body "
+text 97.03 143.53 Calibri/Bold 11.00 c00000 +0.00 "strong"
+text 126.17 143.53 Calibri/Italic 11.00 c00000 +0.00 " LOUD ONE"
+text 72.00 172.02 Calibri/Regular 11.00 000000 +0.00 "unknown styles fall back"
+| 0.184 0.329 0.588 rg
+| BT
+| /F1 16 Tf
+| 289.33 692.14 Td
+| <00010003000500040002> Tj
+| ET
+| BT
+| /F2 13 Tf
+| 108 663.26 Td
+| <000100030002> Tj
+| ET
+| 0 0 0 rg
+| BT
+| /F3 11 Tf
+| 72 648.47 Td
+| <0002000B000600100001> Tj
+| ET
+| 0.753 0 0 rg
+| BT
+| /F4 11 Tf
+| 97.03 648.47 Td
+| <000500060004000300020001> Tj
+| ET
+| BT
+| /F5 11 Tf
+| 126.17 648.47 Td
+| <000100040006000700020001000600050003> Tj
+| ET
+| 0 0 0 rg
+| BT
+| /F3 11 Tf
+| 72 619.98 Td
+| <000E000A0009000A000B000F000A0001000C000D001000110007000C0001000800030011001100010004000300050009> Tj
+| ET
+> style chain that loops
+page 1 612.00 792.00
+text 72.00 81.34 Times New Roman/Bold, Italic 10.00 000000 +0.00 "loops stop"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <0002000300030004000500010005000600030004> Tj
+| ET
+> theme fonts and colors
+page 1 612.00 792.00
+text 72.00 81.85 Arial/Regular 10.50 000000 +0.00 "minor theme font"
+text 72.00 93.92 Cambria/Regular 10.50 4472c4 +0.00 "major"
+text 97.35 93.92 Arial/Regular 10.50 4472c4 +0.00 "accent"
+text 128.28 93.92 Arial/Regular 10.50 44546a +0.00 "text2"
+text 151.05 93.92 Courier New/Regular 10.50 00ff00 +0.00 "cached value wins"
+| 0 0 0 rg
+| BT
+| /F1 10.5 Tf
+| 72 710.15 Td
+| <00090008000A000B000C0001000D000700050009000500010006000B000A000D> Tj
+| ET
+| 0.267 0.447 0.769 rg
+| BT
+| /F2 10.5 Tf
+| 72 698.08 Td
+| <00030001000200040005> Tj
+| ET
+| BT
+| /F1 10.5 Tf
+| 97.35 698.08 Td
+| <0003000400040005000A000D> Tj
+| ET
+| 0.267 0.329 0.416 rg
+| BT
+| /F1 10.5 Tf
+| 128.28 698.08 Td
+| <000D0005000E000D0002> Tj
+| ET
+| 0 1 0 rg
+| BT
+| /F3 10.5 Tf
+| 151.05 698.08 Td
+| <0003000200030006000500040001000C00020008000B00050001000D00070009000A> Tj
+| ET
+> run properties
+page 1 612.00 792.00
+rect 72.00 72.00 33.07 16.10 ffff00
+text 72.00 85.07 Times New Roman/Bold, Italic 14.00 ff0000 +0.00 "all on"
+text 105.07 85.07 Times New Roman/Regular 10.00 000000 +0.00 "all off"
+rect 72.00 86.47 33.07 0.70 ff0000
+rect 72.00 80.87 33.07 0.70 ff0000
+text 72.00 97.62 Times New Roman/Regular 10.00 000000 +0.00 "x"
+text 77.00 94.32 Times New Roman/Regular 6.67 000000 +0.00 "2"
+text 80.33 97.62 Times New Roman/Regular 10.00 000000 +0.00 "H"
+text 87.56 99.30 Times New Roman/Regular 8.00 000000 +0.00 "2"
+text 91.56 97.62 Times New Roman/Regular 10.00 000000 +0.00 "dstrike"
+rect 91.56 94.62 27.22 0.50 000000
+text 72.00 110.37 Times New Roman/Regular 10.00 000000 +0.00 "SHOUT ÄÖshown"
+| 1 1 0 rg
+| 72 703.9 33.07 16.1 re
+| f
+| 1 0 0 rg
+| BT
+| /F1 14 Tf
+| 72 706.93 Td
+| <000200030003000100050004> Tj
+| ET
+| 0 0 0 rg
+| BT
+| /F2 10 Tf
+| 105.07 706.93 Td
+| <00090010001000010012000C000C> Tj
+| ET
+| 1 0 0 rg
+| 72 704.83 33.07 0.7 re
+| f
+| 72 710.43 33.07 0.7 re
+| f
+| 0 0 0 rg
+| BT
+| /F2 10 Tf
+| 72 694.38 Td
+| <0017> Tj
+| ET
+| BT
+| /F2 6.67 Tf
+| 77 697.68 Td
+| <0002> Tj
+| ET
+| BT
+| /F2 10 Tf
+| 80.33 694.38 Td
+| <0004> Tj
+| ET
+| BT
+| /F2 8 Tf
+| 87.56 692.7 Td
+| <0002> Tj
+| ET
+| BT
+| /F2 10 Tf
+| 91.56 694.38 Td
+| <000A001400150013000E000F000B> Tj
+| ET
+| 91.56 696.88 27.22 0.5 re
+| f
+| BT
+| /F2 10 Tf
+| 72 681.63 Td
+| <0006000400050008000700010019001A0014000D001200160011> Tj
+| ET
+> paragraph properties
+page 1 612.00 792.00
+text 126.00 93.09 Times New Roman/Regular 10.00 000000 +0.00 "justified"
+text 481.69 120.09 Times New Roman/Regular 10.00 000000 +0.00 "exact, hanging"
+text 291.98 140.09 Times New Roman/Regular 10.00 000000 +0.00 "at least"
+text 72.00 151.58 Times New Roman/Regular 10.00 000000 +0.00 "hanging wins"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 126 698.91 Td
+| <000B0010000E000F000A0007000A00060005> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 481.69 671.91 Td
+| <0006001200030004000F0002000100090003000D0008000A000D0008> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 291.98 651.91 Td
+| <0003000F0001000C00060003000E000F> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 640.42 Td
+| <00090003000D0008000A000D000800010011000A000D000E> Tj
+| ET
+> breaks and tabs
+page 1 612.00 792.00
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "one"
+text 72.00 92.83 Times New Roman/Regular 10.00 000000 +0.00 "two"
+text 108.00 92.83 Times New Roman/Regular 10.00 000000 +0.00 "three"
+text 72.00 104.33 Times New Roman/Regular 10.00 000000 +0.00 "four‑five"
+text 72.00 125.83 Times New Roman/Regular 10.00 000000 +0.00 "before"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <000B000A0004> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 699.17 Td
+| <000E0011000B> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 108 699.17 Td
+| <000E0007000C00040004> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 687.67 Td
+| <0005000B000F000C00000005000800100004> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 666.17 Td
+| <000300040005000B000C0004> Tj
+| ET
+page 2 612.00 792.00
+text 72.00 91.34 Times New Roman/Regular 10.00 000000 +0.00 "after"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 700.66 Td
+| <00020005000E0004000C> Tj
+| ET
+page 3 612.00 792.00
+text 72.00 92.83 Times New Roman/Regular 10.00 000000 +0.00 "text"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 699.17 Td
+| <000E00040012000E> Tj
+| ET
+page 4 612.00 792.00
+| 
+page 5 612.00 792.00
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "first thing is a break"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <00050008000C000D000E0001000E00070008000A000600010008000D0001000200010003000C000400020009> Tj
+| ET
+missing 2011
+> sections
+page 1 792.00 612.00
+text 72.00 45.34 Times New Roman/Regular 10.00 000000 +0.00 "landscape"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 566.66 Td
+| <000A0004000C0006000F00050004000E0007> Tj
+| ET
+page 2 595.30 841.90
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "swapped sizes"
+text 72.00 104.33 Times New Roman/Regular 10.00 000000 +0.00 "a4"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 760.56 Td
+| <000F00120004000E000E000700060001000F000900130007000F> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 737.57 Td
+| <00040003> Tj
+| ET
+page 3 612.00 792.00
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "continuous, same page setup"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <0005000D000C00100009000C0011000D0011000F00020001000F0004000B00070001000E0004000800070001000F000700100011000E> Tj
+| ET
+> section break ends the document
+page 1 612.00 792.00
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "only"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <0003000200010004> Tj
+| ET
+> no section properties
+page 1 612.00 792.00
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "defaults to letter"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <0003000400050002000B0006000A00090001000A0007000100060004000A000A00040008> Tj
+| ET
+> empty document
+page 1 612.00 792.00
+| 
+> header and footer fields
+page 1 612.00 792.00
+text 513.06 45.34 Times New Roman/Regular 10.00 000000 +0.00 "Page 1"
+text 72.00 753.84 Times New Roman/Bold 10.00 000000 +0.00 "2"
+text 77.00 753.84 Times New Roman/Regular 10.00 000000 +0.00 " pages, 1"
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "first"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 513.06 746.66 Td
+| <00050006000C000A00010003> Tj
+| ET
+| BT
+| /F2 10 Tf
+| 72 38.16 Td
+| <0001> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 77 38.16 Td
+| <000100110006000C000A0013000200010003> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <000B000E001200130014> Tj
+| ET
+page 2 612.00 792.00
+text 513.06 45.34 Times New Roman/Regular 10.00 000000 +0.00 "Page 2"
+text 72.00 753.84 Times New Roman/Bold 10.00 000000 +0.00 "2"
+text 77.00 753.84 Times New Roman/Regular 10.00 000000 +0.00 " pages, 2"
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "second inherits both"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 513.06 746.66 Td
+| <00050006000C000A00010004> Tj
+| ET
+| BT
+| /F2 10 Tf
+| 72 38.16 Td
+| <0001> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 77 38.16 Td
+| <000100110006000C000A0013000200010004> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <0013000A00080010000F00090001000E000F000D000A0012000E001400130001000700100014000D> Tj
+| ET
+> header variants are counted
+page 1 612.00 792.00
+text 72.00 45.34 Times New Roman/Regular 10.00 000000 +0.00 "head"
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "body"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 746.66 Td
+| <0005000400010003> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <0002000600030007> Tj
+| ET
+> fields in the body
+page 1 612.00 792.00
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "Intro 3"
+text 72.00 92.83 Times New Roman/Regular 10.00 000000 +0.00 "Next"
+text 72.00 104.33 Times New Roman/Regular 10.00 000000 +0.00 "Page 7 of 12"
+text 72.00 115.83 Times New Roman/Regular 10.00 000000 +0.00 "link text 1 Jan"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <0006001100140013001200010004> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 699.17 Td
+| <0008000B00150014> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 687.67 Td
+| <0009000A000D000B0001000500010012000C000100020003> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 676.17 Td
+| <0010000E0011000F00010014000B001500140001000200010007000A0011> Tj
+| ET
+skipped field 2
+> unsupported content is counted
+page 1 612.00 792.00
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "text box:"
+text 72.00 104.33 Times New Roman/Regular 10.00 000000 +0.00 "note"
+text 72.00 115.83 Times New Roman/Regular 10.00 000000 +0.00 "inserted kept"
+text 72.00 127.33 Times New Roman/Regular 10.00 000000 +0.00 "list item"
+text 72.00 138.83 Times New Roman/Regular 10.00 000000 +0.00 "not a list item"
+text 77.40 150.33 Times New Roman/Regular 10.00 000000 +0.00 "cell a"
+text 311.40 150.33 Times New Roman/Regular 10.00 000000 +0.00 "cell b"
+text 77.40 161.83 Times New Roman/Regular 10.00 000000 +0.00 "cell c"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <001100070012001100010004000D00120002> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 687.67 Td
+| <000C000D00110007> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 676.17 Td
+| <0008000C00100007000F001100070006000100090007000E0011> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 664.67 Td
+| <000A0008001000110001000800110007000B> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 653.17 Td
+| <000C000D0011000100030001000A0008001000110001000800110007000B> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 77.4 641.67 Td
+| <00050007000A000A00010003> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 311.4 641.67 Td
+| <00050007000A000A00010004> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 77.4 630.17 Td
+| <00050007000A000A00010005> Tj
+| ET
+skipped chart 1
+skipped comment 1
+skipped endnote 1
+skipped equation 1
+skipped footnote 1
+skipped picture 2
+skipped shape 1
+skipped text-box 1
+skipped tracked-change 3
+> content controls, links and wrappers
+page 1 612.00 792.00
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "block control"
+text 72.00 92.83 Times New Roman/Regular 10.00 000000 +0.00 "inline control a link tagged marked"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <0003000A000D0004000900010004000D000C000F000E000D000A> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 699.17 Td
+| <0008000C000A0008000C000600010004000D000C000F000E000D000A000100020001000A0008000C00090001000F000200070007000600050001000B0002000E000900060005> Tj
+| ET
+> empty paragraphs take the size of the paragraph mark
+page 1 612.00 792.00
+| 
+> missing sizes use Word's defaults
+page 1 612.00 792.00
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "no styles part"
+text 72.00 92.83 Times New Roman/Regular 10.00 000000 +0.00 "bad numbers"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <000800090001000C000D000F00060005000C0001000A0002000B000D> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 699.17 Td
+| <00030002000400010008000E000700030005000B000C> Tj
+| ET
+> bullets and numbers with levels
+page 1 612.00 792.00
+text 90.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "1."
+text 108.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "first"
+text 126.00 92.83 Times New Roman/Regular 10.00 000000 +0.00 "a)"
+text 144.00 92.83 Times New Roman/Regular 10.00 000000 +0.00 "sub a"
+text 126.00 104.33 Times New Roman/Regular 10.00 000000 +0.00 "b)"
+text 144.00 104.33 Times New Roman/Regular 10.00 000000 +0.00 "sub b"
+text 162.00 115.83 Times New Roman/Regular 10.00 000000 +0.00 "i."
+text 180.00 115.83 Times New Roman/Regular 10.00 000000 +0.00 "deeper"
+text 90.00 127.33 Times New Roman/Regular 10.00 000000 +0.00 "2."
+text 108.00 127.33 Times New Roman/Regular 10.00 000000 +0.00 "second"
+text 126.00 138.83 Times New Roman/Regular 10.00 000000 +0.00 "a)"
+text 144.00 138.83 Times New Roman/Regular 10.00 000000 +0.00 "starts over"
+text 72.00 150.33 Times New Roman/Regular 10.00 000000 +0.00 "plain"
+text 90.00 161.83 Times New Roman/Regular 10.00 000000 +0.00 "•"
+text 108.00 161.83 Times New Roman/Regular 10.00 000000 +0.00 "bullet"
+text 126.00 173.33 Courier New/Regular 10.00 000000 +0.00 "o"
+text 144.00 173.33 Times New Roman/Regular 10.00 000000 +0.00 "nested bullet"
+text 90.00 185.67 Times New Roman/Regular 10.00 000000 +0.00 "3."
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 90 710.66 Td
+| <00040003> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 108 710.66 Td
+| <000C000D001200130014> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 126 699.17 Td
+| <00070002> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 144 699.17 Td
+| <00130015000800010007> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 126 687.67 Td
+| <00080002> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 144 687.67 Td
+| <00130015000800010008> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 162 676.17 Td
+| <000D0003> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 180 676.17 Td
+| <000A000B000B0011000B0012> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 90 664.67 Td
+| <00050003> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 108 664.67 Td
+| <0013000B00090010000F000A> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 126 653.17 Td
+| <00070002> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 144 653.17 Td
+| <001300140007001200140013000100100016000B0012> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 641.67 Td
+| <0011000E0007000D000F> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 90 630.17 Td
+| <0017> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 108 630.17 Td
+| <00080015000E000E000B0014> Tj
+| ET
+| BT
+| /F2 10 Tf
+| 126 618.67 Td
+| <0001> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 144 618.67 Td
+| <000F000B00130014000B000A000100080015000E000E000B0014> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 90 606.33 Td
+| <00060003> Tj
+| ET
+> number formats and multi level text
+page 1 612.00 792.00
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "Part III a"
+text 72.00 92.83 Times New Roman/Regular 10.00 000000 +0.00 "III.Ab"
+text 72.00 104.33 Times New Roman/Regular 10.00 000000 +0.00 "3.1.01"
+text 108.00 104.33 Times New Roman/Regular 10.00 000000 +0.00 "c"
+text 72.00 115.83 Times New Roman/Regular 10.00 000000 +0.00 "3.1.02"
+text 108.00 115.83 Times New Roman/Regular 10.00 000000 +0.00 "d"
+text 72.00 127.33 Times New Roman/Regular 10.00 000000 +0.00 "z"
+text 108.00 127.33 Times New Roman/Regular 10.00 000000 +0.00 "z"
+text 72.00 138.83 Times New Roman/Regular 10.00 000000 +0.00 "aa"
+text 108.00 138.83 Times New Roman/Regular 10.00 000000 +0.00 "aa"
+text 72.00 150.33 Times New Roman/Regular 10.00 000000 +0.00 "mmmcmxcix"
+text 144.00 150.33 Times New Roman/Regular 10.00 000000 +0.00 "max roman"
+text 72.00 161.83 Times New Roman/Regular 10.00 000000 +0.00 "4000"
+text 108.00 161.83 Times New Roman/Regular 10.00 000000 +0.00 "past roman"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <000A000B0014001600010009000900090001000B> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 699.17 Td
+| <00090009000900020008000C> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 687.67 Td
+| <000600020004000200030004> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 108 687.67 Td
+| <000D> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 676.17 Td
+| <000600020004000200030005> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 108 676.17 Td
+| <000E> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 664.67 Td
+| <0018> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 108 664.67 Td
+| <0018> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 653.17 Td
+| <000B000B> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 108 653.17 Td
+| <000B000B> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 641.67 Td
+| <001000100010000D00100017000D000F0017> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 144 641.67 Td
+| <0010000B00170001001400120010000B0011> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 630.17 Td
+| <0007000300030003> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 108 630.17 Td
+| <0013000B001500160001001400120010000B0011> Tj
+| ET
+> restarts, overrides and lists that continue
+page 1 612.00 792.00
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "1."
+text 108.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "one"
+text 72.00 92.83 Times New Roman/Regular 10.00 000000 +0.00 "1.1"
+text 108.00 92.83 Times New Roman/Regular 10.00 000000 +0.00 "one one"
+text 72.00 104.33 Times New Roman/Regular 10.00 000000 +0.00 "2."
+text 108.00 104.33 Times New Roman/Regular 10.00 000000 +0.00 "continues the list"
+text 72.00 115.83 Times New Roman/Regular 10.00 000000 +0.00 "2.2"
+text 108.00 115.83 Times New Roman/Regular 10.00 000000 +0.00 "level two never restarts"
+text 72.00 127.33 Times New Roman/Regular 10.00 000000 +0.00 "5."
+text 108.00 127.33 Times New Roman/Regular 10.00 000000 +0.00 "restarted at five"
+text 72.00 138.83 Times New Roman/Regular 10.00 000000 +0.00 "6."
+text 108.00 138.83 Times New Roman/Regular 10.00 000000 +0.00 "six"
+text 72.00 150.33 Times New Roman/Regular 10.00 000000 +0.00 "(C)"
+text 108.00 150.33 Times New Roman/Regular 10.00 000000 +0.00 "replaced level"
+text 72.00 161.83 Times New Roman/Regular 10.00 000000 +0.00 "unknown list"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <00050004> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 108 710.66 Td
+| <00140013000D> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 699.17 Td
+| <000500040005> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 108 699.17 Td
+| <00140013000D000100140013000D> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 687.67 Td
+| <00060004> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 108 687.67 Td
+| <000B001400130018001000130019000D001700010018000F000D00010012001000170018> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 676.17 Td
+| <000600040006> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 108 676.17 Td
+| <0012000D001A000D001200010018001B001400010013000D001A000D001600010016000D00170018000A001600180017> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 664.67 Td
+| <00070004> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 108 664.67 Td
+| <0016000D00170018000A00160018000D000C0001000A00180001000E0010001A000D> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 653.17 Td
+| <00080004> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 108 653.17 Td
+| <00170010001C> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 641.67 Td
+| <000200090003> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 108 641.67 Td
+| <0016000D00150012000A000B000D000C00010012000D001A000D0012> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 630.17 Td
+| <00190013001100130014001B001300010012001000170018> Tj
+| ET
+> list styles, label formatting and tab stops
+page 1 612.00 792.00
+text 72.00 82.27 Times New Roman/Bold 11.00 ff0000 +0.00 "1)"
+text 122.00 82.27 Times New Roman/Regular 11.00 000000 +0.00 "from the style"
+text 202.00 94.92 Times New Roman/Bold 11.00 ff0000 +0.00 "2)"
+text 222.00 94.92 Times New Roman/Regular 11.00 000000 +0.00 "own indent"
+text 77.00 107.57 Times New Roman/Regular 11.00 000000 +0.00 "1."
+text 108.00 107.57 Times New Roman/Regular 11.00 000000 +0.00 "level linked to the style"
+text 72.00 120.22 Times New Roman/Regular 11.00 000000 +0.00 "switched off"
+| 1 0 0 rg
+| BT
+| /F1 11 Tf
+| 72 709.73 Td
+| <00020001> Tj
+| ET
+| 0 0 0 rg
+| BT
+| /F2 11 Tf
+| 122 709.73 Td
+| <0007000F000E000C00010011000800060001001000110014000B0006> Tj
+| ET
+| 1 0 0 rg
+| BT
+| /F1 11 Tf
+| 202 697.08 Td
+| <00030001> Tj
+| ET
+| 0 0 0 rg
+| BT
+| /F2 11 Tf
+| 222 697.08 Td
+| <000E0013000D00010009000D00050006000D0011> Tj
+| ET
+| BT
+| /F2 11 Tf
+| 77 684.43 Td
+| <00030002> Tj
+| ET
+| BT
+| /F2 11 Tf
+| 108 684.43 Td
+| <000B000600120006000B0001000B0009000D000A0006000500010011000E00010011000800060001001000110014000B0006> Tj
+| ET
+| BT
+| /F2 11 Tf
+| 72 671.78 Td
+| <001000130009001100040008000600050001000E00070007> Tj
+| ET
+> right to left paragraphs and runs
+page 1 612.00 792.00
+text 510.26 81.34 Times New Roman/Regular 10.00 000000 +0.00 rtl "אבג דהו"
+text 483.07 92.83 Times New Roman/Regular 10.00 000000 +0.00 "left is the start"
+text 72.00 104.33 Times New Roman/Regular 10.00 000000 +0.00 "right is the end"
+text 522.78 115.83 Times New Roman/Regular 10.00 000000 +0.00 "start"
+text 72.00 127.33 Times New Roman/Regular 10.00 000000 +0.00 "end"
+text 293.79 138.83 Times New Roman/Regular 10.00 000000 +0.00 "center"
+text 507.23 150.33 Times New Roman/Regular 10.00 000000 +0.00 "justified"
+text 72.00 161.83 Times New Roman/Regular 10.00 000000 +0.00 "left to right start"
+text 478.07 173.33 Times New Roman/Regular 10.00 000000 +0.00 "left to right end"
+text 98.00 184.83 Times New Roman/Regular 10.00 000000 +0.00 "switched off, indents"
+text 384.02 196.33 Times New Roman/Regular 10.00 000000 +0.00 "indents count from the start"
+text 85.33 207.83 Times New Roman/Regular 10.00 000000 +0.00 rtl "("
+text 75.33 207.83 Times New Roman/Regular 10.00 000000 +0.00 "12"
+text 72.00 207.83 Times New Roman/Regular 10.00 000000 +0.00 rtl ")"
+text 88.66 207.83 Times New Roman/Regular 10.00 000000 +0.00 "abc"
+text 72.00 219.32 Times New Roman/Regular 10.00 000000 +0.00 "not rtl"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 510.26 710.66 Td
+| <001F001E001D0001001C001B001A> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 483.07 699.17 Td
+| <0011000B000C00170001000F001600010017000E000B000100160017000700150017> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 687.67 Td
+| <0015000F000D000E00170001000F001600010017000E000B0001000B0013000A> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 522.78 676.17 Td
+| <00160017000700150017> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 664.67 Td
+| <000B0013000A> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 293.79 653.17 Td
+| <0009000B00130017000B0015> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 507.23 641.67 Td
+| <0010001800160017000F000C000F000B000A> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 630.17 Td
+| <0011000B000C001700010017001400010015000F000D000E0017000100160017000700150017> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 478.07 618.67 Td
+| <0011000B000C001700010017001400010015000F000D000E00170001000B0013000A> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 98 607.17 Td
+| <00160019000F00170009000E000B000A00010014000C000C00040001000F0013000A000B001300170016> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 384.02 595.67 Td
+| <000F0013000A000B0013001700160001000900140018001300170001000C00150014001200010017000E000B000100160017000700150017> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 85.33 584.17 Td
+| /Span <</ActualText <FEFF0028>>> BDC
+| <0003> Tj
+| EMC
+| ET
+| BT
+| /F1 10 Tf
+| 75.33 584.17 Td
+| <00050006> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 584.17 Td
+| /Span <</ActualText <FEFF0029>>> BDC
+| <0002> Tj
+| EMC
+| ET
+| BT
+| /F1 10 Tf
+| 88.66 584.17 Td
+| <000700080009> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 572.68 Td
+| <0013001400170001001500170011> Tj
+| ET
+> style that makes a paragraph right to left
+page 1 612.00 792.00
+text 525.88 81.34 Times New Roman/Regular 10.00 000000 +0.00 rtl "אבג"
+text 72.00 92.83 Times New Roman/Regular 10.00 000000 +0.00 "abc"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 525.88 710.66 Td
+| <000600050004> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 699.17 Td
+| <000100020003> Tj
+| ET
+> complex script fonts and sizes
+page 1 612.00 792.00
+text 72.00 85.13 Calibri/Regular 11.00 000000 +0.00 "Hello "
+text 97.66 85.13 Arial/Regular 14.00 000000 +0.00 rtl "שלום"
+text 128.43 85.13 Arial/Regular 14.00 000000 +0.00 " "
+text 132.32 85.13 Calibri/Regular 11.00 000000 +0.00 "world"
+text 87.57 101.23 Arial/Regular 14.00 000000 +0.00 rtl "שלום "
+text 72.00 101.23 Arial/Regular 14.00 000000 +0.00 "12"
+text 122.23 101.23 Arial/Regular 14.00 000000 +0.00 " "
+text 126.12 101.23 Calibri/Regular 11.00 000000 +0.00 "world"
+text 72.00 117.33 Arial/Regular 14.00 000000 +0.00 "12 ("
+text 96.12 117.33 Arial/Regular 14.00 000000 +0.00 rtl "שלום"
+text 126.89 117.33 Arial/Regular 14.00 000000 +0.00 ") "
+text 135.44 117.33 Calibri/Regular 11.00 000000 +0.00 "abc"
+text 72.00 133.43 Calibri/Bold, Italic 11.00 000000 +0.00 "bold "
+text 94.60 133.43 Arial/Bold, Italic 14.00 000000 +0.00 rtl "אבג"
+text 72.00 149.53 Calibri/Bold, Italic 11.00 000000 +0.00 "bold "
+text 94.60 149.53 Arial/Regular 14.00 000000 +0.00 rtl "אבג"
+text 72.00 162.97 Calibri/Regular 11.00 000000 +0.00 "plain "
+text 96.36 162.97 Arial/Bold, Italic 10.00 000000 +0.00 rtl "אבג"
+text 72.00 179.25 Calibri/Regular 14.00 000000 +0.00 "abc 12"
+text 72.00 196.14 Arial/Regular 14.00 000000 +0.00 "abc"
+text 72.00 212.18 Calibri/Regular 11.00 000000 +0.00 "theme "
+text 103.68 212.18 Times New Roman/Regular 14.00 000000 +0.00 rtl "אבג"
+text 72.00 228.34 Calibri/Regular 11.00 000000 +0.00 "empty theme "
+text 134.87 228.34 Arial/Regular 14.00 000000 +0.00 rtl "אבג"
+| 0 0 0 rg
+| BT
+| /F1 11 Tf
+| 72 706.87 Td
+| <0002000700170017000D0001> Tj
+| ET
+| BT
+| /F2 14 Tf
+| 97.66 706.87 Td
+| <000E000C000D000F> Tj
+| ET
+| BT
+| /F2 14 Tf
+| 128.43 706.87 Td
+| <0001> Tj
+| ET
+| BT
+| /F1 11 Tf
+| 132.32 706.87 Td
+| <0011000D000F00170006> Tj
+| ET
+| BT
+| /F2 14 Tf
+| 87.57 690.77 Td
+| <0001000E000C000D000F> Tj
+| ET
+| BT
+| /F2 14 Tf
+| 72 690.77 Td
+| <00040005> Tj
+| ET
+| BT
+| /F2 14 Tf
+| 122.23 690.77 Td
+| <0001> Tj
+| ET
+| BT
+| /F1 11 Tf
+| 126.12 690.77 Td
+| <0011000D000F00170006> Tj
+| ET
+| BT
+| /F2 14 Tf
+| 72 674.67 Td
+| <0004000500010002> Tj
+| ET
+| BT
+| /F2 14 Tf
+| 96.12 674.67 Td
+| <000E000C000D000F> Tj
+| ET
+| BT
+| /F2 14 Tf
+| 126.89 674.67 Td
+| <00030001> Tj
+| ET
+| BT
+| /F1 11 Tf
+| 135.44 674.67 Td
+| <000300040005> Tj
+| ET
+| BT
+| /F3 11 Tf
+| 72 658.57 Td
+| <00020004000500030001> Tj
+| ET
+| BT
+| /F4 14 Tf
+| 94.6 658.57 Td
+| <000300020001> Tj
+| ET
+| BT
+| /F3 11 Tf
+| 72 642.47 Td
+| <00020004000500030001> Tj
+| ET
+| BT
+| /F2 14 Tf
+| 94.6 642.47 Td
+| <000B000A0009> Tj
+| ET
+| BT
+| /F1 11 Tf
+| 72 629.03 Td
+| <000E001700030009000C0001> Tj
+| ET
+| BT
+| /F4 10 Tf
+| 96.36 629.03 Td
+| <000300020001> Tj
+| ET
+| BT
+| /F1 14 Tf
+| 72 612.75 Td
+| <000300040005000100150016> Tj
+| ET
+| BT
+| /F2 14 Tf
+| 72 595.86 Td
+| <000600070008> Tj
+| ET
+| BT
+| /F1 11 Tf
+| 72 579.82 Td
+| <001000080007000B00070001> Tj
+| ET
+| BT
+| /F5 14 Tf
+| 103.68 579.82 Td
+| <000300020001> Tj
+| ET
+| BT
+| /F1 11 Tf
+| 72 563.66 Td
+| <0007000B000E001000120001001000080007000B00070001> Tj
+| ET
+| BT
+| /F2 14 Tf
+| 134.87 563.66 Td
+| <000B000A0009> Tj
+| ET
+> section direction puts the gutter on the right
+page 1 612.00 792.00
+text 90.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "left to right"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 90 710.66 Td
+| <000900040005000D0001000D000A0001000B000800060007000D> Tj
+| ET
+page 2 612.00 792.00
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "right to left"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <000B000800060007000D0001000D000A0001000900040005000D> Tj
+| ET
+page 3 612.00 792.00
+text 90.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "switched off"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 90 710.66 Td
+| <000C000E0008000D00020007000400030001000A00050005> Tj
+| ET
+> list level direction
+page 1 612.00 792.00
+text 517.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "1"
+text 514.50 81.34 Times New Roman/Regular 10.00 000000 +0.00 rtl "."
+text 489.88 81.34 Times New Roman/Regular 10.00 000000 +0.00 rtl "אבג"
+text 90.00 92.83 Times New Roman/Regular 10.00 000000 +0.00 "2."
+text 108.00 92.83 Times New Roman/Regular 10.00 000000 +0.00 "own direction wins"
+text 126.00 104.33 Times New Roman/Regular 10.00 000000 +0.00 "a)"
+text 144.00 104.33 Times New Roman/Regular 10.00 000000 +0.00 "left to right level"
+text 481.00 115.83 Times New Roman/Regular 10.00 000000 +0.00 "b"
+text 477.67 115.83 Times New Roman/Regular 10.00 000000 +0.00 rtl ")"
+text 454.88 115.83 Times New Roman/Regular 10.00 000000 +0.00 rtl "דהו"
+text 496.67 127.33 Times New Roman/Regular 10.00 000000 +0.00 rtl "-"
+text 475.25 127.33 Times New Roman/Regular 10.00 000000 +0.00 rtl "זחט"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 517 710.66 Td
+| <0006> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 514.5 710.66 Td
+| <0005> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 489.88 710.66 Td
+| <001B001A0019> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 90 699.17 Td
+| <00070005> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 108 699.17 Td
+| <0013001800120001000B00100014000C000A001600100013001200010018001000120015> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 126 687.67 Td
+| <00080003> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 144 687.67 Td
+| <0011000C000D0016000100160013000100140010000E000F001600010011000C0017000C0011> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 481 676.17 Td
+| <0009> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 477.67 676.17 Td
+| /Span <</ActualText <FEFF0029>>> BDC
+| <0002> Tj
+| EMC
+| ET
+| BT
+| /F1 10 Tf
+| 454.88 676.17 Td
+| <001E001D001C> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 496.67 664.67 Td
+| <0004> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 475.25 664.67 Td
+| <00210020001F> Tj
+| ET

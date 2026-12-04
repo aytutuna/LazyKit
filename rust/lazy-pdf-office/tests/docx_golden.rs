@@ -314,3 +314,34 @@ fn table_cases() {
 fn picture_cases() {
     run_cases("docx/images-input.txt", "docx/images-output.txt");
 }
+
+// The pages the converter makes of each case, with the content streams, as the reference writes them.
+fn run_converted(name: &str) {
+    let fonts = fonts();
+    let mut out = String::new();
+    for (case, package) in read_cases(&golden(&format!("docx/{name}-input.txt"))) {
+        out.push_str(&format!("> {case}\n"));
+        let document = read_docx(&package).unwrap_or_else(|e| panic!("{case}: {e}"));
+        let laid = lazy_pdf_office::layout(&document, &fonts, lazy_pdf_office::work_budget(package.len()))
+            .unwrap_or_else(|e| panic!("{case}: {e}"));
+        let mut contents = Vec::new();
+        lazy_pdf_office::pdf::create(&laid, &fonts, Some(&mut contents)).unwrap_or_else(|e| panic!("{case}: {e}"));
+        out.push_str(&dump_layout(&laid, &contents));
+    }
+    assert_lines(&golden(&format!("docx/convert-{name}-output.txt")), &out);
+}
+
+#[test]
+fn converted_docx_cases() {
+    run_converted("docx");
+}
+
+#[test]
+fn converted_table_cases() {
+    run_converted("tables");
+}
+
+#[test]
+fn converted_picture_cases() {
+    run_converted("images");
+}

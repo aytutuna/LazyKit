@@ -1,0 +1,195 @@
+> inline picture between words
+page 1 612.00 792.00
+image 101.71 72.00 100.00 50.00
+text 72.00 122.00 Times New Roman/Regular 10.00 000000 +0.00 "Before "
+text 201.71 122.00 Times New Roman/Regular 10.00 000000 +0.00 " after"
+| q
+| 100 0 0 50 101.71 670 cm
+| /Im1 Do
+| Q
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 670 Td
+| <0002000400050006000700040001> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 201.71 670 Td
+| <000100030005000800040007> Tj
+| ET
+> picture of a png in a styled run
+page 1 612.00 792.00
+image 72.00 72.00 100.00 50.00
+| 
+> floating picture is put in line
+page 1 612.00 792.00
+image 72.00 72.00 100.00 50.00
+text 172.00 122.00 Times New Roman/Regular 10.00 000000 +0.00 "text"
+| q
+| 100 0 0 50 72 670 cm
+| /Im1 Do
+| Q
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 172 670 Td
+| <0002000100030002> Tj
+| ET
+skipped floating-picture 1
+> cropped picture
+page 1 612.00 792.00
+image 72.00 72.00 100.00 50.00
+| q
+| 100 0 0 50 72 670 cm
+| /Im1 Do
+| Q
+> same picture twice
+page 1 612.00 792.00
+image 72.00 72.00 100.00 50.00
+image 172.00 97.00 50.00 25.00
+| q
+| 100 0 0 50 72 670 cm
+| /Im1 Do
+| Q
+| q
+| 50 0 0 25 172 670 cm
+| /Im1 Do
+| Q
+> pictures that cannot be placed
+page 1 612.00 792.00
+| 
+skipped picture 5
+> a drawing that is not a picture
+page 1 612.00 792.00
+| 
+skipped chart 1
+> picture in a table cell
+page 1 612.00 792.00
+image 77.40 72.00 100.00 50.00
+| q
+| 100 0 0 50 77.4 670 cm
+| /Im1 Do
+| Q
+> picture in a header uses the relationships of the header
+page 1 612.00 792.00
+image 72.00 36.00 100.00 50.00
+text 172.00 86.00 Times New Roman/Regular 10.00 000000 +0.00 "page 1"
+text 72.00 97.50 Times New Roman/Regular 10.00 000000 +0.00 "body"
+| q
+| 100 0 0 50 72 706 cm
+| /Im1 Do
+| Q
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 172 706 Td
+| <000A00040008000700010002> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 694.5 Td
+| <000500090006000B> Tj
+| ET
+page 2 612.00 792.00
+image 72.00 36.00 100.00 50.00
+text 172.00 86.00 Times New Roman/Regular 10.00 000000 +0.00 "page 2"
+| q
+| 100 0 0 50 72 706 cm
+| /Im1 Do
+| Q
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 172 706 Td
+| <000A00040008000700010003> Tj
+| ET
+> first page header and footer
+page 1 612.00 792.00
+text 72.00 45.34 Times New Roman/Regular 10.00 000000 +0.00 "First header"
+text 72.00 753.84 Times New Roman/Regular 10.00 000000 +0.00 "First footer"
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "one"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 746.66 Td
+| <00020008000B000C000D000100070005000300040005000B> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 38.16 Td
+| <00020008000B000C000D00010006000A000A000D0005000B> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <000A00090005> Tj
+| ET
+> first page kinds are not read without titlePg
+page 1 612.00 792.00
+text 72.00 45.34 Times New Roman/Regular 10.00 000000 +0.00 "Default header"
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "one"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 746.66 Td
+| <0002000500060003000D0008000C000100070005000300040005000B> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <000A00090005> Tj
+| ET
+> even and odd headers
+page 1 612.00 792.00
+text 72.00 45.34 Times New Roman/Regular 10.00 000000 +0.00 "Default header"
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "one"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 746.66 Td
+| <0002000500060003000D0008000C000100070005000300040005000B> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <000A00090005> Tj
+| ET
+> variants are inherited by the next section
+page 1 612.00 792.00
+text 72.00 45.34 Times New Roman/Regular 10.00 000000 +0.00 "First header"
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "one"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 746.66 Td
+| <00020007000A000B000C000100060005000300040005000A> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <000900080005> Tj
+| ET
+page 2 612.00 792.00
+text 72.00 45.34 Times New Roman/Regular 10.00 000000 +0.00 "First header"
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "two"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 746.66 Td
+| <00020007000A000B000C000100060005000300040005000A> Tj
+| ET
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <000C000D0009> Tj
+| ET
+> a first page with no header of its own is empty
+page 1 612.00 792.00
+text 72.00 81.34 Times New Roman/Regular 10.00 000000 +0.00 "one"
+| 0 0 0 rg
+| BT
+| /F1 10 Tf
+| 72 710.66 Td
+| <000300020001> Tj
+| ET
