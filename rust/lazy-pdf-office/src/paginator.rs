@@ -46,7 +46,7 @@ pub struct Paginator<'a> {
 }
 
 // What a placed box costs once its page is done, with the strings it holds; the pages stay until the end.
-const BOX_BYTES: u64 = 192;
+pub(crate) const BOX_BYTES: u64 = 192;
 
 pub fn paginate(document: &Document, fonts: &LayoutFonts) -> Result<Layout> {
     Paginator {
@@ -466,6 +466,8 @@ pub(crate) fn emit_line(boxes: &mut Vec<PlacedBox>, line: &Line, origin_x: f64, 
                     width: first.width,
                     height,
                     source: picture,
+                    rotation: 0.0,
+                    flip_h: false,
                 }));
             }
             from += 1;
@@ -724,6 +726,31 @@ impl<'a> Paginator<'a> {
         page.has_content = true;
         Ok(())
     }
+}
+
+/// Puts a whole table on one page with its top left corner at x, y; it is not split.
+pub(crate) fn emit_table(boxes: &mut Vec<PlacedBox>, table: &TableLines, x: f64, y: f64) {
+    let mut parts = CellBoxes::default();
+    let mut y = y;
+    let count = table.rows.len();
+    for r in 0..count {
+        for cell in &table.rows[r].cells {
+            let height = table.height(r, count.min(r + cell.row_span));
+            emit_cell(
+                &mut parts,
+                cell,
+                x,
+                y,
+                height,
+                0,
+                cell.slots.len(),
+                true,
+                true,
+            );
+        }
+        y += table.rows[r].height;
+    }
+    parts.add_to(boxes);
 }
 
 fn place_rows(page: &mut PageState, table: &TableLines, from: usize, to: usize, origin_x: f64) {

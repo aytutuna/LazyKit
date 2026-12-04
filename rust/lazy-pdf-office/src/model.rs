@@ -349,6 +349,7 @@ pub enum PlacedBox {
     /// A picture with its top left corner at x, y.
     Image(PlacedImage),
     Rect(PlacedRect),
+    Path(PlacedPath),
 }
 
 #[derive(Debug, Clone)]
@@ -372,6 +373,9 @@ pub struct PlacedImage {
     pub width: f64,
     pub height: f64,
     pub source: Picture,
+    /// Degrees clockwise about the center, after the picture has been mirrored left to right if `flip_h` is set.
+    pub rotation: f64,
+    pub flip_h: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -381,6 +385,38 @@ pub struct PlacedRect {
     pub width: f64,
     pub height: f64,
     pub color: i32,
+}
+
+/// One step of an outline. A move or a line ends at x, y; a curve is a cubic Bezier through x1, y1 and x2, y2 to x, y.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PathCommand {
+    Move(f64, f64),
+    Line(f64, f64),
+    Curve {
+        x1: f64,
+        y1: f64,
+        x2: f64,
+        y2: f64,
+        x: f64,
+        y: f64,
+    },
+    Close,
+}
+
+/// An outline: its width, 0xRRGGBB and the dash pattern in points (on, off, on, off ...; empty is solid).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PathStroke {
+    pub width: f64,
+    pub color: i32,
+    pub dash: Vec<f64>,
+}
+
+/// An outline in page points that is filled, stroked or both.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlacedPath {
+    pub commands: Vec<PathCommand>,
+    pub fill: Option<i32>,
+    pub stroke: Option<PathStroke>,
 }
 
 #[derive(Debug, Clone)]

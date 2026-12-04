@@ -520,6 +520,7 @@ pub fn dump_layout(layout: &Layout, contents: &[Vec<u8>]) -> String {
                     num(r.height),
                     r.color
                 )),
+                PlacedBox::Path(_) => unreachable!("a Word document has no outlines"),
             }
         }
         let stream: String = contents[i].iter().map(|&b| b as char).collect();

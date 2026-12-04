@@ -10,7 +10,10 @@ use lazy_pdf_syntax::{Dict, Document, Object, ReadError, Ref, SaveOptions, Strea
 
 use crate::error::{Error, Result};
 use crate::fonts::OfficeFontSource;
-use crate::model::{Layout, Page, PlacedBox, PlacedImage, PlacedText, Skipped, UNREADABLE_PICTURE};
+use crate::model::{
+    Layout, Page, PathCommand, PlacedBox, PlacedImage, PlacedPath, PlacedText, Skipped,
+    UNREADABLE_PICTURE,
+};
 
 /// Pixels of all pictures in one document that are read; later pictures are skipped.
 pub const MAX_PICTURE_PIXELS: u64 = 1 << 27;
@@ -233,6 +236,7 @@ fn content(
                 });
                 draw(&mut writer, name, picture, page.height);
             }
+            PlacedBox::Path(path) => outline(&mut writer, path, page.height),
             PlacedBox::Text(text) => {
                 let key = (text.family.clone(), style_of(text));
                 let font = &fonts[&key];
@@ -270,8 +274,89 @@ fn add_resource(resources: &mut Dict, category: &str, value: Object, prefix: &st
     name
 }
 
-// A cropped picture is drawn at the size the whole picture would have and clipped to the visible part.
+fn outline(writer: &mut ContentWriter, path: &PlacedPath, page_height: f64) {
+    writer.save();
+    if let Some(fill) = path.fill {
+        writer.fill_rgb(
+            channel((fill >> 16) & 0xFF),
+            channel((fill >> 8) & 0xFF),
+            channel(fill & 0xFF),
+        );
+    }
+    if let Some(stroke) = &path.stroke {
+        let color = stroke.color;
+        writer
+            .stroke_rgb(
+                channel((color >> 16) & 0xFF),
+                channel((color >> 8) & 0xFF),
+                channel(color & 0xFF),
+            )
+            .line_width(r(stroke.width));
+        if !stroke.dash.is_empty() {
+            let pattern = Object::Array(stroke.dash.iter().map(|d| Object::real(r(*d))).collect());
+            writer.op("d", &[pattern, Object::int(0)]);
+        }
+    }
+    for c in &path.commands {
+        match *c {
+            PathCommand::Move(x, y) => writer.move_to(r(x), r(page_height - y)),
+            PathCommand::Line(x, y) => writer.line_to(r(x), r(page_height - y)),
+            PathCommand::Curve {
+                x1,
+                y1,
+                x2,
+                y2,
+                x,
+                y,
+            } => writer.curve_to([
+                r(x1),
+                r(page_height - y1),
+                r(x2),
+                r(page_height - y2),
+                r(x),
+                r(page_height - y),
+            ]),
+            PathCommand::Close => writer.close(),
+        };
+    }
+    match (path.fill.is_some(), path.stroke.is_some()) {
+        (true, true) => writer.fill_and_stroke(),
+        (true, false) => writer.fill(),
+        (false, true) => writer.stroke(),
+        (false, false) => writer.end_path(),
+    };
+    writer.restore();
+}
+
+fn r4(value: f64) -> f64 {
+    (value * 10000.0).round() / 10000.0 + 0.0
+}
+
 fn draw(writer: &mut ContentWriter, name: &str, b: &PlacedImage, page_height: f64) {
+    if b.rotation == 0.0 && !b.flip_h {
+        draw_upright(writer, name, b, page_height);
+        return;
+    }
+    // Mirror about the center, then turn; the page runs up, so a clockwise turn is a negative angle.
+    let cx = b.x + b.width / 2.0;
+    let cy = page_height - b.y - b.height / 2.0;
+    let angle = -b.rotation * std::f64::consts::PI / 180.0;
+    let (sin, cos) = angle.sin_cos();
+    let fx = if b.flip_h { -1.0 } else { 1.0 };
+    writer.save().concat([
+        r4(cos * fx),
+        r4(sin * fx),
+        r4(-sin),
+        r4(cos),
+        r(cx - cos * fx * cx + sin * cy),
+        r(cy - sin * fx * cx - cos * cy),
+    ]);
+    draw_upright(writer, name, b, page_height);
+    writer.restore();
+}
+
+// A cropped picture is drawn at the size the whole picture would have and clipped to the visible part.
+fn draw_upright(writer: &mut ContentWriter, name: &str, b: &PlacedImage, page_height: f64) {
     let s = &b.source;
     let visible_x = 1.0 - s.crop_left - s.crop_right;
     let visible_y = 1.0 - s.crop_top - s.crop_bottom;
