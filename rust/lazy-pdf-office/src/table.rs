@@ -3,7 +3,7 @@
 use crate::error::Result;
 use crate::fonts::LayoutFonts;
 use crate::model::{Align, Cell, Row, Table};
-use crate::paragraph::{self, Line};
+use crate::paragraph::{self, Line, MemoryShare};
 
 const TOLERANCE: f64 = 0.01;
 
@@ -21,6 +21,8 @@ pub struct CellLines<'a> {
     pub x: f64,
     pub width: f64,
     pub slots: Vec<Slot>,
+    /// Keeps the memory of the lines in `slots` reserved while the table is laid out.
+    pub shares: Vec<MemoryShare>,
     /// Rows the cell covers, after a merge too tall for a page has been undone.
     pub row_span: usize,
 }
@@ -93,21 +95,23 @@ pub fn measure<'a>(
                 x: x[from],
                 width,
                 slots: Vec::new(),
+                shares: Vec::new(),
                 row_span: cell.row_span,
             };
             let inner = (width - cell.margin_left - cell.margin_right).max(1.0);
             for paragraph in &cell.paragraphs {
-                let laid = paragraph::run(paragraph, fonts, inner, body_height, None)?;
+                let mut laid = paragraph::run(paragraph, fonts, inner, body_height, None)?;
                 if laid.complex_script {
                     *complex += 1;
                 }
                 let count = laid.lines.len();
-                for (k, line) in laid.lines.into_iter().enumerate() {
+                for (k, line) in std::mem::take(&mut laid.lines).into_iter().enumerate() {
                     let lead = if k == 0 { paragraph.before } else { 0.0 };
                     let tail = if k == count - 1 { paragraph.after } else { 0.0 };
                     let height = lead + line.height + tail;
                     made.slots.push(Slot { line, lead, height });
                 }
+                made.shares.push(laid.share);
             }
             lines.cells.push(made);
         }

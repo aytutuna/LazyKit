@@ -1,5 +1,6 @@
 //! Breaks a paragraph into lines at a width: greedy, as Word fits them, with no kerning.
 
+use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -10,6 +11,10 @@ use crate::error::{Error, Result};
 use crate::fonts::{DEFAULT_FAMILY, FontFace, LayoutFonts};
 use crate::linebreak::{self, OBJECT_CODE};
 use crate::model::{Align, Field, LineRule, Paragraph, Picture, Run};
+
+// What one character costs while its paragraph is laid out: the atom, its slots in the break tables and the growth
+// slack of the vectors, as measured by tests/memory.rs.
+const ATOM_BYTES: u64 = 256;
 
 const TOLERANCE: f64 = 0.01;
 const TAB_WIDTH: f64 = 36.0;
@@ -95,10 +100,23 @@ pub struct Line {
     pub start: f64,
 }
 
+/// Memory reserved for the characters of a paragraph; it goes back to the budget when the lines are no longer held.
+pub struct MemoryShare {
+    memory: Rc<Cell<u64>>,
+    held: u64,
+}
+
+impl Drop for MemoryShare {
+    fn drop(&mut self) {
+        self.memory.set(self.memory.get() + self.held);
+    }
+}
+
 pub struct ParagraphLines<'a> {
     pub source: &'a Paragraph,
     pub lines: Vec<Line>,
     pub complex_script: bool,
+    pub share: MemoryShare,
 }
 
 impl ParagraphLines<'_> {
@@ -119,6 +137,10 @@ pub fn run<'a>(
         source: paragraph,
         lines: Vec::new(),
         complex_script: false,
+        share: MemoryShare {
+            memory: fonts.memory(),
+            held: 0,
+        },
     };
     fonts.spend(1)?;
     let (mut atoms, bidi_needed) = make_atoms(paragraph, fonts, field, &mut result)?;
@@ -327,12 +349,21 @@ fn make_atoms(
     result: &mut ParagraphLines,
 ) -> Result<(Vec<Atom>, bool)> {
     let mut bidi = false;
-    let mut atoms: Vec<Atom> = Vec::new();
+    let mut atoms: Vec<Atom> = Vec::with_capacity(
+        paragraph
+            .runs
+            .iter()
+            .map(|r| r.text.len())
+            .sum::<usize>()
+            .min(1 << 20),
+    );
     for run in &paragraph.runs {
         let face = face_of(run, fonts)?;
         let size = size_of(run);
         if let Some(picture) = &run.picture {
             fonts.spend(1)?;
+            fonts.hold(ATOM_BYTES)?;
+            result.share.held += ATOM_BYTES;
             atoms.push(Atom {
                 code: OBJECT_CODE,
                 run: run.clone(),
@@ -366,6 +397,8 @@ fn make_atoms(
                 continue;
             }
             fonts.spend(1)?;
+            fonts.hold(ATOM_BYTES)?;
+            result.share.held += ATOM_BYTES;
             bidi |= run.rtl || needs_bidi_cp(code);
             if matches!(code, 0x0900..=0x0EFF | 0x0F00..=0x109F | 0x1780..=0x17FF) {
                 result.complex_script = true;

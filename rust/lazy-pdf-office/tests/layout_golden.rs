@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use lazy_pdf_office::{layout, linebreak, work_budget};
+use lazy_pdf_office::{Budget, layout, linebreak};
 
 fn run_cases(input: &str, output: &str) {
     run_with(&fonts(), input, output);
@@ -13,8 +13,8 @@ fn run_with(fonts: &lazy_pdf_office::OfficeFontSource, input: &str, output: &str
     let mut out = String::new();
     for (name, document) in read_layout_cases(&golden(input)) {
         out.push_str(&format!("> {name}\n"));
-        let laid =
-            layout(&document, fonts, work_budget(0)).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let laid = layout(&document, fonts, Budget::for_input(0))
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
         let mut contents = Vec::new();
         lazy_pdf_office::pdf::create(&laid, fonts, Some(&mut contents))
             .unwrap_or_else(|e| panic!("{name}: {e}"));

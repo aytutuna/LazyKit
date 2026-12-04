@@ -30,17 +30,31 @@ pub use paginator::MAX_PAGES;
 
 use fonts::LayoutFonts;
 
-/// The work a document of `input_len` bytes may cost the layout, in characters and lines. Text packs to well under
-/// four characters a byte in a real file; a hostile one that claims more is refused instead of laid out.
-pub fn work_budget(input_len: usize) -> u64 {
-    (1_000_000 + 4 * input_len as u64).min(64 << 20)
+/// What the layout of one document may cost.
+#[derive(Debug, Clone, Copy)]
+pub struct Budget {
+    /// Characters, lines and pictures it may handle. Text packs to well under four characters a byte in a real file; a
+    /// hostile one that claims more is refused instead of laid out.
+    pub work: u64,
+    /// Memory, estimated per character held and per box placed: a fixed share plus a few times the file.
+    pub bytes: u64,
 }
 
-/// Sets a document on pages. `budget` is the work it may cost (see `work_budget`).
+impl Budget {
+    pub fn for_input(input_len: usize) -> Budget {
+        let len = input_len as u64;
+        Budget {
+            work: (1_000_000 + 4 * len).min(16 << 20),
+            bytes: (256 << 20) + 8 * len,
+        }
+    }
+}
+
+/// Sets a document on pages within `budget`.
 pub fn layout(
     document: &model::Document,
     fonts: &OfficeFontSource,
-    budget: u64,
+    budget: Budget,
 ) -> Result<model::Layout> {
     paginator::paginate(document, &LayoutFonts::new(fonts, budget))
 }
@@ -48,6 +62,6 @@ pub fn layout(
 /// Converts a Word (.docx) file to a PDF.
 pub fn from_word(data: &[u8], fonts: &OfficeFontSource) -> Result<pdf::OfficePdf> {
     let document = read_docx(data)?;
-    let laid = layout(&document, fonts, work_budget(data.len()))?;
+    let laid = layout(&document, fonts, Budget::for_input(data.len()))?;
     pdf::create(&laid, fonts, None)
 }

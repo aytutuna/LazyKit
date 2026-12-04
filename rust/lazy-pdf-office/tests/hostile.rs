@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use common::fonts;
 use lazy_office_zip::Entry;
-use lazy_pdf_office::{Problem, layout, read_docx, work_budget};
+use lazy_pdf_office::{Budget, Problem, layout, read_docx};
 
 fn package(document: &str) -> Vec<u8> {
     let ns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
@@ -35,9 +35,8 @@ fn refused(data: &[u8]) -> Problem {
     let start = Instant::now();
     let error = match read_docx(data) {
         Err(e) => e,
-        Ok(document) => {
-            layout(&document, &fonts(), work_budget(data.len())).expect_err("the file was accepted")
-        }
+        Ok(document) => layout(&document, &fonts(), Budget::for_input(data.len()))
+            .expect_err("the file was accepted"),
     };
     assert!(
         start.elapsed() < Duration::from_secs(30),
@@ -184,7 +183,15 @@ fn layout_stops_when_its_work_runs_out() {
         .repeat(2000);
     let data = package(&words);
     let document = read_docx(&data).unwrap();
-    let error = layout(&document, &fonts(), 5_000).expect_err("the layout finished");
+    let error = layout(
+        &document,
+        &fonts(),
+        Budget {
+            work: 5_000,
+            ..Budget::for_input(data.len())
+        },
+    )
+    .expect_err("the layout finished");
     assert_eq!(error.problem, Problem::Unsupported);
-    assert!(layout(&document, &fonts(), work_budget(data.len())).is_ok());
+    assert!(layout(&document, &fonts(), Budget::for_input(data.len())).is_ok());
 }

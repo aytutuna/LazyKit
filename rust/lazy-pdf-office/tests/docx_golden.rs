@@ -429,7 +429,7 @@ fn run_converted(name: &str) {
         let laid = lazy_pdf_office::layout(
             &document,
             &fonts,
-            lazy_pdf_office::work_budget(package.len()),
+            lazy_pdf_office::Budget::for_input(package.len()),
         )
         .unwrap_or_else(|e| panic!("{case}: {e}"));
         let mut contents = Vec::new();
@@ -621,8 +621,12 @@ fn converts_with_the_text_and_the_page_breaks() {
     assert_eq!(pdf.pages, 3);
     assert!(pdf.skipped.iter().all(|s| s.kind != "table"));
     let document = read_docx(&data).unwrap();
-    let laid = lazy_pdf_office::layout(&document, &fonts, lazy_pdf_office::work_budget(data.len()))
-        .unwrap();
+    let laid = lazy_pdf_office::layout(
+        &document,
+        &fonts,
+        lazy_pdf_office::Budget::for_input(data.len()),
+    )
+    .unwrap();
     let text = |page: usize| -> String {
         laid.pages[page]
             .boxes
@@ -654,8 +658,12 @@ fn page_number_fields_in_the_footer_show_the_page_and_the_count() {
     let data = package(&parts);
     let fonts = fonts();
     let document = read_docx(&data).unwrap();
-    let laid = lazy_pdf_office::layout(&document, &fonts, lazy_pdf_office::work_budget(data.len()))
-        .unwrap();
+    let laid = lazy_pdf_office::layout(
+        &document,
+        &fonts,
+        lazy_pdf_office::Budget::for_input(data.len()),
+    )
+    .unwrap();
     assert_eq!(laid.pages.len(), 2);
     for (i, expected) in ["1/2", "2/2"].iter().enumerate() {
         let text: String = laid.pages[i]

@@ -169,14 +169,16 @@ pub struct LayoutFonts<'a> {
     /// Code points no face could draw.
     pub missing: RefCell<BTreeSet<i32>>,
     budget: Cell<u64>,
+    memory: Rc<Cell<u64>>,
     shapers: RefCell<HashMap<usize, Option<HarfShaper>>>,
 }
 
 impl<'a> LayoutFonts<'a> {
-    pub fn new(source: &'a OfficeFontSource, budget: u64) -> LayoutFonts<'a> {
+    pub fn new(source: &'a OfficeFontSource, budget: crate::Budget) -> LayoutFonts<'a> {
         LayoutFonts {
             source,
-            budget: Cell::new(budget),
+            budget: Cell::new(budget.work),
+            memory: Rc::new(Cell::new(budget.bytes)),
             shapers: RefCell::new(HashMap::new()),
             faces: RefCell::new(HashMap::new()),
             by_file: RefCell::new(HashMap::new()),
@@ -252,6 +254,22 @@ impl LayoutFonts<'_> {
         }
         self.budget.set(left - units);
         Ok(())
+    }
+
+    /// Reserves `bytes` of the memory the layout may hold; `ParagraphLines` hands its share back when it is dropped.
+    pub fn hold(&self, bytes: u64) -> crate::error::Result<()> {
+        let left = self.memory.get();
+        if bytes > left {
+            return Err(crate::error::Error::unsupported(
+                "The document is too large for its size.",
+            ));
+        }
+        self.memory.set(left - bytes);
+        Ok(())
+    }
+
+    pub(crate) fn memory(&self) -> Rc<Cell<u64>> {
+        self.memory.clone()
     }
 
     /// The glyphs of an Arabic stretch as the writer will draw it, or none when the font cannot be shaped.

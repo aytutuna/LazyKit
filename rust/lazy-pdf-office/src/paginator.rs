@@ -45,6 +45,9 @@ pub struct Paginator<'a> {
     section_pages: usize,
 }
 
+// What a placed box costs once its page is done, with the strings it holds; the pages stay until the end.
+const BOX_BYTES: u64 = 192;
+
 pub fn paginate(document: &Document, fonts: &LayoutFonts) -> Result<Layout> {
     Paginator {
         document,
@@ -101,6 +104,8 @@ impl<'a> Paginator<'a> {
                 &geometry,
                 geometry.height - geometry.footer_distance - footer_height,
             );
+            let last = if i + 1 == total { page.boxes.len() } else { 0 };
+            self.fonts.hold(BOX_BYTES * (boxes.len() + last) as u64)?;
             boxes.extend(page.boxes);
             pages.push(Page {
                 width: geometry.width,
@@ -266,6 +271,9 @@ impl<'a> Paginator<'a> {
         } else {
             PageVariant::Default
         };
+        if let Some(done) = self.pages.last() {
+            self.fonts.hold(BOX_BYTES * done.boxes.len() as u64)?;
+        }
         self.section_pages += 1;
         let (top, bottom) = self.areas[variant as usize];
         self.pages.push(PageState {
