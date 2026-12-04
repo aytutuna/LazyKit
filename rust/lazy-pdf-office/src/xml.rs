@@ -119,14 +119,14 @@ fn refused(what: &str) -> Error {
 fn decode(d: &[u8]) -> Result<String> {
     let invalid = || bad("the text is not valid UTF-8 or UTF-16.");
     let utf16 = |bytes: &[u8], big: bool| -> Result<String> {
-        if bytes.len() % 2 != 0 {
+        if !bytes.len().is_multiple_of(2) {
             return Err(invalid());
         }
-        let units = bytes.chunks_exact(2).map(|c| {
+        let units = bytes.as_chunks::<2>().0.iter().map(|&c| {
             if big {
-                u16::from_be_bytes([c[0], c[1]])
+                u16::from_be_bytes(c)
             } else {
-                u16::from_le_bytes([c[0], c[1]])
+                u16::from_le_bytes(c)
             }
         });
         char::decode_utf16(units)
@@ -144,7 +144,9 @@ fn decode(d: &[u8]) -> Result<String> {
     if d.len() >= 2 && (d[0] == 0xFF && d[1] == 0xFE || d[0] == 0x3C && d[1] == 0) {
         return utf16(&d[if d[0] == 0xFF { 2 } else { 0 }..], false);
     }
-    std::str::from_utf8(d).map(str::to_string).map_err(|_| invalid())
+    std::str::from_utf8(d)
+        .map(str::to_string)
+        .map_err(|_| invalid())
 }
 
 pub fn parse(data: &[u8], limits: &XmlLimits) -> Result<Arc<Element>> {
@@ -320,11 +322,15 @@ impl<'a> Parser<'a> {
                 return Err(bad("a character reference is not closed."));
             }
             self.i += 1;
-            let ok = matches!(value, 9 | 10 | 13 | 0x20..=0xD7FF | 0xE000..=0xFFFD | 0x10000..=0x10FFFF);
+            let ok =
+                matches!(value, 9 | 10 | 13 | 0x20..=0xD7FF | 0xE000..=0xFFFD | 0x10000..=0x10FFFF);
             if !ok {
                 return Err(bad("a character reference is not a legal character."));
             }
-            into.push(char::from_u32(value).ok_or_else(|| bad("a character reference is not a legal character."))?);
+            into.push(
+                char::from_u32(value)
+                    .ok_or_else(|| bad("a character reference is not a legal character."))?,
+            );
             return Ok(());
         }
         let window = &self.s[self.i..(self.i + 5).min(self.s.len())];
@@ -626,7 +632,10 @@ impl<'a> Parser<'a> {
             _ => return Err(bad(&format!("the end tag {qname} does not match."))),
         }
         self.flush();
-        let frame = self.stack.pop().ok_or_else(|| bad("an end tag has no start."))?;
+        let frame = self
+            .stack
+            .pop()
+            .ok_or_else(|| bad("an end tag has no start."))?;
         self.unbind(&frame.declared);
         self.attach(frame.element);
         Ok(())
@@ -702,7 +711,16 @@ mod tests {
         for u in "<a>h\u{e9}</a>".encode_utf16() {
             bytes.extend_from_slice(&u.to_le_bytes());
         }
-        assert_eq!(parse(&bytes, &XmlLimits::default()).unwrap().text(), "h\u{e9}");
-        assert!(parse(&[b'<', b'a', b'>', 0xFF, b'<', b'/', b'a', b'>'], &XmlLimits::default()).is_err());
+        assert_eq!(
+            parse(&bytes, &XmlLimits::default()).unwrap().text(),
+            "h\u{e9}"
+        );
+        assert!(
+            parse(
+                &[b'<', b'a', b'>', 0xFF, b'<', b'/', b'a', b'>'],
+                &XmlLimits::default()
+            )
+            .is_err()
+        );
     }
 }

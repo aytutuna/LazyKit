@@ -37,7 +37,10 @@ pub struct Atom {
 
 impl Atom {
     pub fn picture(&self) -> Option<&Picture> {
-        self.run.picture.as_ref().filter(|_| self.code == OBJECT_CODE)
+        self.run
+            .picture
+            .as_ref()
+            .filter(|_| self.code == OBJECT_CODE)
     }
 
     pub fn is_space(&self) -> bool {
@@ -62,7 +65,11 @@ impl Atom {
 
     /// The left edge of the room the atom takes: justification adds its gap before a right-to-left atom.
     pub fn box_left(&self) -> f64 {
-        if self.is_right_to_left() { self.x - self.extra } else { self.x }
+        if self.is_right_to_left() {
+            self.x - self.extra
+        } else {
+            self.x
+        }
     }
 
     pub fn box_right(&self) -> f64 {
@@ -120,7 +127,11 @@ pub fn run<'a>(
     } else {
         None
     };
-    let align = if paragraph.right_to_left { paragraph.align.mirrored() } else { paragraph.align };
+    let align = if paragraph.right_to_left {
+        paragraph.align.mirrored()
+    } else {
+        paragraph.align
+    };
     if let Some(label_tab) = paragraph.label_tab
         && let Some(atom) = atoms.iter_mut().find(|a| a.is_tab())
     {
@@ -163,7 +174,17 @@ pub fn run<'a>(
         }
         let too_wide = reach > right + TOLERANCE;
         if too_wide && !line.atoms.is_empty() {
-            finish(&mut result, std::mem::take(&mut line), right, justify, paragraph, align, order.as_ref(), area_width, fonts)?;
+            finish(
+                &mut result,
+                std::mem::take(&mut line),
+                right,
+                justify,
+                paragraph,
+                align,
+                order.as_ref(),
+                area_width,
+                fonts,
+            )?;
             line = Line {
                 start: left,
                 ..Line::default()
@@ -176,7 +197,17 @@ pub fn run<'a>(
             if too_wide && k < visible && !line.atoms.is_empty() {
                 let a = pending[k].as_mut().unwrap();
                 if x + step(a, x, left, right, false) > right + TOLERANCE {
-                    finish(&mut result, std::mem::take(&mut line), right, justify, paragraph, align, order.as_ref(), area_width, fonts)?;
+                    finish(
+                        &mut result,
+                        std::mem::take(&mut line),
+                        right,
+                        justify,
+                        paragraph,
+                        align,
+                        order.as_ref(),
+                        area_width,
+                        fonts,
+                    )?;
                     line = Line {
                         start: left,
                         ..Line::default()
@@ -190,7 +221,17 @@ pub fn run<'a>(
             line.atoms.push(atom);
         }
         if line.atoms.last().is_some_and(|a| a.is_newline()) {
-            finish(&mut result, std::mem::take(&mut line), right, false, paragraph, align, order.as_ref(), area_width, fonts)?;
+            finish(
+                &mut result,
+                std::mem::take(&mut line),
+                right,
+                false,
+                paragraph,
+                align,
+                order.as_ref(),
+                area_width,
+                fonts,
+            )?;
             line = Line {
                 start: left,
                 ..Line::default()
@@ -199,7 +240,17 @@ pub fn run<'a>(
         }
         i = end;
     }
-    finish(&mut result, line, right, false, paragraph, align, order.as_ref(), area_width, fonts)?;
+    finish(
+        &mut result,
+        line,
+        right,
+        false,
+        paragraph,
+        align,
+        order.as_ref(),
+        area_width,
+        fonts,
+    )?;
     Ok(result)
 }
 
@@ -217,7 +268,10 @@ fn fit(atoms: &mut [Atom], width: f64, height: f64, paragraph: &Paragraph) {
         let limit = room - atom.run_face.descent * atom.size;
         let scale = f64::min(
             1.0,
-            f64::min(width.max(1.0) / atom.width, limit.max(1.0) / atom.picture_height),
+            f64::min(
+                width.max(1.0) / atom.width,
+                limit.max(1.0) / atom.picture_height,
+            ),
         );
         atom.width *= scale;
         atom.picture_height *= scale;
@@ -229,11 +283,19 @@ fn step(atom: &mut Atom, x: f64, left: f64, right: f64, place: bool) -> f64 {
     if !atom.is_tab() {
         return atom.width;
     }
-    let mut stop = if x < left - TOLERANCE { left } else { ((x / TAB_WIDTH).floor() + 1.0) * TAB_WIDTH };
+    let mut stop = if x < left - TOLERANCE {
+        left
+    } else {
+        ((x / TAB_WIDTH).floor() + 1.0) * TAB_WIDTH
+    };
     if let Some(explicit) = atom.stop
         && x < explicit - TOLERANCE
     {
-        stop = if x < left - TOLERANCE { left.min(explicit) } else { explicit };
+        stop = if x < left - TOLERANCE {
+            left.min(explicit)
+        } else {
+            explicit
+        };
     }
     let width = (stop.min(right.max(x)) - x).max(0.0);
     if place {
@@ -251,7 +313,11 @@ fn face_of(run: &Run, fonts: &LayoutFonts) -> Result<Rc<FontFace>> {
 }
 
 pub fn size_of(run: &Run) -> f64 {
-    if run.size > 0.0 { run.size.min(1000.0) } else { 11.0 }
+    if run.size > 0.0 {
+        run.size.min(1000.0)
+    } else {
+        11.0
+    }
 }
 
 fn make_atoms(
@@ -443,7 +509,11 @@ fn align_line(line: &mut Line, right: f64, align: Align, justify: bool) {
     let last = &line.atoms[ink];
     let room = (right - line.start - (last.x + last.width - line.start)).max(0.0);
     if align == Align::Center || align == Align::Right {
-        let shift = if align == Align::Center { room / 2.0 } else { room };
+        let shift = if align == Align::Center {
+            room / 2.0
+        } else {
+            room
+        };
         for a in &mut line.atoms {
             a.x += shift;
         }
@@ -509,10 +579,18 @@ fn reorder(line: &mut Line, bidi: &BidiParagraph, right_to_left: bool, area_widt
     }
 
     let total: f64 = atoms.iter().map(|a| a.width + a.extra).sum();
-    let mut x = if right_to_left { area_width - atoms[0].x - total } else { atoms[0].x };
+    let mut x = if right_to_left {
+        area_width - atoms[0].x - total
+    } else {
+        atoms[0].x
+    };
     for k in visual {
         let atom = &mut atoms[k];
-        atom.x = x + if atom.is_right_to_left() { atom.extra } else { 0.0 };
+        atom.x = x + if atom.is_right_to_left() {
+            atom.extra
+        } else {
+            0.0
+        };
         x += atom.width + atom.extra;
     }
 }
@@ -523,7 +601,11 @@ fn measure(line: &mut Line, paragraph: &Paragraph, fonts: &LayoutFonts) -> Resul
     let (mut ascent, mut descent) = (0.0f64, 0.0f64);
     if !line.atoms.is_empty() {
         for a in &line.atoms {
-            let body = if a.picture().is_none() { a.run_face.ascent * a.size } else { a.picture_height };
+            let body = if a.picture().is_none() {
+                a.run_face.ascent * a.size
+            } else {
+                a.picture_height
+            };
             ascent = ascent.max(body + a.run.shift.max(0.0));
             descent = descent.max(a.run_face.descent * a.size + (-a.run.shift).max(0.0));
         }
@@ -535,7 +617,11 @@ fn measure(line: &mut Line, paragraph: &Paragraph, fonts: &LayoutFonts) -> Resul
         descent = face.descent * size_of(run);
     }
     let natural = ascent + descent;
-    let spacing = if paragraph.line_spacing > 0.0 { paragraph.line_spacing } else { 1.0 };
+    let spacing = if paragraph.line_spacing > 0.0 {
+        paragraph.line_spacing
+    } else {
+        1.0
+    };
     line.height = match paragraph.rule {
         LineRule::Exact => spacing,
         LineRule::AtLeast => natural.max(spacing),

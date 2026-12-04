@@ -8,8 +8,8 @@ use std::sync::Arc;
 use crate::error::{Error, Result};
 use crate::fonts::LayoutFonts;
 use crate::model::{
-    Block, COMPLEX_SCRIPT, Document, Field, Geometry, Layout, Page, PageVariant, Paragraph, PlacedBox,
-    PlacedImage, PlacedRect, PlacedText, Section, Skipped,
+    Block, COMPLEX_SCRIPT, Document, Field, Geometry, Layout, Page, PageVariant, Paragraph,
+    PlacedBox, PlacedImage, PlacedRect, PlacedText, Section, Skipped,
 };
 use crate::paragraph::{self, Atom, Line, ParagraphLines};
 use crate::table::{self, CellLines, RowLines, TableLines};
@@ -75,11 +75,32 @@ impl<'a> Paginator<'a> {
             let mut boxes = Vec::new();
             let number = (i + 1).to_string();
             let count = total.to_string();
-            let field = |kind: Field| if kind == Field::PageNumber { number.clone() } else { count.clone() };
-            let (header, _) = self.band(page.section.header_of(page.variant), &geometry, Some(&field), false)?;
-            let (footer, footer_height) = self.band(page.section.footer_of(page.variant), &geometry, Some(&field), false)?;
+            let field = |kind: Field| {
+                if kind == Field::PageNumber {
+                    number.clone()
+                } else {
+                    count.clone()
+                }
+            };
+            let (header, _) = self.band(
+                page.section.header_of(page.variant),
+                &geometry,
+                Some(&field),
+                false,
+            )?;
+            let (footer, footer_height) = self.band(
+                page.section.footer_of(page.variant),
+                &geometry,
+                Some(&field),
+                false,
+            )?;
             emit_band(&mut boxes, &header, &geometry, geometry.header_distance);
-            emit_band(&mut boxes, &footer, &geometry, geometry.height - geometry.footer_distance - footer_height);
+            emit_band(
+                &mut boxes,
+                &footer,
+                &geometry,
+                geometry.height - geometry.footer_distance - footer_height,
+            );
             boxes.extend(page.boxes);
             pages.push(Page {
                 width: geometry.width,
@@ -126,7 +147,13 @@ impl<'a> Paginator<'a> {
         let mut height = 0.0;
         let mut paragraphs = Vec::new();
         for paragraph in source {
-            let lines = paragraph::run(paragraph, self.fonts, width, geometry.height - geometry.top - geometry.bottom, field)?;
+            let lines = paragraph::run(
+                paragraph,
+                self.fonts,
+                width,
+                geometry.height - geometry.top - geometry.bottom,
+                field,
+            )?;
             if count && lines.complex_script {
                 self.complex += 1;
             }
@@ -152,22 +179,35 @@ impl<'a> Paginator<'a> {
             || g.width - g.left - g.right < MIN_AREA
             || g.height - g.top - g.bottom < MIN_AREA
         {
-            return Err(Error::unsupported("The page size or margins leave no room for text."));
+            return Err(Error::unsupported(
+                "The page size or margins leave no room for text.",
+            ));
         }
         let width = g.width - g.left - g.right;
         // A band shared by several kinds of page is counted once.
         let mut counted: HashSet<*const Vec<Paragraph>> = HashSet::new();
         let one = |_: Field| "1".to_string();
-        for (v, variant) in [PageVariant::Default, PageVariant::First, PageVariant::Even].into_iter().enumerate() {
+        for (v, variant) in [PageVariant::Default, PageVariant::First, PageVariant::Even]
+            .into_iter()
+            .enumerate()
+        {
             let used = variant == PageVariant::Default
-                || if variant == PageVariant::First { section.title_page } else { section.even_and_odd };
+                || if variant == PageVariant::First {
+                    section.title_page
+                } else {
+                    section.even_and_odd
+                };
             let header = section.header_of(variant);
             let footer = section.footer_of(variant);
             let count_header = used && counted.insert(Arc::as_ptr(header));
             let (_, header_height) = self.band(header, &g, Some(&one), count_header)?;
             let count_footer = used && counted.insert(Arc::as_ptr(footer));
             let (_, footer_height) = self.band(footer, &g, Some(&one), count_footer)?;
-            let mut top = if header_height > 0.0 { g.top.max(g.header_distance + header_height) } else { g.top };
+            let mut top = if header_height > 0.0 {
+                g.top.max(g.header_distance + header_height)
+            } else {
+                g.top
+            };
             let mut bottom = if footer_height > 0.0 {
                 (g.height - g.bottom).min(g.height - g.footer_distance - footer_height)
             } else {
@@ -192,7 +232,13 @@ impl<'a> Paginator<'a> {
                     }
                     blocks.push(Laid::Paragraph(lines));
                 }
-                Block::Table(t) => blocks.push(Laid::Table(table::measure(t, self.fonts, width, body, &mut self.complex)?)),
+                Block::Table(t) => blocks.push(Laid::Table(table::measure(
+                    t,
+                    self.fonts,
+                    width,
+                    body,
+                    &mut self.complex,
+                )?)),
                 Block::PageBreak => blocks.push(Laid::Break),
             }
         }
@@ -215,7 +261,7 @@ impl<'a> Paginator<'a> {
         // The first page of a section and the even pages count by the page's place in the document.
         let variant = if section.title_page && self.section_pages == 0 {
             PageVariant::First
-        } else if section.even_and_odd && (self.pages.len() + 1) % 2 == 0 {
+        } else if section.even_and_odd && (self.pages.len() + 1).is_multiple_of(2) {
             PageVariant::Even
         } else {
             PageVariant::Default
@@ -235,7 +281,13 @@ impl<'a> Paginator<'a> {
         Ok(())
     }
 
-    fn place(&mut self, blocks: &[Laid<'a>], index: usize, lines: &ParagraphLines<'a>, section: &'a Section) -> Result<()> {
+    fn place(
+        &mut self,
+        blocks: &[Laid<'a>],
+        index: usize,
+        lines: &ParagraphLines<'a>,
+        section: &'a Section,
+    ) -> Result<()> {
         let paragraph = lines.source;
         if paragraph.page_break_before && self.pages.last().is_some_and(|p| p.has_content) {
             self.new_page(section, true)?;
@@ -248,7 +300,11 @@ impl<'a> Paginator<'a> {
         let count = lines.lines.len();
         while placed < count {
             let page = self.pages.last().unwrap();
-            let before = if placed == 0 && (page.has_content || page.hard) { paragraph.before } else { 0.0 };
+            let before = if placed == 0 && (page.has_content || page.hard) {
+                paragraph.before
+            } else {
+                0.0
+            };
             let room = page.bottom - page.y - before + TOLERANCE;
             let mut fit = 0;
             let mut used = 0.0;
@@ -297,7 +353,12 @@ impl<'a> Paginator<'a> {
 
     // A chain of keep-with-next paragraphs and the first lines of the one after it move to a fresh page when they
     // would not fit in what is left of this one, if they fit on a page of their own.
-    fn keep_together(&mut self, blocks: &[Laid<'a>], index: usize, section: &'a Section) -> Result<()> {
+    fn keep_together(
+        &mut self,
+        blocks: &[Laid<'a>],
+        index: usize,
+        section: &'a Section,
+    ) -> Result<()> {
         let page = self.pages.last().unwrap();
         if !page.has_content {
             return Ok(());
@@ -313,7 +374,10 @@ impl<'a> Paginator<'a> {
         }
         match blocks.get(k) {
             Some(Laid::Paragraph(next)) => {
-                let lead = next.lines.len().min(if next.source.widow_control { 2 } else { 1 });
+                let lead = next
+                    .lines
+                    .len()
+                    .min(if next.source.widow_control { 2 } else { 1 });
                 need += next.source.before;
                 for line in &next.lines[..lead] {
                     need += line.height;
@@ -329,7 +393,12 @@ impl<'a> Paginator<'a> {
     }
 }
 
-fn emit_band(boxes: &mut Vec<PlacedBox>, paragraphs: &[ParagraphLines], geometry: &Geometry, top: f64) {
+fn emit_band(
+    boxes: &mut Vec<PlacedBox>,
+    paragraphs: &[ParagraphLines],
+    geometry: &Geometry,
+    top: f64,
+) {
     let mut y = top;
     for paragraph in paragraphs {
         y += paragraph.source.before;
@@ -402,7 +471,10 @@ pub(crate) fn emit_line(boxes: &mut Vec<PlacedBox>, line: &Line, origin_x: f64, 
         let odd = first.is_right_to_left();
         // Justification gaps sit inside a left-to-right piece as TJ adjustments; a right-to-left piece is cut after
         // each gap.
-        while to < ink && same_style(first, &line.atoms[to + 1]) && !(odd && line.atoms[to].extra > 0.0) {
+        while to < ink
+            && same_style(first, &line.atoms[to + 1])
+            && !(odd && line.atoms[to].extra > 0.0)
+        {
             to += 1;
         }
         let mut text = String::new();
@@ -538,13 +610,18 @@ impl<'a> Paginator<'a> {
             for c in 0..take.len() {
                 let cell = &row.cells[c];
                 let taken = state.taken[c];
-                let mut used = if taken == 0 { cell.source.margin_top } else { 0.0 };
+                let mut used = if taken == 0 {
+                    cell.source.margin_top
+                } else {
+                    0.0
+                };
                 let mut k = 0;
                 while taken + k < cell.slots.len() && used + cell.slots[taken + k].height <= room {
                     used += cell.slots[taken + k].height;
                     k += 1;
                 }
-                if taken + k == cell.slots.len() && k > 0 && used + cell.source.margin_bottom > room {
+                if taken + k == cell.slots.len() && k > 0 && used + cell.source.margin_bottom > room
+                {
                     k -= 1;
                 }
                 take[c] = k;
@@ -569,8 +646,15 @@ impl<'a> Paginator<'a> {
                 let taken = state.taken[c];
                 let finished = taken + take[c] == cell.slots.len();
                 done &= finished;
-                let mut used = (if taken == 0 { cell.source.margin_top } else { 0.0 })
-                    + (if finished { cell.source.margin_bottom } else { 0.0 });
+                let mut used = (if taken == 0 {
+                    cell.source.margin_top
+                } else {
+                    0.0
+                }) + (if finished {
+                    cell.source.margin_bottom
+                } else {
+                    0.0
+                });
                 for k in 0..take[c] {
                     used += cell.slots[taken + k].height;
                 }
@@ -581,7 +665,17 @@ impl<'a> Paginator<'a> {
             }
             let origin = section.page.left;
             let page = self.pages.last_mut().unwrap();
-            emit_row_piece(page, row, origin, page.y, piece, &state.taken, &take, state.used == 0.0, done);
+            emit_row_piece(
+                page,
+                row,
+                origin,
+                page.y,
+                piece,
+                &state.taken,
+                &take,
+                state.used == 0.0,
+                done,
+            );
             page.y += piece;
             page.has_content = true;
             state.used += piece;
@@ -600,7 +694,12 @@ impl<'a> Paginator<'a> {
         Ok(())
     }
 
-    fn advance_table(&mut self, table: &TableLines<'a>, section: &'a Section, row: usize) -> Result<()> {
+    fn advance_table(
+        &mut self,
+        table: &TableLines<'a>,
+        section: &'a Section,
+        row: usize,
+    ) -> Result<()> {
         self.new_page(section, false)?;
         if table.header == 0 || row < table.header {
             return Ok(());
@@ -620,7 +719,17 @@ fn place_rows(page: &mut PageState, table: &TableLines, from: usize, to: usize, 
     for r in from..to {
         for cell in &table.rows[r].cells {
             let height = table.height(r, to.min(r + cell.row_span));
-            emit_cell(&mut parts, cell, origin_x, y, height, 0, cell.slots.len(), true, true);
+            emit_cell(
+                &mut parts,
+                cell,
+                origin_x,
+                y,
+                height,
+                0,
+                cell.slots.len(),
+                true,
+                true,
+            );
         }
         y += table.rows[r].height;
     }
@@ -641,7 +750,17 @@ fn emit_row_piece(
 ) {
     let mut parts = CellBoxes::default();
     for c in 0..row.cells.len() {
-        emit_cell(&mut parts, &row.cells[c], origin_x, y, height, from[c], from[c] + count[c], first, last);
+        emit_cell(
+            &mut parts,
+            &row.cells[c],
+            origin_x,
+            y,
+            height,
+            from[c],
+            from[c] + count[c],
+            first,
+            last,
+        );
     }
     parts.add_to(&mut page.boxes);
 }
@@ -656,7 +775,13 @@ struct CellBoxes {
 
 impl CellBoxes {
     fn edge(&mut self, rect: PlacedRect) {
-        let key = [rect.x.to_bits(), rect.y.to_bits(), rect.width.to_bits(), rect.height.to_bits(), rect.color as u64];
+        let key = [
+            rect.x.to_bits(),
+            rect.y.to_bits(),
+            rect.width.to_bits(),
+            rect.height.to_bits(),
+            rect.color as u64,
+        ];
         if self.seen.insert(key) {
             self.edges.push(PlacedBox::Rect(rect));
         }
@@ -673,7 +798,17 @@ impl CellBoxes {
 // A piece of a cell: its fill, its lines from slot `from` up to `to`, then the borders of the sides it shows. The top
 // border belongs to the first piece of a row and the bottom one to the last.
 #[allow(clippy::too_many_arguments)]
-fn emit_cell(boxes: &mut CellBoxes, cell: &CellLines, origin_x: f64, y: f64, height: f64, from: usize, to: usize, first: bool, last: bool) {
+fn emit_cell(
+    boxes: &mut CellBoxes,
+    cell: &CellLines,
+    origin_x: f64,
+    y: f64,
+    height: f64,
+    from: usize,
+    to: usize,
+    first: bool,
+    last: bool,
+) {
     let source = cell.source;
     let x0 = origin_x + cell.x;
     let x1 = x0 + cell.width;
@@ -696,25 +831,64 @@ fn emit_cell(boxes: &mut CellBoxes, cell: &CellLines, origin_x: f64, y: f64, hei
     if first && last && source.valign != crate::model::VAlign::Top {
         let free = height - source.margin_top - source.margin_bottom - content;
         if free > 0.0 {
-            cursor += if source.valign == crate::model::VAlign::Center { free / 2.0 } else { free };
+            cursor += if source.valign == crate::model::VAlign::Center {
+                free / 2.0
+            } else {
+                free
+            };
         }
     }
     for k in from..to {
-        emit_line(&mut boxes.texts, &cell.slots[k].line, x0 + source.margin_left, cursor + cell.slots[k].lead);
+        emit_line(
+            &mut boxes.texts,
+            &cell.slots[k].line,
+            x0 + source.margin_left,
+            cursor + cell.slots[k].lead,
+        );
         cursor += cell.slots[k].height;
     }
 
-    let rect = |x: f64, y: f64, width: f64, height: f64, color: i32| PlacedRect { x, y, width, height, color };
+    let rect = |x: f64, y: f64, width: f64, height: f64, color: i32| PlacedRect {
+        x,
+        y,
+        width,
+        height,
+        color,
+    };
     if first && let Some(top) = source.top {
-        boxes.edge(rect(x0 - top.width / 2.0, y - top.width / 2.0, cell.width + top.width, top.width, top.color));
+        boxes.edge(rect(
+            x0 - top.width / 2.0,
+            y - top.width / 2.0,
+            cell.width + top.width,
+            top.width,
+            top.color,
+        ));
     }
     if last && let Some(bottom) = source.bottom {
-        boxes.edge(rect(x0 - bottom.width / 2.0, y1 - bottom.width / 2.0, cell.width + bottom.width, bottom.width, bottom.color));
+        boxes.edge(rect(
+            x0 - bottom.width / 2.0,
+            y1 - bottom.width / 2.0,
+            cell.width + bottom.width,
+            bottom.width,
+            bottom.color,
+        ));
     }
     if let Some(left) = source.left {
-        boxes.edge(rect(x0 - left.width / 2.0, y - left.width / 2.0, left.width, height + left.width, left.color));
+        boxes.edge(rect(
+            x0 - left.width / 2.0,
+            y - left.width / 2.0,
+            left.width,
+            height + left.width,
+            left.color,
+        ));
     }
     if let Some(right) = source.right {
-        boxes.edge(rect(x1 - right.width / 2.0, y - right.width / 2.0, right.width, height + right.width, right.color));
+        boxes.edge(rect(
+            x1 - right.width / 2.0,
+            y - right.width / 2.0,
+            right.width,
+            height + right.width,
+            right.color,
+        ));
     }
 }

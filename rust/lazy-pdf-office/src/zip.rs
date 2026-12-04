@@ -90,6 +90,7 @@ impl<'a> ZipReader<'a> {
     }
 
     /// The names of the files in the package (not folders), in directory order, with / as separator.
+    #[cfg(test)]
     pub fn names(&self) -> &[String] {
         &self.names
     }
@@ -292,7 +293,10 @@ mod tests {
 
     #[test]
     fn reads_stored_entries_by_any_case() {
-        let data = package(&[Entry::new("a/B.xml", b"<x/>".to_vec()), Entry::new("c.txt", b"hi".to_vec())]);
+        let data = package(&[
+            Entry::new("a/B.xml", b"<x/>".to_vec()),
+            Entry::new("c.txt", b"hi".to_vec()),
+        ]);
         let zip = ZipReader::open(&data, &ZipLimits::default()).unwrap();
         assert_eq!(zip.read("A/b.XML").unwrap(), b"<x/>");
         assert_eq!(zip.names(), ["a/B.xml", "c.txt"]);

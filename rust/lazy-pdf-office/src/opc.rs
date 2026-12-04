@@ -54,13 +54,16 @@ impl<'a> OpcPackage<'a> {
             if e.name == "Default"
                 && let Some(ext) = e.attr("Extension")
             {
-                package.defaults.insert(ext.to_lowercase(), kind.to_string());
+                package
+                    .defaults
+                    .insert(ext.to_lowercase(), kind.to_string());
             } else if e.name == "Override"
                 && let Some(name) = e.attr("PartName")
             {
-                package
-                    .overrides
-                    .insert(name.trim_start_matches('/').to_lowercase(), kind.to_string());
+                package.overrides.insert(
+                    name.trim_start_matches('/').to_lowercase(),
+                    kind.to_string(),
+                );
             }
         }
         Ok(package)
@@ -90,7 +93,9 @@ impl<'a> OpcPackage<'a> {
             return Some(kind);
         }
         let dot = part.rfind('.')?;
-        self.defaults.get(&part[dot + 1..].to_lowercase()).map(String::as_str)
+        self.defaults
+            .get(&part[dot + 1..].to_lowercase())
+            .map(String::as_str)
     }
 
     /// The internal relationships of `part` (empty string for the package itself).

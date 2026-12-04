@@ -149,14 +149,20 @@ fn border(keys: &HashMap<String, String>, side: &str) -> Option<Border> {
 // A picture file the writer reads without a codec: a JPEG header of 4 by 3 pixels.
 fn picture(size: &str, crop: Option<&String>) -> Picture {
     let (w, h) = size.split_once('x').unwrap();
-    let c: Vec<f64> = crop.map_or(vec![0.0; 4], |c| c.split(',').map(|v| v.parse().unwrap()).collect());
-    let jpeg = vec![0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x03, 0x00, 0x04, 0x01, 0x01, 0x11, 0x00, 0xFF, 0xD9];
+    let c: Vec<f64> = crop.map_or(vec![0.0; 4], |c| {
+        c.split(',').map(|v| v.parse().unwrap()).collect()
+    });
+    let jpeg = vec![
+        0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x03, 0x00, 0x04, 0x01, 0x01, 0x11, 0x00,
+        0xFF, 0xD9,
+    ];
     let mut p = Picture::new(Arc::new(jpeg), w.parse().unwrap(), h.parse().unwrap());
     (p.crop_left, p.crop_top, p.crop_right, p.crop_bottom) = (c[0], c[1], c[2], c[3]);
     p
 }
 
 /// Reads layout-input.txt style cases into documents.
+#[allow(clippy::type_complexity)]
 pub fn read_layout_cases(input: &str) -> Vec<(String, Document)> {
     let mut cases: Vec<(String, Document)> = Vec::new();
     let mut band = "body".to_string();
@@ -192,7 +198,11 @@ pub fn read_layout_cases(input: &str) -> Vec<(String, Document)> {
             first_line: number(&k, "first"),
             before: number(&k, "before"),
             after: number(&k, "after"),
-            line_spacing: if k.contains_key("line") { number(&k, "line") } else { 1.0 },
+            line_spacing: if k.contains_key("line") {
+                number(&k, "line")
+            } else {
+                1.0
+            },
             rule: match k.get("rule").map(String::as_str) {
                 Some("exact") => LineRule::Exact,
                 Some("atleast") => LineRule::AtLeast,
@@ -206,7 +216,14 @@ pub fn read_layout_cases(input: &str) -> Vec<(String, Document)> {
         };
         if in_cell {
             if let Some(Block::Table(t)) = section.blocks.last_mut() {
-                t.rows.last_mut().unwrap().cells.last_mut().unwrap().paragraphs.push(made);
+                t.rows
+                    .last_mut()
+                    .unwrap()
+                    .cells
+                    .last_mut()
+                    .unwrap()
+                    .paragraphs
+                    .push(made);
             }
             return;
         }
@@ -226,7 +243,11 @@ pub fn read_layout_cases(input: &str) -> Vec<(String, Document)> {
             continue;
         }
         let command = line.split(' ').next().unwrap();
-        let rest = if line.len() > command.len() { &line[command.len() + 1..] } else { "" };
+        let rest = if line.len() > command.len() {
+            &line[command.len() + 1..]
+        } else {
+            ""
+        };
         match command {
             "case" => {
                 flush(&mut cases, &band, &mut paragraph, in_cell);
@@ -245,7 +266,14 @@ pub fn read_layout_cases(input: &str) -> Vec<(String, Document)> {
             }
             "page" => {
                 let n: Vec<f64> = rest.split(' ').map(|s| s.parse().unwrap()).collect();
-                cases.last_mut().unwrap().1.sections.last_mut().unwrap().page = Geometry {
+                cases
+                    .last_mut()
+                    .unwrap()
+                    .1
+                    .sections
+                    .last_mut()
+                    .unwrap()
+                    .page = Geometry {
                     width: n[0],
                     height: n[1],
                     top: n[2],
@@ -273,8 +301,14 @@ pub fn read_layout_cases(input: &str) -> Vec<(String, Document)> {
                 }
                 let run = Run {
                     text: unescape(text),
-                    family: k.get("font").map_or("Carlito".to_string(), |f| f.replace('_', " ")),
-                    size: if k.contains_key("size") { number(&k, "size") } else { 11.0 },
+                    family: k
+                        .get("font")
+                        .map_or("Carlito".to_string(), |f| f.replace('_', " ")),
+                    size: if k.contains_key("size") {
+                        number(&k, "size")
+                    } else {
+                        11.0
+                    },
                     bold: k.contains_key("b"),
                     italic: k.contains_key("i"),
                     underline: k.contains_key("u"),
@@ -295,24 +329,41 @@ pub fn read_layout_cases(input: &str) -> Vec<(String, Document)> {
             "table" => {
                 flush(&mut cases, &band, &mut paragraph, in_cell);
                 let t = keys(rest);
-                cases.last_mut().unwrap().1.sections.last_mut().unwrap().blocks.push(Block::Table(Table {
-                    columns: t["cols"].split(',').map(|w| w.parse().unwrap()).collect(),
-                    indent: number(&t, "indent"),
-                    align: match t.get("align").map(String::as_str) {
-                        Some("center") => Align::Center,
-                        Some("right") => Align::Right,
-                        _ => Align::Left,
-                    },
-                    right_to_left: t.contains_key("rtl"),
-                    rows: Vec::new(),
-                }));
+                cases
+                    .last_mut()
+                    .unwrap()
+                    .1
+                    .sections
+                    .last_mut()
+                    .unwrap()
+                    .blocks
+                    .push(Block::Table(Table {
+                        columns: t["cols"].split(',').map(|w| w.parse().unwrap()).collect(),
+                        indent: number(&t, "indent"),
+                        align: match t.get("align").map(String::as_str) {
+                            Some("center") => Align::Center,
+                            Some("right") => Align::Right,
+                            _ => Align::Left,
+                        },
+                        right_to_left: t.contains_key("rtl"),
+                        rows: Vec::new(),
+                    }));
                 in_cell = false;
                 next_column = 0;
             }
             "row" => {
                 flush(&mut cases, &band, &mut paragraph, in_cell);
                 let rk = keys(rest);
-                if let Some(Block::Table(t)) = cases.last_mut().unwrap().1.sections.last_mut().unwrap().blocks.last_mut() {
+                if let Some(Block::Table(t)) = cases
+                    .last_mut()
+                    .unwrap()
+                    .1
+                    .sections
+                    .last_mut()
+                    .unwrap()
+                    .blocks
+                    .last_mut()
+                {
                     t.rows.push(Row {
                         cells: Vec::new(),
                         header: rk.contains_key("header"),
@@ -327,16 +378,28 @@ pub fn read_layout_cases(input: &str) -> Vec<(String, Document)> {
             "cell" => {
                 flush(&mut cases, &band, &mut paragraph, in_cell);
                 let ck = keys(rest);
-                let column = if ck.contains_key("col") { number(&ck, "col") as usize } else { next_column };
-                let span = if ck.contains_key("span") { number(&ck, "span") as usize } else { 1 };
+                let column = if ck.contains_key("col") {
+                    number(&ck, "col") as usize
+                } else {
+                    next_column
+                };
+                let span = if ck.contains_key("span") {
+                    number(&ck, "span") as usize
+                } else {
+                    1
+                };
                 next_column = column + span;
-                let margin: Vec<f64> = ck
-                    .get("margin")
-                    .map_or(vec![0.0, 5.4, 0.0, 5.4], |m| m.split(',').map(|w| w.parse().unwrap()).collect());
+                let margin: Vec<f64> = ck.get("margin").map_or(vec![0.0, 5.4, 0.0, 5.4], |m| {
+                    m.split(',').map(|w| w.parse().unwrap()).collect()
+                });
                 let cell = Cell {
                     column,
                     span,
-                    row_span: if ck.contains_key("rowspan") { number(&ck, "rowspan") as usize } else { 1 },
+                    row_span: if ck.contains_key("rowspan") {
+                        number(&ck, "rowspan") as usize
+                    } else {
+                        1
+                    },
                     paragraphs: Vec::new(),
                     fill: ck.get("fill").map(|f| hex(f)),
                     margin_top: margin[0],
@@ -353,14 +416,31 @@ pub fn read_layout_cases(input: &str) -> Vec<(String, Document)> {
                     bottom: border(&ck, "bottom"),
                     left: border(&ck, "left"),
                 };
-                if let Some(Block::Table(t)) = cases.last_mut().unwrap().1.sections.last_mut().unwrap().blocks.last_mut() {
+                if let Some(Block::Table(t)) = cases
+                    .last_mut()
+                    .unwrap()
+                    .1
+                    .sections
+                    .last_mut()
+                    .unwrap()
+                    .blocks
+                    .last_mut()
+                {
                     t.rows.last_mut().unwrap().cells.push(cell);
                 }
                 in_cell = true;
             }
             "endtable" => {
                 flush(&mut cases, &band, &mut paragraph, in_cell);
-                if let Some(Block::Table(t)) = cases.last_mut().unwrap().1.sections.last_mut().unwrap().blocks.last_mut()
+                if let Some(Block::Table(t)) = cases
+                    .last_mut()
+                    .unwrap()
+                    .1
+                    .sections
+                    .last_mut()
+                    .unwrap()
+                    .blocks
+                    .last_mut()
                     && t.right_to_left
                 {
                     t.mirror();
@@ -369,7 +449,15 @@ pub fn read_layout_cases(input: &str) -> Vec<(String, Document)> {
             }
             "pagebreak" => {
                 flush(&mut cases, &band, &mut paragraph, in_cell);
-                cases.last_mut().unwrap().1.sections.last_mut().unwrap().blocks.push(Block::PageBreak);
+                cases
+                    .last_mut()
+                    .unwrap()
+                    .1
+                    .sections
+                    .last_mut()
+                    .unwrap()
+                    .blocks
+                    .push(Block::PageBreak);
             }
             "skip" => {
                 let w: Vec<&str> = rest.split(' ').collect();
@@ -389,7 +477,12 @@ pub fn read_layout_cases(input: &str) -> Vec<(String, Document)> {
 pub fn dump_layout(layout: &Layout, contents: &[Vec<u8>]) -> String {
     let mut out = String::new();
     for (i, page) in layout.pages.iter().enumerate() {
-        out.push_str(&format!("page {} {} {}\n", i + 1, num(page.width), num(page.height)));
+        out.push_str(&format!(
+            "page {} {} {}\n",
+            i + 1,
+            num(page.width),
+            num(page.height)
+        ));
         for b in &page.boxes {
             match b {
                 PlacedBox::Text(t) => {
@@ -454,6 +547,9 @@ impl FontSource for ScriptFont {
 }
 
 pub fn script_fonts() -> OfficeFontSource {
-    let data = std::fs::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/pdf/shaping/script.ttf")).unwrap();
+    let data = std::fs::read(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/pdf/shaping/script.ttf"),
+    )
+    .unwrap();
     OfficeFontSource::new(None, Some(Box::new(ScriptFont(data)))).without_shaping()
 }

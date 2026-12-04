@@ -13,9 +13,11 @@ fn run_with(fonts: &lazy_pdf_office::OfficeFontSource, input: &str, output: &str
     let mut out = String::new();
     for (name, document) in read_layout_cases(&golden(input)) {
         out.push_str(&format!("> {name}\n"));
-        let laid = layout(&document, fonts, work_budget(0)).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let laid =
+            layout(&document, fonts, work_budget(0)).unwrap_or_else(|e| panic!("{name}: {e}"));
         let mut contents = Vec::new();
-        lazy_pdf_office::pdf::create(&laid, fonts, Some(&mut contents)).unwrap_or_else(|e| panic!("{name}: {e}"));
+        lazy_pdf_office::pdf::create(&laid, fonts, Some(&mut contents))
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
         out.push_str(&dump_layout(&laid, &contents));
     }
     assert_lines(&golden(output), &out);
@@ -33,7 +35,11 @@ fn table_cases() {
 
 #[test]
 fn right_to_left_cases() {
-    run_with(&script_fonts(), "layout/rtl-input.txt", "layout/rtl-output.txt");
+    run_with(
+        &script_fonts(),
+        "layout/rtl-input.txt",
+        "layout/rtl-output.txt",
+    );
 }
 
 #[test]

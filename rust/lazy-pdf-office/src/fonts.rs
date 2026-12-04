@@ -91,11 +91,7 @@ impl OfficeFontSource {
         if let Some(known) = self.loaded.lock().ok()?.get(&key) {
             return known.clone();
         }
-        let file = self
-            .bundled
-            .as_ref()?
-            .find(family, style)
-            .map(Arc::new);
+        let file = self.bundled.as_ref()?.find(family, style).map(Arc::new);
         self.loaded.lock().ok()?.insert(key, file.clone());
         file
     }
@@ -110,7 +106,13 @@ impl FontSource for OfficeFontSource {
 // Only A-Z fold, so every engine matches without depending on its own case tables.
 fn fold(name: &str) -> String {
     name.chars()
-        .map(|c| if c.is_ascii_uppercase() { c.to_ascii_lowercase() } else { c })
+        .map(|c| {
+            if c.is_ascii_uppercase() {
+                c.to_ascii_lowercase()
+            } else {
+                c
+            }
+        })
         .collect()
 }
 
@@ -253,7 +255,12 @@ impl LayoutFonts<'_> {
     }
 
     /// The glyphs of an Arabic stretch as the writer will draw it, or none when the font cannot be shaped.
-    pub fn shape(&self, face: &Rc<FontFace>, text: &str, right_to_left: bool) -> Option<Vec<ShapedGlyph>> {
+    pub fn shape(
+        &self,
+        face: &Rc<FontFace>,
+        text: &str,
+        right_to_left: bool,
+    ) -> Option<Vec<ShapedGlyph>> {
         let key = Rc::as_ptr(face) as usize;
         let mut shapers = self.shapers.borrow_mut();
         let shaper = shapers.entry(key).or_insert_with(|| {

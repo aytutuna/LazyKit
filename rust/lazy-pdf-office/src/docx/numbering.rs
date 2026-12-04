@@ -94,7 +94,9 @@ impl DocxNumbering {
             if numbering.abstracts.len() >= MAX_DEFINITIONS {
                 break;
             }
-            let Some(abstract_id) = id(a, "abstractNumId") else { continue };
+            let Some(abstract_id) = id(a, "abstractNumId") else {
+                continue;
+            };
             if numbering.abstracts.contains_key(&abstract_id) {
                 continue;
             }
@@ -110,12 +112,16 @@ impl DocxNumbering {
             if numbering.nums.len() >= MAX_DEFINITIONS {
                 break;
             }
-            let Some(num_id) = id(n, "numId") else { continue };
+            let Some(num_id) = id(n, "numId") else {
+                continue;
+            };
             if numbering.nums.contains_key(&num_id) {
                 continue;
             }
             let holder = n.child(W, "abstractNumId").map_or(&**n, |c| &**c);
-            let Some(target) = id(holder, "val") else { continue };
+            let Some(target) = id(holder, "val") else {
+                continue;
+            };
             let mut num = Num {
                 abstract_id: target,
                 replaced: Default::default(),
@@ -123,7 +129,9 @@ impl DocxNumbering {
                 restarts: false,
             };
             for o in n.named(W, "lvlOverride") {
-                let Some(at) = number(o.attr_ns(W, "ilvl")) else { continue };
+                let Some(at) = number(o.attr_ns(W, "ilvl")) else {
+                    continue;
+                };
                 if at < 0.0 || at >= LEVELS as f64 {
                     continue;
                 }
@@ -144,14 +152,21 @@ impl DocxNumbering {
     }
 
     fn find<'a>(&'a self, num: &'a Num, index: usize) -> Option<&'a Level> {
-        num.replaced[index]
-            .as_ref()
-            .or_else(|| self.abstracts.get(&num.abstract_id).and_then(|l| l[index].as_ref()))
+        num.replaced[index].as_ref().or_else(|| {
+            self.abstracts
+                .get(&num.abstract_id)
+                .and_then(|l| l[index].as_ref())
+        })
     }
 
     /// The label of the next item of list `num_id`, or none when there is no such list or level, so the paragraph
     /// stays plain. Without `level` the level linked to the paragraph's style is used, else the first.
-    pub fn next(&mut self, num_id: i32, level: Option<i32>, style_id: Option<&str>) -> Option<NumberLabel> {
+    pub fn next(
+        &mut self,
+        num_id: i32,
+        level: Option<i32>,
+        style_id: Option<&str>,
+    ) -> Option<NumberLabel> {
         let num = self.nums.get(&num_id)?;
         if !self.abstracts.contains_key(&num.abstract_id) {
             return None;
@@ -161,11 +176,21 @@ impl DocxNumbering {
             None => self.linked(num, style_id),
         };
         let current = self.find(num, at)?.clone();
-        let key = (num.restarts, if num.restarts { num_id } else { num.abstract_id });
+        let key = (
+            num.restarts,
+            if num.restarts {
+                num_id
+            } else {
+                num.abstract_id
+            },
+        );
         let mut resets = Vec::new();
         for k in at + 1..LEVELS {
             // A level starts over after a higher one, or after the level lvlRestart names (1 based); 0 means never.
-            let after = self.find(num, k).and_then(|l| l.restart).unwrap_or(k as i32);
+            let after = self
+                .find(num, k)
+                .and_then(|l| l.restart)
+                .unwrap_or(k as i32);
             if after > at as i32 {
                 resets.push(k);
             }
@@ -175,7 +200,10 @@ impl DocxNumbering {
         let others: Vec<(i32, String)> = (0..LEVELS)
             .map(|k| {
                 let other = self.find(num, k);
-                (start_of(num, other, k), other.map_or("decimal".to_string(), |o| o.format.clone()))
+                (
+                    start_of(num, other, k),
+                    other.map_or("decimal".to_string(), |o| o.format.clone()),
+                )
             })
             .collect();
 
@@ -183,7 +211,11 @@ impl DocxNumbering {
         for k in resets {
             counters.seen[k] = false;
         }
-        counters.value[at] = if counters.seen[at] { (counters.value[at] + 1).min(MAX_VALUE) } else { start_at };
+        counters.value[at] = if counters.seen[at] {
+            (counters.value[at] + 1).min(MAX_VALUE)
+        } else {
+            start_at
+        };
         counters.seen[at] = true;
 
         let mut text = String::new();
@@ -194,8 +226,16 @@ impl DocxNumbering {
             if pattern[i] == '%' && i + 1 < pattern.len() && ('1'..='9').contains(&pattern[i + 1]) {
                 i += 1;
                 let referenced = pattern[i] as usize - '1' as usize;
-                let value = if counters.seen[referenced] { counters.value[referenced] } else { others[referenced].0 };
-                let format = if current.legal && referenced != at { "decimal" } else { others[referenced].1.as_str() };
+                let value = if counters.seen[referenced] {
+                    counters.value[referenced]
+                } else {
+                    others[referenced].0
+                };
+                let format = if current.legal && referenced != at {
+                    "decimal"
+                } else {
+                    others[referenced].1.as_str()
+                };
                 let piece = format_number(value, format);
                 count += piece.chars().count();
                 text.push_str(&piece);
@@ -209,10 +249,21 @@ impl DocxNumbering {
         let mut symbol = None;
         if current.format == "bullet" {
             symbol = symbol_font(current.r_pr.as_ref());
-            result = if result.is_empty() { "\u{2022}".to_string() } else { bullet(&result, symbol.as_deref()) };
+            result = if result.is_empty() {
+                "\u{2022}".to_string()
+            } else {
+                bullet(&result, symbol.as_deref())
+            };
         }
         let tab_stop = tab_stop(current.p_pr.as_ref());
-        Some(NumberLabel { text: result, suffix: current.suffix, p_pr: current.p_pr, r_pr: current.r_pr, symbol_font: symbol, tab_stop })
+        Some(NumberLabel {
+            text: result,
+            suffix: current.suffix,
+            p_pr: current.p_pr,
+            r_pr: current.r_pr,
+            symbol_font: symbol,
+            tab_stop,
+        })
     }
 
     fn linked(&self, num: &Num, style_id: Option<&str>) -> usize {
@@ -252,7 +303,13 @@ fn bullet(text: &str, symbol_font: Option<&str>) -> String {
         return text.to_string();
     }
     text.chars()
-        .map(|c| if (c as u32) & 0xFFFF_FF00 != 0xF000 { c } else { symbol_bullet(c as u32 & 0xFF) })
+        .map(|c| {
+            if (c as u32) & 0xFFFF_FF00 != 0xF000 {
+                c
+            } else {
+                symbol_bullet(c as u32 & 0xFF)
+            }
+        })
         .collect()
 }
 
@@ -293,7 +350,9 @@ fn roman(mut value: i32, upper: bool) -> String {
         return value.to_string();
     }
     const VALUES: [i32; 13] = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1];
-    const SYMBOLS: [&str; 13] = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"];
+    const SYMBOLS: [&str; 13] = [
+        "M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I",
+    ];
     let mut out = String::new();
     for (v, s) in VALUES.iter().zip(SYMBOLS) {
         while value >= *v {
@@ -302,4 +361,25 @@ fn roman(mut value: i32, upper: bool) -> String {
         }
     }
     if upper { out } else { out.to_ascii_lowercase() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::format_number;
+
+    #[test]
+    fn number_formats() {
+        for (value, format, expected) in [
+            (1, "lowerLetter", "a"),
+            (27, "lowerLetter", "aa"),
+            (4, "upperRoman", "IV"),
+            (1994, "lowerRoman", "mcmxciv"),
+            (4000, "upperRoman", "4000"),
+            (7, "decimalZero", "07"),
+            (12, "decimalZero", "12"),
+            (5, "unknownFormat", "5"),
+        ] {
+            assert_eq!(format_number(value, format), expected, "{value} {format}");
+        }
+    }
 }

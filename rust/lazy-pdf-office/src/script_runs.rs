@@ -8,7 +8,9 @@ use lazy_pdf_embed::{is_arabic, is_hebrew};
 pub fn split(text: &str) -> Vec<(String, bool)> {
     let chars: Vec<char> = text.chars().collect();
     let first = chars.iter().find_map(|&c| kind(c as i32));
-    let any_complex = chars.iter().any(|&c| is_hebrew(c as i32) || is_arabic(c as i32));
+    let any_complex = chars
+        .iter()
+        .any(|&c| is_hebrew(c as i32) || is_arabic(c as i32));
     let Some(first) = first.filter(|_| any_complex) else {
         return vec![(text.to_string(), false)];
     };

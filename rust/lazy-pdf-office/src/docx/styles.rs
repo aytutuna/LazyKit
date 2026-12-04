@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use super::{W, A, hex, number, on};
+use super::{A, W, hex, number, on};
 use crate::model::Align;
 use crate::xml::Element;
 
@@ -45,7 +45,9 @@ impl RunProps {
             let val = e.attr_ns(W, "val");
             match e.name.as_str() {
                 "rFonts" => {
-                    let themed = e.attr_ns(W, "asciiTheme").or_else(|| e.attr_ns(W, "hAnsiTheme"));
+                    let themed = e
+                        .attr_ns(W, "asciiTheme")
+                        .or_else(|| e.attr_ns(W, "hAnsiTheme"));
                     let named = e.attr_ns(W, "ascii").or_else(|| e.attr_ns(W, "hAnsi"));
                     if let Some(font) = themed.and_then(|t| theme.font(t)) {
                         self.family = Some(font);
@@ -134,7 +136,10 @@ pub struct ParaProps {
 
 // Twips to points, kept inside what Word itself allows.
 fn length(e: &Element, name: &str, alias: Option<&str>) -> Option<f64> {
-    let v = number(e.attr_ns(W, name).or_else(|| alias.and_then(|a| e.attr_ns(W, a))))?;
+    let v = number(
+        e.attr_ns(W, name)
+            .or_else(|| alias.and_then(|a| e.attr_ns(W, a))),
+    )?;
     Some((v / 20.0).clamp(-1584.0, 1584.0))
 }
 
@@ -156,7 +161,8 @@ impl ParaProps {
                         Some("center") => Some(Align::Center),
                         Some("right" | "end") => Some(Align::Right),
                         Some(
-                            "both" | "distribute" | "thaiDistribute" | "lowKashida" | "mediumKashida" | "highKashida",
+                            "both" | "distribute" | "thaiDistribute" | "lowKashida"
+                            | "mediumKashida" | "highKashida",
                         ) => Some(Align::Justify),
                         _ => self.align,
                     };
@@ -185,10 +191,13 @@ impl ParaProps {
                 "pageBreakBefore" => self.page_break_before = Some(on(e)),
                 "widowControl" => self.widow = Some(on(e)),
                 "numPr" => {
-                    if let Some(id) = number(e.child(W, "numId").and_then(|c| c.attr_ns(W, "val"))) {
+                    if let Some(id) = number(e.child(W, "numId").and_then(|c| c.attr_ns(W, "val")))
+                    {
                         self.num_id = Some(clamp_i32(id));
                     }
-                    if let Some(level) = number(e.child(W, "ilvl").and_then(|c| c.attr_ns(W, "val"))) {
+                    if let Some(level) =
+                        number(e.child(W, "ilvl").and_then(|c| c.attr_ns(W, "val")))
+                    {
                         self.ilvl = Some(clamp_i32(level));
                     }
                 }
@@ -270,7 +279,11 @@ impl DocxTheme {
 
 fn typeface(scheme: Option<&Arc<Element>>, script: &str) -> Option<String> {
     let name = scheme?.child(A, script)?.attr("typeface")?;
-    if name.is_empty() { None } else { Some(name.to_string()) }
+    if name.is_empty() {
+        None
+    } else {
+        Some(name.to_string())
+    }
 }
 
 #[derive(Clone)]
@@ -309,12 +322,17 @@ impl DocxStyles {
             .and_then(|d| d.child(W, "rPr"))
             .cloned();
         for e in root.named(W, "style") {
-            let Some(id) = e.attr_ns(W, "styleId") else { continue };
+            let Some(id) = e.attr_ns(W, "styleId") else {
+                continue;
+            };
             let kind = e.attr_ns(W, "type").unwrap_or("paragraph");
             if styles.styles.contains_key(id) {
                 continue;
             }
-            let based_on = e.child(W, "basedOn").and_then(|b| b.attr_ns(W, "val")).map(str::to_string);
+            let based_on = e
+                .child(W, "basedOn")
+                .and_then(|b| b.attr_ns(W, "val"))
+                .map(str::to_string);
             styles.styles.insert(
                 id.to_string(),
                 DocxStyle {
@@ -344,12 +362,18 @@ impl DocxStyles {
     }
 
     fn find(&self, id: Option<&str>, kind: &str) -> Option<&DocxStyle> {
-        id.and_then(|i| self.styles.get(i)).filter(|s| s.kind == kind)
+        id.and_then(|i| self.styles.get(i))
+            .filter(|s| s.kind == kind)
     }
 
     /// The document defaults, then the table style layers when the paragraph is in a table, then the paragraph style
     /// and the styles it is based on, farthest first.
-    pub fn paragraph(&self, id: Option<&str>, theme: &DocxTheme, table_layers: &[Arc<Element>]) -> (ParaProps, RunProps) {
+    pub fn paragraph(
+        &self,
+        id: Option<&str>,
+        theme: &DocxTheme,
+        table_layers: &[Arc<Element>],
+    ) -> (ParaProps, RunProps) {
         let mut paragraph = ParaProps::default();
         let mut run = RunProps::default();
         run.apply(self.default_r_pr.as_ref(), theme);
@@ -358,7 +382,11 @@ impl DocxStyles {
             paragraph.apply(layer.child(W, "pPr"));
             run.apply(layer.child(W, "rPr"), theme);
         }
-        let start = if self.find(id, "paragraph").is_none() { self.default_paragraph.as_deref() } else { id };
+        let start = if self.find(id, "paragraph").is_none() {
+            self.default_paragraph.as_deref()
+        } else {
+            id
+        };
         for s in self.chain(start, "paragraph") {
             paragraph.apply(s.p_pr.as_ref());
             run.apply(s.r_pr.as_ref(), theme);
@@ -368,7 +396,11 @@ impl DocxStyles {
 
     /// Puts a character style (or the default one) on top of the run properties already known.
     pub fn character(&self, id: Option<&str>, run: &mut RunProps, theme: &DocxTheme) {
-        let start = if self.find(id, "character").is_none() { self.default_character.as_deref() } else { id };
+        let start = if self.find(id, "character").is_none() {
+            self.default_character.as_deref()
+        } else {
+            id
+        };
         for s in self.chain(start, "character") {
             run.apply(s.r_pr.as_ref(), theme);
         }
@@ -376,7 +408,11 @@ impl DocxStyles {
 
     /// The table style (or the default one) and the styles it is based on, farthest first.
     pub fn table(&self, id: Option<&str>) -> Vec<DocxStyle> {
-        let start = if self.find(id, "table").is_none() { self.default_table.as_deref() } else { id };
+        let start = if self.find(id, "table").is_none() {
+            self.default_table.as_deref()
+        } else {
+            id
+        };
         self.chain(start, "table").into_iter().cloned().collect()
     }
 

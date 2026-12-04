@@ -10,7 +10,8 @@ use std::sync::Arc;
 
 use crate::error::{Error, Result};
 use crate::model::{
-    Align, Block, Document, Field as RunField, Geometry, LineRule, Paragraph, Picture, Run, Section, Skipped,
+    Align, Block, Document, Field as RunField, Geometry, LineRule, Paragraph, Picture, Run,
+    Section, Skipped,
 };
 use crate::opc::{OFFICE_DOCUMENT, OpcPackage, Relationship};
 use crate::script_runs;
@@ -130,7 +131,9 @@ pub fn read(data: &[u8]) -> Result<Document> {
 
 pub fn read_with(data: &[u8], limits: &ZipLimits) -> Result<Document> {
     if data.len() >= 4 && data[..4] == [0xD0, 0xCF, 0x11, 0xE0] {
-        return Err(Error::unsupported("This is a Word 97-2003 file. Save it as .docx first."));
+        return Err(Error::unsupported(
+            "This is a Word 97-2003 file. Save it as .docx first.",
+        ));
     }
     let package = OpcPackage::open(data, limits)?;
     let mut reader = Reader {
@@ -184,7 +187,10 @@ fn geometry(sect_pr: &Element) -> Geometry {
 }
 
 fn pick(alternate: &Arc<Element>) -> Option<&Arc<Element>> {
-    alternate.named(MC, "Choice").next().or_else(|| alternate.named(MC, "Fallback").next())
+    alternate
+        .named(MC, "Choice")
+        .next()
+        .or_else(|| alternate.named(MC, "Fallback").next())
 }
 
 fn upper(text: &str) -> String {
@@ -194,7 +200,10 @@ fn upper(text: &str) -> String {
 impl<'a> Reader<'a> {
     fn part(&self, relationships: &[Relationship], kind: &str) -> Result<Option<Arc<Element>>> {
         let full = format!("{R}/{kind}");
-        let target = relationships.iter().find(|r| r.kind == full).map(|r| r.target.as_str());
+        let target = relationships
+            .iter()
+            .find(|r| r.kind == full)
+            .map(|r| r.target.as_str());
         match target {
             Some(t) if self.package.contains(t) => Ok(Some(self.package.xml(t)?)),
             _ => Ok(None),
@@ -221,9 +230,15 @@ impl<'a> Reader<'a> {
             _ => return Err(Error::unsupported("The file is not a Word document.")),
         }
         let root = self.package.xml(&main)?;
-        let body = if root.is(W, "document") { root.child(W, "body").cloned() } else { None };
+        let body = if root.is(W, "document") {
+            root.child(W, "body").cloned()
+        } else {
+            None
+        };
         let Some(body) = body else {
-            return Err(Error::unsupported("The document is not in the Word 2007 format."));
+            return Err(Error::unsupported(
+                "The document is not in the Word 2007 format.",
+            ));
         };
 
         let relationships = self.package.relationships(&main)?;
@@ -239,7 +254,10 @@ impl<'a> Reader<'a> {
         self.blocks(&body)?;
         let mut all = std::mem::take(&mut self.blocks);
         let mut ends = std::mem::take(&mut self.section_ends);
-        let tail = body.child(W, "sectPr").cloned().unwrap_or_else(|| Arc::new(Element::new(W, "sectPr")));
+        let tail = body
+            .child(W, "sectPr")
+            .cloned()
+            .unwrap_or_else(|| Arc::new(Element::new(W, "sectPr")));
         ends.push((all.len(), tail));
 
         let mut document = Document::default();
@@ -250,8 +268,14 @@ impl<'a> Reader<'a> {
             let slice: Vec<Block> = all.drain(..at - from).collect();
             from = *at;
             let page = geometry(properties);
-            let continuous = properties.child(W, "type").and_then(|t| t.attr_ns(W, "val")) == Some("continuous");
-            if continuous && let Some(p) = previous && document.sections[p].page == page {
+            let continuous = properties
+                .child(W, "type")
+                .and_then(|t| t.attr_ns(W, "val"))
+                == Some("continuous");
+            if continuous
+                && let Some(p) = previous
+                && document.sections[p].page == page
+            {
                 document.sections[p].blocks.extend(slice);
                 continue;
             }
@@ -265,18 +289,67 @@ impl<'a> Reader<'a> {
                 page,
                 title_page,
                 even_and_odd: even,
-                header: self.band(properties, &relationships, "header", "headerReference", "default", true)?,
-                footer: self.band(properties, &relationships, "footer", "footerReference", "default", true)?,
-                first_header: self.band(properties, &relationships, "header", "headerReference", "first", title_page)?,
-                first_footer: self.band(properties, &relationships, "footer", "footerReference", "first", title_page)?,
-                even_header: self.band(properties, &relationships, "header", "headerReference", "even", even)?,
-                even_footer: self.band(properties, &relationships, "footer", "footerReference", "even", even)?,
+                header: self.band(
+                    properties,
+                    &relationships,
+                    "header",
+                    "headerReference",
+                    "default",
+                    true,
+                )?,
+                footer: self.band(
+                    properties,
+                    &relationships,
+                    "footer",
+                    "footerReference",
+                    "default",
+                    true,
+                )?,
+                first_header: self.band(
+                    properties,
+                    &relationships,
+                    "header",
+                    "headerReference",
+                    "first",
+                    title_page,
+                )?,
+                first_footer: self.band(
+                    properties,
+                    &relationships,
+                    "footer",
+                    "footerReference",
+                    "first",
+                    title_page,
+                )?,
+                even_header: self.band(
+                    properties,
+                    &relationships,
+                    "header",
+                    "headerReference",
+                    "even",
+                    even,
+                )?,
+                even_footer: self.band(
+                    properties,
+                    &relationships,
+                    "footer",
+                    "footerReference",
+                    "even",
+                    even,
+                )?,
                 blocks: slice,
             };
             document.sections.push(section);
             previous = Some(document.sections.len() - 1);
         }
-        document.skipped = self.skipped.iter().map(|(kind, &count)| Skipped { kind: kind.clone(), count }).collect();
+        document.skipped = self
+            .skipped
+            .iter()
+            .map(|(kind, &count)| Skipped {
+                kind: kind.clone(),
+                count,
+            })
+            .collect();
         Ok(document)
     }
 
@@ -296,7 +369,9 @@ impl<'a> Reader<'a> {
             .find(|e| e.attr_ns(W, "type").unwrap_or("default") == which)
             .and_then(|e| e.attr_ns(R, "id"));
         let full = format!("{R}/{kind}");
-        let found = id.and_then(|id| relationships.iter().find(|r| r.id == id && r.kind == full)).map(|r| r.target.clone());
+        let found = id
+            .and_then(|id| relationships.iter().find(|r| r.id == id && r.kind == full))
+            .map(|r| r.target.clone());
         let key = format!("{reference}{which}");
         if let Some(f) = found
             && self.package.contains(&f)
@@ -319,7 +394,13 @@ impl<'a> Reader<'a> {
         self.in_band = false;
         let list: Vec<Paragraph> = std::mem::take(&mut self.blocks)
             .into_iter()
-            .filter_map(|b| if let Block::Paragraph(p) = b { Some(p) } else { None })
+            .filter_map(|b| {
+                if let Block::Paragraph(p) = b {
+                    Some(p)
+                } else {
+                    None
+                }
+            })
             .collect();
         let band = Arc::new(list);
         self.bands.insert(target.to_lowercase(), band.clone());
@@ -370,7 +451,9 @@ impl<'a> Reader<'a> {
         let known = match self.paragraph_styles.get(&key) {
             Some(k) => k.clone(),
             None => {
-                let made = self.styles.paragraph(style_id.as_deref(), &self.theme, &self.table_layers);
+                let made =
+                    self.styles
+                        .paragraph(style_id.as_deref(), &self.theme, &self.table_layers);
                 self.paragraph_styles.insert(key, made.clone());
                 made
             }
@@ -395,7 +478,10 @@ impl<'a> Reader<'a> {
         if let Some(label) = &label {
             self.label(label, &mark);
         }
-        let label_tab = label.as_ref().filter(|l| l.suffix == "tab").and_then(|l| l.tab_stop);
+        let label_tab = label
+            .as_ref()
+            .filter(|l| l.suffix == "tab")
+            .and_then(|l| l.tab_stop);
         self.current = Some(Current {
             page_break_before: props.page_break_before == Some(true),
             props,
@@ -416,11 +502,20 @@ impl<'a> Reader<'a> {
     }
 
     fn emit(&mut self, last: bool) {
-        let Some(current) = self.current.as_ref() else { return };
+        let Some(current) = self.current.as_ref() else {
+            return;
+        };
         let mark = current.mark.clone();
-        let Some(runs) = self.take_runs(&mark, last) else { return };
+        let Some(runs) = self.take_runs(&mark, last) else {
+            return;
+        };
         let current = self.current.as_mut().unwrap();
-        let paragraph = make(&current.props, runs, current.first && current.page_break_before, current.label_tab);
+        let paragraph = make(
+            &current.props,
+            runs,
+            current.first && current.page_break_before,
+            current.label_tab,
+        );
         current.first = false;
         self.blocks.push(Block::Paragraph(paragraph));
     }
@@ -437,10 +532,16 @@ impl<'a> Reader<'a> {
     fn take_runs(&mut self, mark: &RunProps, last: bool) -> Option<Vec<Arc<Run>>> {
         let mut runs = Vec::new();
         for piece in std::mem::take(&mut self.pieces) {
-            if piece.text.is_empty() && piece.format.field == RunField::None && piece.format.picture.is_none() {
+            if piece.text.is_empty()
+                && piece.format.field == RunField::None
+                && piece.format.picture.is_none()
+            {
                 continue;
             }
-            runs.push(Arc::new(Run { text: piece.text, ..piece.format }));
+            runs.push(Arc::new(Run {
+                text: piece.text,
+                ..piece.format
+            }));
         }
         if !runs.is_empty() {
             return Some(runs);
@@ -465,7 +566,10 @@ impl<'a> Reader<'a> {
             _ => "\t",
         };
         let text = format!("{}{}", label.text, tail);
-        self.pieces.push(Piece { format: format(&props, &text, RunField::None, None), text });
+        self.pieces.push(Piece {
+            format: format(&props, &text, RunField::None, None),
+            text,
+        });
     }
 
     // ---- inline level ----
@@ -489,7 +593,9 @@ impl<'a> Reader<'a> {
             }
             match e.name.as_str() {
                 "r" => self.run(e, paragraph_run)?,
-                "hyperlink" | "smartTag" | "customXml" | "dir" | "bdo" => self.inline(e, paragraph_run)?,
+                "hyperlink" | "smartTag" | "customXml" | "dir" | "bdo" => {
+                    self.inline(e, paragraph_run)?
+                }
                 "sdt" => {
                     if let Some(content) = e.child(W, "sdtContent") {
                         self.inline(content, paragraph_run)?;
@@ -523,7 +629,9 @@ impl<'a> Reader<'a> {
     fn run(&mut self, r: &Arc<Element>, paragraph_run: &RunProps) -> Result<()> {
         let mut props = paragraph_run.clone();
         let r_pr = r.child(W, "rPr");
-        let style = r_pr.and_then(|p| p.child(W, "rStyle")).and_then(|s| s.attr_ns(W, "val"));
+        let style = r_pr
+            .and_then(|p| p.child(W, "rStyle"))
+            .and_then(|s| s.attr_ns(W, "val"));
         self.styles.character(style, &mut props, &self.theme);
         props.apply(r_pr, &self.theme);
         self.content(r, &props)
@@ -547,7 +655,11 @@ impl<'a> Reader<'a> {
                 "noBreakHyphen" => self.text(props, "\u{2011}"),
                 "br" => {
                     let kind = e.attr_ns(W, "type");
-                    if matches!(kind, Some("page" | "column")) && !self.in_band && !self.in_cell && self.visible(props) {
+                    if matches!(kind, Some("page" | "column"))
+                        && !self.in_band
+                        && !self.in_cell
+                        && self.visible(props)
+                    {
                         if self.current.is_some() {
                             self.page_break();
                         }
@@ -590,11 +702,18 @@ impl<'a> Reader<'a> {
     // A picture in line, or a floating one put in line at its anchor. Anything else in the drawing is left to the
     // caller to report.
     fn picture(&mut self, drawing: &Arc<Element>, props: &RunProps) -> Result<bool> {
-        let Some(frame) = drawing.child(WP, "inline").or_else(|| drawing.child(WP, "anchor")) else {
+        let Some(frame) = drawing
+            .child(WP, "inline")
+            .or_else(|| drawing.child(WP, "anchor"))
+        else {
             return Ok(false);
         };
-        let Some(extent) = frame.child(WP, "extent") else { return Ok(false) };
-        let Some(data) = descendant(frame, "graphicData") else { return Ok(false) };
+        let Some(extent) = frame.child(WP, "extent") else {
+            return Ok(false);
+        };
+        let Some(data) = descendant(frame, "graphicData") else {
+            return Ok(false);
+        };
         if !data.attr("uri").unwrap_or("").ends_with("/picture") {
             return Ok(false);
         }
@@ -603,12 +722,24 @@ impl<'a> Reader<'a> {
         let id = blip.and_then(|b| b.attr_ns(R, "embed"));
         let image = format!("{R}/image");
         let target = id
-            .and_then(|id| self.part_relationships.iter().find(|r| r.id == id && r.kind == image))
+            .and_then(|id| {
+                self.part_relationships
+                    .iter()
+                    .find(|r| r.id == id && r.kind == image)
+            })
             .map(|r| r.target.clone());
         let width = number(extent.attr("cx")).map_or(0.0, |v| v / EMU_PER_POINT);
         let height = number(extent.attr("cy")).map_or(0.0, |v| v / EMU_PER_POINT);
-        let Some(target) = target else { return Ok(false) };
-        if !self.package.contains(&target) || !(width > 0.0) || !(height > 0.0) || self.pictures >= MAX_PICTURES {
+        let Some(target) = target else {
+            return Ok(false);
+        };
+        if !self.package.contains(&target)
+            || width.is_nan()
+            || width <= 0.0
+            || height.is_nan()
+            || height <= 0.0
+            || self.pictures >= MAX_PICTURES
+        {
             return Ok(false);
         }
         let key = target.to_lowercase();
@@ -621,7 +752,9 @@ impl<'a> Reader<'a> {
             }
         };
         let crop = fill.and_then(|f| f.child(A, "srcRect"));
-        let edge = |name: &str| (number(crop.and_then(|c| c.attr(name))).unwrap_or(0.0) / 100_000.0).clamp(0.0, 0.95);
+        let edge = |name: &str| {
+            (number(crop.and_then(|c| c.attr(name))).unwrap_or(0.0) / 100_000.0).clamp(0.0, 0.95)
+        };
         self.pictures += 1;
         if frame.name == "anchor" {
             self.skip("floating-picture");
@@ -635,7 +768,10 @@ impl<'a> Reader<'a> {
             crop_right: edge("r"),
             crop_bottom: edge("b"),
         };
-        self.pieces.push(Piece { format: format(props, "", RunField::None, Some(picture)), text: String::new() });
+        self.pieces.push(Piece {
+            format: format(props, "", RunField::None, Some(picture)),
+            text: String::new(),
+        });
         Ok(true)
     }
 
@@ -644,7 +780,9 @@ impl<'a> Reader<'a> {
     }
 
     fn suppressed(&self) -> bool {
-        self.fields.iter().any(|f| !f.in_result || f.kind != RunField::None)
+        self.fields
+            .iter()
+            .any(|f| !f.in_result || f.kind != RunField::None)
     }
 
     // ---- fields ----
@@ -691,7 +829,11 @@ impl<'a> Reader<'a> {
             if !self.in_band {
                 return;
             }
-            field.kind = if name == "PAGE" { RunField::PageNumber } else { RunField::PageCount };
+            field.kind = if name == "PAGE" {
+                RunField::PageNumber
+            } else {
+                RunField::PageCount
+            };
             let props = field.format.clone();
             self.add(&props, "", field.kind);
         } else if field.outer && name != "HYPERLINK" && !name.is_empty() {
@@ -705,7 +847,11 @@ impl<'a> Reader<'a> {
         if text.is_empty() || !self.visible(props) {
             return;
         }
-        let text = if props.caps == Some(true) { upper(text) } else { text.to_string() };
+        let text = if props.caps == Some(true) {
+            upper(text)
+        } else {
+            text.to_string()
+        };
         if props.rtl == Some(true) || props.complex == Some(true) {
             self.add(&complex_props(props), &text, RunField::None);
             return;
@@ -730,7 +876,10 @@ impl<'a> Reader<'a> {
             last.text.push_str(text);
             return;
         }
-        self.pieces.push(Piece { format: run, text: text.to_string() });
+        self.pieces.push(Piece {
+            format: run,
+            text: text.to_string(),
+        });
     }
 }
 
@@ -772,7 +921,10 @@ fn format(p: &RunProps, text: &str, field: RunField, picture: Option<Picture>) -
     }
     Run {
         text: text.to_string(),
-        family: p.family.clone().unwrap_or_else(|| "Times New Roman".to_string()),
+        family: p
+            .family
+            .clone()
+            .unwrap_or_else(|| "Times New Roman".to_string()),
         size,
         bold: p.bold == Some(true),
         italic: p.italic == Some(true),
@@ -787,7 +939,12 @@ fn format(p: &RunProps, text: &str, field: RunField, picture: Option<Picture>) -
     }
 }
 
-fn make(p: &ParaProps, runs: Vec<Arc<Run>>, page_break_before: bool, label_tab: Option<f64>) -> Paragraph {
+fn make(
+    p: &ParaProps,
+    runs: Vec<Arc<Run>>,
+    page_break_before: bool,
+    label_tab: Option<f64>,
+) -> Paragraph {
     let mut rule = match p.line_rule.as_deref() {
         Some("exact") => LineRule::Exact,
         Some("atLeast") => LineRule::AtLeast,
@@ -796,7 +953,11 @@ fn make(p: &ParaProps, runs: Vec<Arc<Run>>, page_break_before: bool, label_tab: 
     let mut spacing = 1.0;
     match p.line.filter(|&l| l > 0.0) {
         Some(line) => {
-            spacing = if rule == LineRule::Multiple { (line / 240.0).min(132.0) } else { (line / 20.0).clamp(1.0, 1584.0) };
+            spacing = if rule == LineRule::Multiple {
+                (line / 240.0).min(132.0)
+            } else {
+                (line / 20.0).clamp(1.0, 1584.0)
+            };
         }
         None => rule = LineRule::Multiple,
     }

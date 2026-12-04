@@ -46,7 +46,6 @@ impl RowLines<'_> {
 }
 
 pub struct TableLines<'a> {
-    pub source: &'a Table,
     pub rows: Vec<RowLines<'a>>,
     /// The row that starts the group after the one at the index: rows joined by a vertical merge stay together.
     pub next: Vec<usize>,
@@ -73,7 +72,6 @@ pub fn measure<'a>(
 ) -> Result<TableLines<'a>> {
     let x = columns(table, area_width);
     let mut result = TableLines {
-        source: table,
         rows: Vec::new(),
         next: Vec::new(),
         header: 0,
@@ -171,7 +169,11 @@ fn is_start(table: &TableLines, row: usize) -> bool {
 fn columns(table: &Table, area_width: f64) -> Vec<f64> {
     let mut widths: Vec<f64> = table.columns.iter().map(|w| w.max(0.0)).collect();
     // The indent belongs to the edge the table starts from: the left, or the right when the table runs right to left.
-    let start_edge = if table.right_to_left { Align::Right } else { Align::Left };
+    let start_edge = if table.right_to_left {
+        Align::Right
+    } else {
+        Align::Left
+    };
     let indent = if table.align == start_edge {
         table.indent.clamp(0.0, (area_width - 36.0).max(0.0))
     } else {
@@ -197,7 +199,15 @@ fn columns(table: &Table, area_width: f64) -> Vec<f64> {
     }
     let start = match table.align {
         Align::Center => (area_width - total) / 2.0,
-        Align::Right => area_width - total - if table.right_to_left { table.indent } else { 0.0 },
+        Align::Right => {
+            area_width
+                - total
+                - if table.right_to_left {
+                    table.indent
+                } else {
+                    0.0
+                }
+        }
         _ => {
             if table.right_to_left {
                 0.0
@@ -226,7 +236,11 @@ fn heights(table: &mut TableLines) {
             let need = cell.source.margin_top + cell.content() + cell.source.margin_bottom;
             row.need = row.need.max(need);
         }
-        row.height = if exact { row.source.height } else { row.source.height.max(row.need) };
+        row.height = if exact {
+            row.source.height
+        } else {
+            row.source.height.max(row.need)
+        };
         if !exact {
             continue;
         }
@@ -257,7 +271,8 @@ fn heights(table: &mut TableLines) {
         for r in row..end {
             have += table.rows[r].height;
         }
-        let fixed = (row..end).all(|r| table.rows[r].source.height_exact && table.rows[r].source.height > 0.0);
+        let fixed = (row..end)
+            .all(|r| table.rows[r].source.height_exact && table.rows[r].source.height > 0.0);
         if fixed {
             clip(&mut table.rows[row].cells[c], have);
         } else if need > have {
@@ -292,7 +307,11 @@ fn groups(table: &mut TableLines) {
     }
     table.next = vec![0; count];
     for g in 0..starts.len() {
-        let end = if g + 1 < starts.len() { starts[g + 1] } else { count };
+        let end = if g + 1 < starts.len() {
+            starts[g + 1]
+        } else {
+            count
+        };
         for r in starts[g]..end {
             table.next[r] = end;
         }

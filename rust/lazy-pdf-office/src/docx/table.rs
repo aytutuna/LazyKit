@@ -42,15 +42,24 @@ impl Edges {
             if &*e.uri != W {
                 continue;
             }
-            let Some(val) = e.attr_ns(W, "val") else { continue };
+            let Some(val) = e.attr_ns(W, "val") else {
+                continue;
+            };
             let edge = if val == "nil" || val == "none" {
-                Edge { set: true, border: None }
+                Edge {
+                    set: true,
+                    border: None,
+                }
             } else {
-                let width = number(e.attr_ns(W, "sz")).map_or(0.5, |eighths| (eighths / 8.0).clamp(0.25, 12.0));
+                let width = number(e.attr_ns(W, "sz"))
+                    .map_or(0.5, |eighths| (eighths / 8.0).clamp(0.25, 12.0));
                 let color = hex(e.attr_ns(W, "color"))
                     .or_else(|| e.attr_ns(W, "themeColor").and_then(|tc| theme.color(tc)))
                     .unwrap_or(0);
-                Edge { set: true, border: Some(Border { width, color }) }
+                Edge {
+                    set: true,
+                    border: Some(Border { width, color }),
+                }
             };
             match e.name.as_str() {
                 "top" => self.top = edge,
@@ -80,7 +89,9 @@ impl Margins {
             if &*e.uri != W {
                 continue;
             }
-            let Some(twips) = number(e.attr_ns(W, "w")) else { continue };
+            let Some(twips) = number(e.attr_ns(W, "w")) else {
+                continue;
+            };
             let points = (twips / 20.0).clamp(0.0, 144.0);
             match e.name.as_str() {
                 "top" => self.top = points,
@@ -125,22 +136,35 @@ struct CellFormat {
 }
 
 impl CellFormat {
-    fn new(theme: &DocxTheme, layers: &[Arc<Element>], tbl_pr: Option<&Arc<Element>>, tc_pr: Option<&Arc<Element>>) -> CellFormat {
+    fn new(
+        theme: &DocxTheme,
+        layers: &[Arc<Element>],
+        tbl_pr: Option<&Arc<Element>>,
+        tc_pr: Option<&Arc<Element>>,
+    ) -> CellFormat {
         let mut f = CellFormat {
             table: Edges::default(),
             own: Edges::default(),
-            margin: Margins { top: 0.0, right: 5.4, bottom: 0.0, left: 5.4 },
+            margin: Margins {
+                top: 0.0,
+                right: 5.4,
+                bottom: 0.0,
+                left: 5.4,
+            },
             fill: None,
             valign: VAlign::Top,
         };
         for layer in layers {
             let props = layer.child(W, "tblPr");
-            f.table.apply(props.and_then(|p| p.child(W, "tblBorders")), theme);
+            f.table
+                .apply(props.and_then(|p| p.child(W, "tblBorders")), theme);
             f.margin.apply(props.and_then(|p| p.child(W, "tblCellMar")));
             f.cell(layer.child(W, "tcPr"), theme);
         }
-        f.table.apply(tbl_pr.and_then(|p| p.child(W, "tblBorders")), theme);
-        f.margin.apply(tbl_pr.and_then(|p| p.child(W, "tblCellMar")));
+        f.table
+            .apply(tbl_pr.and_then(|p| p.child(W, "tblBorders")), theme);
+        f.margin
+            .apply(tbl_pr.and_then(|p| p.child(W, "tblCellMar")));
         f.shade(tbl_pr.and_then(|p| p.child(W, "shd")), theme);
         f.cell(tc_pr, theme);
         f
@@ -162,7 +186,9 @@ impl CellFormat {
     // A solid pattern paints with its color; any other pattern is taken as its fill alone.
     fn shade(&mut self, shd: Option<&Arc<Element>>, theme: &DocxTheme) {
         let Some(shd) = shd else { return };
-        let Some(val) = shd.attr_ns(W, "val") else { return };
+        let Some(val) = shd.attr_ns(W, "val") else {
+            return;
+        };
         if val == "nil" {
             self.fill = None;
         } else if val == "solid" {
@@ -178,17 +204,29 @@ impl CellFormat {
 }
 
 fn grid_before(tr: &Element) -> usize {
-    let v = number(tr.child(W, "trPr").and_then(|p| p.child(W, "gridBefore")).and_then(|g| g.attr_ns(W, "val"))).unwrap_or(0.0);
+    let v = number(
+        tr.child(W, "trPr")
+            .and_then(|p| p.child(W, "gridBefore"))
+            .and_then(|g| g.attr_ns(W, "val")),
+    )
+    .unwrap_or(0.0);
     v.clamp(0.0, MAX_TABLE_COLUMNS as f64) as usize
 }
 
 fn span(tc_pr: Option<&Arc<Element>>) -> usize {
-    let v = number(tc_pr.and_then(|p| p.child(W, "gridSpan")).and_then(|g| g.attr_ns(W, "val"))).unwrap_or(1.0);
+    let v = number(
+        tc_pr
+            .and_then(|p| p.child(W, "gridSpan"))
+            .and_then(|g| g.attr_ns(W, "val")),
+    )
+    .unwrap_or(1.0);
     v.clamp(1.0, MAX_TABLE_COLUMNS as f64) as usize
 }
 
 fn read_look(tbl_pr: Option<&Arc<Element>>) -> Look {
-    let Some(e) = tbl_pr.and_then(|p| p.child(W, "tblLook")) else { return Look::default() };
+    let Some(e) = tbl_pr.and_then(|p| p.child(W, "tblLook")) else {
+        return Look::default();
+    };
     let mask = e
         .attr_ns(W, "val")
         .filter(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_hexdigit()))
@@ -209,7 +247,16 @@ fn read_look(tbl_pr: Option<&Arc<Element>>) -> Look {
 }
 
 // The conditional parts of a table style that apply to a cell, in the order they are laid on: later ones win.
-fn conditions(look: Look, row: usize, rows: usize, column: usize, span: usize, columns: usize, row_band: i32, column_band: i32) -> Vec<&'static str> {
+fn conditions(
+    look: Look,
+    row: usize,
+    rows: usize,
+    column: usize,
+    span: usize,
+    columns: usize,
+    row_band: i32,
+    column_band: i32,
+) -> Vec<&'static str> {
     let first_row = look.first_row && row == 0;
     let last_row = look.last_row && row == rows - 1;
     let first_column = look.first_column && column == 0;
@@ -242,7 +289,13 @@ fn layers(chain: &[DocxStyle], conditions: &[&str]) -> Vec<Arc<Element>> {
     let mut layers: Vec<Arc<Element>> = chain.iter().map(|s| s.source.clone()).collect();
     for condition in conditions {
         for style in chain {
-            layers.extend(style.source.named(W, "tblStylePr").filter(|e| e.attr_ns(W, "type") == Some(condition)).cloned());
+            layers.extend(
+                style
+                    .source
+                    .named(W, "tblStylePr")
+                    .filter(|e| e.attr_ns(W, "type") == Some(condition))
+                    .cloned(),
+            );
         }
     }
     layers
@@ -258,22 +311,56 @@ fn pick(table: &Edges, own: &Edges, side: usize, outer: bool) -> Candidate {
         _ => own.left,
     };
     if explicit.set {
-        return Candidate { explicit: true, border: explicit.border };
+        return Candidate {
+            explicit: true,
+            border: explicit.border,
+        };
     }
     let edge = match side {
-        0 => if outer { table.top } else { table.inside_h },
-        1 => if outer { table.right } else { table.inside_v },
-        2 => if outer { table.bottom } else { table.inside_h },
-        _ => if outer { table.left } else { table.inside_v },
+        0 => {
+            if outer {
+                table.top
+            } else {
+                table.inside_h
+            }
+        }
+        1 => {
+            if outer {
+                table.right
+            } else {
+                table.inside_v
+            }
+        }
+        2 => {
+            if outer {
+                table.bottom
+            } else {
+                table.inside_h
+            }
+        }
+        _ => {
+            if outer {
+                table.left
+            } else {
+                table.inside_v
+            }
+        }
     };
-    Candidate { explicit: false, border: edge.border }
+    Candidate {
+        explicit: false,
+        border: edge.border,
+    }
 }
 
 // Two cells share an edge; the one named in the cell's own borders wins over the table's, then the wider, then the
 // darker. The cell above or to the left is passed first so that both cells agree on a tie.
 fn resolve(first: Candidate, second: Candidate) -> Option<Border> {
     if first.explicit != second.explicit {
-        return if first.explicit { first.border } else { second.border };
+        return if first.explicit {
+            first.border
+        } else {
+            second.border
+        };
     }
     let (a, b) = match (first.border, second.border) {
         (None, b) => return b,
@@ -283,7 +370,11 @@ fn resolve(first: Candidate, second: Candidate) -> Option<Border> {
     if a.width != b.width {
         return Some(if a.width > b.width { a } else { b });
     }
-    Some(if brightness(b.color) < brightness(a.color) { b } else { a })
+    Some(if brightness(b.color) < brightness(a.color) {
+        b
+    } else {
+        a
+    })
 }
 
 fn brightness(rgb: i32) -> i32 {
@@ -313,13 +404,26 @@ fn resolve_borders(infos: &mut [CellInfo], cells: &mut [Cell], rows: usize, colu
         info.left = pick(&info.table, &info.own, 3, cell.column == 0);
     }
     for i in 0..infos.len() {
-        let (row, column, row_span, span) = (infos[i].row, cells[i].column, cells[i].row_span, cells[i].span);
+        let (row, column, row_span, span) = (
+            infos[i].row,
+            cells[i].column,
+            cells[i].row_span,
+            cells[i].span,
+        );
         let end = row + row_span;
         let right = column + span;
         let up = if row > 0 { grid[row - 1][column] } else { None };
         let down = if end < rows { grid[end][column] } else { None };
-        let before = if column > 0 { grid[row][column - 1] } else { None };
-        let after = if right < columns { grid[row][right] } else { None };
+        let before = if column > 0 {
+            grid[row][column - 1]
+        } else {
+            None
+        };
+        let after = if right < columns {
+            grid[row][right]
+        } else {
+            None
+        };
         let info = &infos[i];
         let top = up.map_or(info.top.border, |u| resolve(infos[u].bottom, info.top));
         let bottom = down.map_or(info.bottom.border, |d| resolve(info.bottom, infos[d].top));
@@ -336,7 +440,10 @@ fn resolve_borders(infos: &mut [CellInfo], cells: &mut [Cell], rows: usize, colu
 impl Reader<'_> {
     pub(super) fn table(&mut self, tbl: &Arc<Element>) -> Result<()> {
         let rows: Vec<&Arc<Element>> = tbl.named(W, "tr").collect();
-        let grid_cols: Vec<&Arc<Element>> = tbl.child(W, "tblGrid").map(|g| g.named(W, "gridCol").collect()).unwrap_or_default();
+        let grid_cols: Vec<&Arc<Element>> = tbl
+            .child(W, "tblGrid")
+            .map(|g| g.named(W, "gridCol").collect())
+            .unwrap_or_default();
         let mut columns = grid_cols.len();
         let mut cell_count = 0;
         for tr in &rows {
@@ -367,12 +474,21 @@ impl Reader<'_> {
         self.table_cells += cell_count;
 
         let tbl_pr = tbl.child(W, "tblPr").cloned();
-        let style_id = tbl_pr.as_ref().and_then(|p| p.child(W, "tblStyle")).and_then(|s| s.attr_ns(W, "val"));
+        let style_id = tbl_pr
+            .as_ref()
+            .and_then(|p| p.child(W, "tblStyle"))
+            .and_then(|s| s.attr_ns(W, "val"));
         let chain = self.styles.table(style_id);
         let style_key = chain.last().map(|s| s.id.clone()).unwrap_or_default();
         let look = read_look(tbl_pr.as_ref());
         let band = |name: &str| {
-            let v = number(tbl_pr.as_ref().and_then(|p| p.child(W, name)).and_then(|b| b.attr_ns(W, "val"))).unwrap_or(1.0);
+            let v = number(
+                tbl_pr
+                    .as_ref()
+                    .and_then(|p| p.child(W, name))
+                    .and_then(|b| b.attr_ns(W, "val")),
+            )
+            .unwrap_or(1.0);
             (v.min(1000.0) as i32).max(1)
         };
         let row_band = band("tblStyleRowBandSize");
@@ -382,7 +498,8 @@ impl Reader<'_> {
         let mut grid_columns = 0;
         for g in &grid_cols {
             if grid_columns < columns {
-                widths[grid_columns] = (number(g.attr_ns(W, "w")).unwrap_or(0.0) / 20.0).clamp(0.0, 14400.0);
+                widths[grid_columns] =
+                    (number(g.attr_ns(W, "w")).unwrap_or(0.0) / 20.0).clamp(0.0, 14400.0);
                 grid_columns += 1;
             }
         }
@@ -405,7 +522,16 @@ impl Reader<'_> {
                     break;
                 }
 
-                let conds = conditions(look, r, rows.len(), column, span, columns, row_band, column_band);
+                let conds = conditions(
+                    look,
+                    r,
+                    rows.len(),
+                    column,
+                    span,
+                    columns,
+                    row_band,
+                    column_band,
+                );
                 let layers = layers(&chain, &conds);
                 let format = CellFormat::new(&self.theme, &layers, tbl_pr.as_ref(), tc_pr);
                 if let Some(tc_w) = tc_pr.and_then(|p| p.child(W, "tcW"))
@@ -417,7 +543,8 @@ impl Reader<'_> {
                 }
 
                 let merge = tc_pr.and_then(|p| p.child(W, "vMerge"));
-                let continues = merge.is_some_and(|m| matches!(m.attr_ns(W, "val"), None | Some("continue")));
+                let continues =
+                    merge.is_some_and(|m| matches!(m.attr_ns(W, "val"), None | Some("continue")));
                 if continues
                     && let Some(above) = open[column]
                     && cells[above].column == column
@@ -477,8 +604,12 @@ impl Reader<'_> {
             }
             out_rows.push(Row {
                 cells: Vec::new(),
-                header: tr_pr.and_then(|p| p.child(W, "tblHeader")).is_some_and(|h| on(h)),
-                cant_split: tr_pr.and_then(|p| p.child(W, "cantSplit")).is_some_and(|c| on(c)),
+                header: tr_pr
+                    .and_then(|p| p.child(W, "tblHeader"))
+                    .is_some_and(|h| on(h)),
+                cant_split: tr_pr
+                    .and_then(|p| p.child(W, "cantSplit"))
+                    .is_some_and(|c| on(c)),
                 height,
                 height_exact: exact,
             });
@@ -497,12 +628,24 @@ impl Reader<'_> {
         resolve_borders(&mut infos, &mut cells, out_rows.len(), columns);
         let mut slots: Vec<Option<Cell>> = cells.into_iter().map(Some).collect();
         for (row, indexes) in out_rows.iter_mut().zip(row_cells) {
-            row.cells = indexes.into_iter().filter_map(|i| slots[i].take()).collect();
+            row.cells = indexes
+                .into_iter()
+                .filter_map(|i| slots[i].take())
+                .collect();
         }
 
-        let indent = number(tbl_pr.as_ref().and_then(|p| p.child(W, "tblInd")).and_then(|i| i.attr_ns(W, "w")))
-            .map_or(0.0, |ind| (ind / 20.0).clamp(-1584.0, 1584.0));
-        let align = match tbl_pr.as_ref().and_then(|p| p.child(W, "jc")).and_then(|j| j.attr_ns(W, "val")) {
+        let indent = number(
+            tbl_pr
+                .as_ref()
+                .and_then(|p| p.child(W, "tblInd"))
+                .and_then(|i| i.attr_ns(W, "w")),
+        )
+        .map_or(0.0, |ind| (ind / 20.0).clamp(-1584.0, 1584.0));
+        let align = match tbl_pr
+            .as_ref()
+            .and_then(|p| p.child(W, "jc"))
+            .and_then(|j| j.attr_ns(W, "val"))
+        {
             Some("center") => Align::Center,
             Some("right" | "end") => Align::Right,
             _ => Align::Left,
@@ -511,7 +654,11 @@ impl Reader<'_> {
         // trailing.
         let mut visual_rtl = false;
         let own_props = tbl_pr.clone();
-        for properties in chain.iter().map(|s| s.source.child(W, "tblPr").cloned()).chain(std::iter::once(own_props)) {
+        for properties in chain
+            .iter()
+            .map(|s| s.source.child(W, "tblPr").cloned())
+            .chain(std::iter::once(own_props))
+        {
             if let Some(visual) = properties.as_ref().and_then(|p| p.child(W, "bidiVisual")) {
                 visual_rtl = on(visual);
             }
@@ -530,7 +677,12 @@ impl Reader<'_> {
         Ok(())
     }
 
-    fn cell_content(&mut self, tc: &Arc<Element>, key: String, layers: Vec<Arc<Element>>) -> Result<Vec<Paragraph>> {
+    fn cell_content(
+        &mut self,
+        tc: &Arc<Element>,
+        key: String,
+        layers: Vec<Arc<Element>>,
+    ) -> Result<Vec<Paragraph>> {
         let saved = std::mem::take(&mut self.blocks);
         self.in_cell = true;
         self.table_key = key;
@@ -541,6 +693,15 @@ impl Reader<'_> {
         self.table_layers = Vec::new();
         let made = std::mem::replace(&mut self.blocks, saved);
         result?;
-        Ok(made.into_iter().filter_map(|b| if let Block::Paragraph(p) = b { Some(p) } else { None }).collect())
+        Ok(made
+            .into_iter()
+            .filter_map(|b| {
+                if let Block::Paragraph(p) = b {
+                    Some(p)
+                } else {
+                    None
+                }
+            })
+            .collect())
     }
 }

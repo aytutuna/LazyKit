@@ -2,6 +2,13 @@
 //! them on pages and writes the pages as a PDF with embedded subset fonts.
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
+// Several loops index the model by position on purpose, as the reference does, and the layout state is wide.
+#![allow(
+    clippy::needless_range_loop,
+    clippy::too_many_arguments,
+    clippy::type_complexity
+)]
+
 pub mod docx;
 mod error;
 mod fonts;
@@ -36,4 +43,11 @@ pub fn layout(
     budget: u64,
 ) -> Result<model::Layout> {
     paginator::paginate(document, &LayoutFonts::new(fonts, budget))
+}
+
+/// Converts a Word (.docx) file to a PDF.
+pub fn from_word(data: &[u8], fonts: &OfficeFontSource) -> Result<pdf::OfficePdf> {
+    let document = read_docx(data)?;
+    let laid = layout(&document, fonts, work_budget(data.len()))?;
+    pdf::create(&laid, fonts, None)
 }
