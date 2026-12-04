@@ -1,8 +1,8 @@
 //! Reads a .docx package into the layout model: body paragraphs and runs with their styles, page setup and
 //! sections, headers and footers. What it does not carry over is counted in `Document::skipped`.
 
-mod numbering;
-mod styles;
+pub(crate) mod numbering;
+pub(crate) mod styles;
 mod table;
 
 use std::collections::{BTreeMap, HashMap};

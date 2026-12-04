@@ -1,5 +1,5 @@
-//! Office files to PDF, written once for every platform. This slice reads Word (.docx) files into a layout model, sets
-//! them on pages and writes the pages as a PDF with embedded subset fonts.
+//! Office files to PDF, written once for every platform. This slice reads Word (.docx) and PowerPoint (.pptx) files into
+//! a layout model, sets them on pages and writes the pages as a PDF with embedded subset fonts.
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 // Several loops index the model by position on purpose, as the reference does, and the layout state is wide.
@@ -18,6 +18,7 @@ mod opc;
 mod paginator;
 mod paragraph;
 pub mod pdf;
+pub mod pptx;
 mod script_runs;
 mod table;
 mod xml;
@@ -27,6 +28,7 @@ pub use docx::{read as read_docx, read_with as read_docx_with};
 pub use error::{Error, Problem, Result};
 pub use fonts::{DEFAULT_FAMILY, OfficeFontSource};
 pub use paginator::MAX_PAGES;
+pub use pptx::{read as read_pptx, read_with as read_pptx_with};
 
 use fonts::LayoutFonts;
 
@@ -63,5 +65,21 @@ pub fn layout(
 pub fn from_word(data: &[u8], fonts: &OfficeFontSource) -> Result<pdf::OfficePdf> {
     let document = read_docx(data)?;
     let laid = layout(&document, fonts, Budget::for_input(data.len()))?;
+    pdf::create(&laid, fonts, None)
+}
+
+/// Sets a presentation on pages, one for each slide, within `budget`.
+pub fn layout_presentation(
+    presentation: &pptx::PptxPresentation,
+    fonts: &OfficeFontSource,
+    budget: Budget,
+) -> Result<model::Layout> {
+    pptx::layout(presentation, &LayoutFonts::new(fonts, budget))
+}
+
+/// Converts a PowerPoint (.pptx) file to a PDF, one page for each slide that is not hidden.
+pub fn from_powerpoint(data: &[u8], fonts: &OfficeFontSource) -> Result<pdf::OfficePdf> {
+    let presentation = read_pptx(data)?;
+    let laid = layout_presentation(&presentation, fonts, Budget::for_input(data.len()))?;
     pdf::create(&laid, fonts, None)
 }
