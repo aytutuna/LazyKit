@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [package, body]
+        target: [package, body, pptx]
     env:
       # A short run on every push, a long one every week.
       SECONDS_TO_FUZZ: ${{ github.event_name == 'schedule' && 1500 || 30 }}
