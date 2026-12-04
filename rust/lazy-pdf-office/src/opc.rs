@@ -2,13 +2,15 @@
 //! absolute (no leading slash), relationship targets are resolved against their source part, and external targets
 //! are never followed.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::error::{Error, Result};
 use crate::xml::{self, Element, XmlLimits};
 use crate::zip::{ZipLimits, ZipReader};
+
+const TREE_BYTES: u64 = 192 << 20;
 
 pub const CONTENT_TYPES_NS: &str = "http://schemas.openxmlformats.org/package/2006/content-types";
 pub const RELATIONSHIPS_NS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
@@ -27,6 +29,8 @@ pub struct OpcPackage<'a> {
     defaults: HashMap<String, String>,
     overrides: HashMap<String, String>,
     parsed: RefCell<HashMap<String, Arc<Element>>>,
+    /// What the parsed parts may still cost together: a fixed share plus a few times the file.
+    tree_left: Cell<u64>,
 }
 
 impl<'a> OpcPackage<'a> {
@@ -42,6 +46,7 @@ impl<'a> OpcPackage<'a> {
             defaults: HashMap::new(),
             overrides: HashMap::new(),
             parsed: RefCell::new(HashMap::new()),
+            tree_left: Cell::new(TREE_BYTES + 8 * data.len() as u64),
         };
         let types = package.xml("[Content_Types].xml")?;
         for e in types.elements() {
@@ -82,7 +87,13 @@ impl<'a> OpcPackage<'a> {
         if let Some(root) = self.parsed.borrow().get(&key) {
             return Ok(root.clone());
         }
-        let root = xml::parse(&self.zip.read(part)?, &XmlLimits::default())?;
+        let limits = XmlLimits {
+            max_bytes: self.tree_left.get(),
+            ..XmlLimits::default()
+        };
+        let (root, used) = xml::parse_counted(&self.zip.read(part)?, &limits)?;
+        self.tree_left
+            .set(self.tree_left.get().saturating_sub(used));
         self.parsed.borrow_mut().insert(key, root.clone());
         Ok(root)
     }

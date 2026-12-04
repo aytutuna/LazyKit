@@ -15,6 +15,8 @@ pub struct XmlLimits {
     pub max_depth: usize,
     pub max_elements: usize,
     pub max_attributes: usize,
+    /// What the tree may cost in memory, estimated per element, attribute and text node.
+    pub max_bytes: u64,
 }
 
 impl Default for XmlLimits {
@@ -23,6 +25,7 @@ impl Default for XmlLimits {
             max_depth: 128,
             max_elements: 1_000_000,
             max_attributes: 128,
+            max_bytes: 256 << 20,
         }
     }
 }
@@ -149,7 +152,13 @@ fn decode(d: &[u8]) -> Result<String> {
         .map_err(|_| invalid())
 }
 
+#[cfg(test)]
 pub fn parse(data: &[u8], limits: &XmlLimits) -> Result<Arc<Element>> {
+    parse_counted(data, limits).map(|(root, _)| root)
+}
+
+/// Also returns the estimated size of the tree.
+pub fn parse_counted(data: &[u8], limits: &XmlLimits) -> Result<(Arc<Element>, u64)> {
     let text = decode(data)?;
     Parser::new(&text, limits).run()
 }
@@ -165,6 +174,8 @@ struct Parser<'a> {
     src: &'a str,
     i: usize,
     elements: usize,
+    bytes: u64,
+    empty: Arc<str>,
     stack: Vec<Frame>,
     bound: HashMap<String, Vec<Arc<str>>>,
     text: String,
@@ -207,6 +218,8 @@ impl<'a> Parser<'a> {
             src,
             i: 0,
             elements: 0,
+            bytes: 0,
+            empty: Arc::from(""),
             stack: Vec::new(),
             bound,
             text: String::new(),
@@ -223,7 +236,7 @@ impl<'a> Parser<'a> {
         self.src.get(from..)?.find(t).map(|p| p + from)
     }
 
-    fn run(mut self) -> Result<Arc<Element>> {
+    fn run(mut self) -> Result<(Arc<Element>, u64)> {
         while self.i < self.s.len() {
             if self.s[self.i] != b'<' {
                 self.char_data()?;
@@ -246,7 +259,10 @@ impl<'a> Parser<'a> {
         if !self.stack.is_empty() {
             return Err(bad("an element is not closed."));
         }
-        self.root.ok_or_else(|| bad("there is no root element."))
+        let bytes = self.bytes;
+        self.root
+            .map(|root| (root, bytes))
+            .ok_or_else(|| bad("there is no root element."))
     }
 
     fn skip_space(&mut self) {
@@ -405,14 +421,25 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn flush(&mut self) {
+    // The tree costs more than the text it came from: an element is an allocation, a name and a slot in its parent.
+    fn charge(&mut self, bytes: usize) -> Result<()> {
+        self.bytes += bytes as u64;
+        if self.bytes > self.limits.max_bytes {
+            return Err(refused("the part is too large to hold"));
+        }
+        Ok(())
+    }
+
+    fn flush(&mut self) -> Result<()> {
         if self.text.is_empty() {
-            return;
+            return Ok(());
         }
         let text = std::mem::take(&mut self.text);
+        self.charge(48 + text.len())?;
         if let Some(top) = self.stack.last_mut() {
             top.element.children.push(Node::Text(text));
         }
+        Ok(())
     }
 
     fn start_tag(&mut self) -> Result<()> {
@@ -463,7 +490,9 @@ impl<'a> Parser<'a> {
         if self.root.is_some() && self.stack.is_empty() {
             return Err(bad("there is more than one root element."));
         }
-        self.elements += 1;
+        self.elements += 1 + raw.len();
+        let attributes: usize = raw.iter().map(|(n, v)| 96 + n.len() + v.len()).sum();
+        self.charge(224 + qname.len() + attributes)?;
         if self.elements > self.limits.max_elements {
             return Err(refused("the part has too many elements"));
         }
@@ -471,7 +500,7 @@ impl<'a> Parser<'a> {
             return Err(refused("the elements are nested too deep"));
         }
         if !self.stack.is_empty() {
-            self.flush();
+            self.flush()?;
         }
 
         let mut declared = Vec::new();
@@ -562,9 +591,9 @@ impl<'a> Parser<'a> {
                     .get("")
                     .and_then(|d| d.last())
                     .cloned()
-                    .unwrap_or_else(|| Arc::from(""))
+                    .unwrap_or_else(|| self.empty.clone())
             } else {
-                Arc::from("")
+                self.empty.clone()
             };
             return Ok((uri, qname.to_string()));
         };
@@ -631,7 +660,7 @@ impl<'a> Parser<'a> {
             Some(top) if top.qname == qname => {}
             _ => return Err(bad(&format!("the end tag {qname} does not match."))),
         }
-        self.flush();
+        self.flush()?;
         let frame = self
             .stack
             .pop()
