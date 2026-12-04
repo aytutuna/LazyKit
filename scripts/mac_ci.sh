@@ -92,7 +92,7 @@ ios() {
 }
 
 mac() {
-  local ports="8788 8790 9788"
+  ports="8788 8790 9788"
   stop_relay() { local p; for p in $ports; do kill $(lsof -ti tcp:$p 2>/dev/null) 2>/dev/null || true; done; }
   trap stop_relay EXIT
   stop_relay
