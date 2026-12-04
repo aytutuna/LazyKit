@@ -704,6 +704,12 @@ impl<'a> Paginator<'a> {
         if table.header == 0 || row < table.header {
             return Ok(());
         }
+        let repeated: usize = table.rows[..table.header]
+            .iter()
+            .flat_map(|r| &r.cells)
+            .map(|c| c.slots.len() + 1)
+            .sum();
+        self.fonts.spend(repeated as u64)?;
         let origin = section.page.left;
         let page = self.pages.last_mut().unwrap();
         place_rows(page, table, 0, table.header, origin);

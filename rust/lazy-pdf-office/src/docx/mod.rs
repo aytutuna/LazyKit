@@ -111,6 +111,7 @@ pub(crate) struct Reader<'a> {
     blocks: Vec<Block>,
     section_ends: Vec<(usize, Arc<Element>)>,
     fields: Vec<Field>,
+    hiding: usize,
     pieces: Vec<Piece>,
     in_band: bool,
     part_relationships: Vec<Relationship>,
@@ -148,6 +149,7 @@ pub fn read_with(data: &[u8], limits: &ZipLimits) -> Result<Document> {
         blocks: Vec::new(),
         section_ends: Vec::new(),
         fields: Vec::new(),
+        hiding: 0,
         pieces: Vec::new(),
         in_band: false,
         part_relationships: Vec::new(),
@@ -386,6 +388,7 @@ impl<'a> Reader<'a> {
         }
         self.blocks = Vec::new();
         self.fields.clear();
+        self.hiding = 0;
         self.in_band = true;
         self.part_relationships = self.package.relationships(&target)?;
         let root = self.package.xml(&target)?;
@@ -616,9 +619,9 @@ impl<'a> Reader<'a> {
                         format: paragraph_run.clone(),
                     };
                     self.classify(&mut simple);
-                    self.fields.push(simple);
+                    self.push_field(simple);
                     self.inline(e, paragraph_run)?;
-                    self.fields.pop();
+                    self.pop_field();
                 }
                 _ => {}
             }
@@ -780,9 +783,18 @@ impl<'a> Reader<'a> {
     }
 
     fn suppressed(&self) -> bool {
-        self.fields
-            .iter()
-            .any(|f| !f.in_result || f.kind != RunField::None)
+        self.hiding > 0
+    }
+
+    fn push_field(&mut self, field: Field) {
+        self.hiding += usize::from(!field.in_result || field.kind != RunField::None);
+        self.fields.push(field);
+    }
+
+    fn pop_field(&mut self) -> Option<Field> {
+        let field = self.fields.pop()?;
+        self.hiding -= usize::from(!field.in_result || field.kind != RunField::None);
+        Some(field)
     }
 
     // ---- fields ----
@@ -791,7 +803,7 @@ impl<'a> Reader<'a> {
         match kind {
             Some("begin") => {
                 let outer = self.fields.is_empty();
-                self.fields.push(Field {
+                self.push_field(Field {
                     code: String::new(),
                     in_result: false,
                     classified: false,
@@ -801,14 +813,14 @@ impl<'a> Reader<'a> {
                 });
             }
             Some("separate") => {
-                if let Some(mut field) = self.fields.pop() {
+                if let Some(mut field) = self.pop_field() {
                     field.in_result = true;
                     self.classify(&mut field);
-                    self.fields.push(field);
+                    self.push_field(field);
                 }
             }
             Some("end") => {
-                if let Some(mut done) = self.fields.pop() {
+                if let Some(mut done) = self.pop_field() {
                     self.classify(&mut done);
                 }
             }

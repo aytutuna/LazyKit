@@ -1,5 +1,6 @@
 //! Run and paragraph properties as a document states them, the theme and the style sheet.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -36,6 +37,32 @@ pub struct RunProps {
 }
 
 impl RunProps {
+    /// Puts every property `other` states on top of this one.
+    pub fn over(&mut self, other: &RunProps) {
+        fn set<T: Clone>(to: &mut Option<T>, from: &Option<T>) {
+            if from.is_some() {
+                to.clone_from(from);
+            }
+        }
+        set(&mut self.family, &other.family);
+        set(&mut self.size, &other.size);
+        set(&mut self.bold, &other.bold);
+        set(&mut self.italic, &other.italic);
+        set(&mut self.underline, &other.underline);
+        set(&mut self.strike, &other.strike);
+        set(&mut self.caps, &other.caps);
+        set(&mut self.hidden, &other.hidden);
+        set(&mut self.cs_family, &other.cs_family);
+        set(&mut self.cs_size, &other.cs_size);
+        set(&mut self.cs_bold, &other.cs_bold);
+        set(&mut self.cs_italic, &other.cs_italic);
+        set(&mut self.rtl, &other.rtl);
+        set(&mut self.complex, &other.complex);
+        set(&mut self.color, &other.color);
+        set(&mut self.highlight, &other.highlight);
+        set(&mut self.vertical, &other.vertical);
+    }
+
     pub fn apply(&mut self, r_pr: Option<&Arc<Element>>, theme: &DocxTheme) {
         let Some(r_pr) = r_pr else { return };
         for e in r_pr.elements() {
@@ -306,6 +333,7 @@ pub struct DocxStyles {
     default_paragraph: Option<String>,
     default_character: Option<String>,
     default_table: Option<String>,
+    character_cache: RefCell<HashMap<Option<String>, RunProps>>,
 }
 
 impl DocxStyles {
@@ -401,9 +429,16 @@ impl DocxStyles {
         } else {
             id
         };
-        for s in self.chain(start, "character") {
-            run.apply(s.r_pr.as_ref(), theme);
-        }
+        let key = start.map(str::to_string);
+        let mut cache = self.character_cache.borrow_mut();
+        let overlay = cache.entry(key).or_insert_with(|| {
+            let mut overlay = RunProps::default();
+            for s in self.chain(start, "character") {
+                overlay.apply(s.r_pr.as_ref(), theme);
+            }
+            overlay
+        });
+        run.over(overlay);
     }
 
     /// The table style (or the default one) and the styles it is based on, farthest first.
