@@ -674,3 +674,22 @@ fn page_number_fields_in_the_footer_show_the_page_and_the_count() {
         assert!(text.contains(expected), "{text}");
     }
 }
+
+#[test]
+fn preferred_cell_widths_are_kept_within_a_sane_size() {
+    let cell = |w: &str| {
+        format!(
+            "<w:tc><w:tcPr><w:tcW w:w=\"{w}\" w:type=\"dxa\"/></w:tcPr><w:p><w:r><w:t>x</w:t></w:r></w:p></w:tc>"
+        )
+    };
+    let body = format!(
+        "<w:tbl><w:tr>{}{}</w:tr></w:tbl>",
+        cell("1e300"),
+        cell("1e300")
+    );
+    let document = read_docx(&docx(&body)).unwrap();
+    let Block::Table(t) = &document.sections[0].blocks[0] else {
+        panic!("no table");
+    };
+    assert_eq!(t.columns, vec![14400.0, 14400.0]);
+}

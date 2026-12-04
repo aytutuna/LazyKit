@@ -122,7 +122,7 @@ pub(crate) struct Reader<'a> {
 
     in_cell: bool,
     table_key: String,
-    table_layers: Vec<Arc<Element>>,
+    table_layers: Arc<Vec<Arc<Element>>>,
     table_cells: usize,
 }
 
@@ -159,7 +159,7 @@ pub fn read_with(data: &[u8], limits: &ZipLimits) -> Result<Document> {
         current: None,
         in_cell: false,
         table_key: String::new(),
-        table_layers: Vec::new(),
+        table_layers: Arc::new(Vec::new()),
         table_cells: 0,
     };
     reader.run_document()

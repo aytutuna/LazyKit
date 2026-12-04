@@ -1,5 +1,6 @@
 //! Tables: grid, spans, vertical merges, borders, shading, margins, and the table styles that supply them.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::styles::{DocxStyle, DocxTheme};
@@ -285,7 +286,8 @@ fn conditions(
     list
 }
 
-fn layers(chain: &[DocxStyle], conditions: &[&str]) -> Vec<Arc<Element>> {
+// Word keeps one tblStylePr per type in a style; a few are read so a hostile style sheet cannot multiply the work of every cell.
+fn layers(chain: &[DocxStyle], conditions: &[&str]) -> Arc<Vec<Arc<Element>>> {
     let mut layers: Vec<Arc<Element>> = chain.iter().map(|s| s.source.clone()).collect();
     for condition in conditions {
         for style in chain {
@@ -294,11 +296,12 @@ fn layers(chain: &[DocxStyle], conditions: &[&str]) -> Vec<Arc<Element>> {
                     .source
                     .named(W, "tblStylePr")
                     .filter(|e| e.attr_ns(W, "type") == Some(condition))
+                    .take(4)
                     .cloned(),
             );
         }
     }
-    layers
+    Arc::new(layers)
 }
 
 fn pick(table: &Edges, own: &Edges, side: usize, outer: bool) -> Candidate {
@@ -503,6 +506,7 @@ impl Reader<'_> {
         }
         let mut preferred: Vec<(usize, usize, f64)> = Vec::new();
 
+        let mut cached: HashMap<Vec<&str>, Arc<Vec<Arc<Element>>>> = HashMap::new();
         let mut out_rows: Vec<Row> = Vec::new();
         let mut row_cells: Vec<Vec<usize>> = Vec::new();
         let mut cells: Vec<Cell> = Vec::new();
@@ -530,14 +534,17 @@ impl Reader<'_> {
                     row_band,
                     column_band,
                 );
-                let layers = layers(&chain, &conds);
+                let layers = cached
+                    .entry(conds.clone())
+                    .or_insert_with(|| layers(&chain, &conds))
+                    .clone();
                 let format = CellFormat::new(&self.theme, &layers, tbl_pr.as_ref(), tc_pr);
                 if let Some(tc_w) = tc_pr.and_then(|p| p.child(W, "tcW"))
                     && matches!(tc_w.attr_ns(W, "type"), None | Some("dxa"))
                     && let Some(width) = number(tc_w.attr_ns(W, "w"))
                     && width > 0.0
                 {
-                    preferred.push((column, span, width / 20.0));
+                    preferred.push((column, span, (width / 20.0).min(14400.0)));
                 }
 
                 let merge = tc_pr.and_then(|p| p.child(W, "vMerge"));
@@ -679,7 +686,7 @@ impl Reader<'_> {
         &mut self,
         tc: &Arc<Element>,
         key: String,
-        layers: Vec<Arc<Element>>,
+        layers: Arc<Vec<Arc<Element>>>,
     ) -> Result<Vec<Paragraph>> {
         let saved = std::mem::take(&mut self.blocks);
         self.in_cell = true;
@@ -688,7 +695,7 @@ impl Reader<'_> {
         let result = self.blocks(tc);
         self.in_cell = false;
         self.table_key = String::new();
-        self.table_layers = Vec::new();
+        self.table_layers = Arc::new(Vec::new());
         let made = std::mem::replace(&mut self.blocks, saved);
         result?;
         Ok(made
