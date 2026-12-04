@@ -410,8 +410,6 @@ impl<'a> Reader<'a> {
         Ok(band)
     }
 
-    // ---- block level ----
-
     fn blocks(&mut self, container: &Arc<Element>) -> Result<()> {
         for e in container.elements() {
             if e.is(MC, "AlternateContent") {
@@ -574,8 +572,6 @@ impl<'a> Reader<'a> {
             text,
         });
     }
-
-    // ---- inline level ----
 
     fn inline(&mut self, parent: &Arc<Element>, paragraph_run: &RunProps) -> Result<()> {
         for e in parent.elements() {
@@ -797,8 +793,6 @@ impl<'a> Reader<'a> {
         Some(field)
     }
 
-    // ---- fields ----
-
     fn field_char(&mut self, kind: Option<&str>, props: &RunProps) {
         match kind {
             Some("begin") => {
@@ -852,8 +846,6 @@ impl<'a> Reader<'a> {
             self.skip("field");
         }
     }
-
-    // ---- text ----
 
     fn text(&mut self, props: &RunProps, text: &str) {
         if text.is_empty() || !self.visible(props) {

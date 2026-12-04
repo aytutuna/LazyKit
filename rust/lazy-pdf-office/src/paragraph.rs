@@ -480,7 +480,6 @@ fn bidi_text(atoms: &mut [Atom], paragraph: &Paragraph) -> BidiParagraph {
     BidiParagraph::new(&text, Some(i32::from(paragraph.right_to_left)))
 }
 
-#[allow(clippy::too_many_arguments)]
 fn finish(
     result: &mut ParagraphLines,
     mut line: Line,

@@ -82,7 +82,7 @@ fn allowed(kinds: &[Kind], i: usize, solid: Kind) -> bool {
         return true;
     }
     if before == Kind::Hyphen {
-        // C# precedence: (i >= 2 && kinds[i-2] is Letter or Digit or Ideo) && after != Digit
+        // A hyphen breaks only after a letter, digit or ideograph, and not before a digit.
         return i >= 2
             && matches!(kinds[i - 2], Kind::Letter | Kind::Digit | Kind::Ideo)
             && after != Kind::Digit;

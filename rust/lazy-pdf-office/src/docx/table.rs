@@ -301,8 +301,6 @@ fn layers(chain: &[DocxStyle], conditions: &[&str]) -> Vec<Arc<Element>> {
     layers
 }
 
-// ---- borders ----
-
 fn pick(table: &Edges, own: &Edges, side: usize, outer: bool) -> Candidate {
     let explicit = match side {
         0 => own.top,

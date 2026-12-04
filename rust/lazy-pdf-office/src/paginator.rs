@@ -543,7 +543,6 @@ pub(crate) fn emit_line(boxes: &mut Vec<PlacedBox>, line: &Line, origin_x: f64, 
     boxes.extend(over);
 }
 
-// ---- tables on pages ----
 //
 // Rows go on one group at a time (a group is rows joined by a vertical merge). A group that does not fit moves to a
 // fresh page; a single row whose lines do not fit is cut between lines. Header rows come back at the top of every
@@ -742,7 +741,6 @@ fn place_rows(page: &mut PageState, table: &TableLines, from: usize, to: usize, 
     parts.add_to(&mut page.boxes);
 }
 
-#[allow(clippy::too_many_arguments)]
 fn emit_row_piece(
     page: &mut PageState,
     row: &RowLines,
@@ -803,7 +801,6 @@ impl CellBoxes {
 
 // A piece of a cell: its fill, its lines from slot `from` up to `to`, then the borders of the sides it shows. The top
 // border belongs to the first piece of a row and the bottom one to the last.
-#[allow(clippy::too_many_arguments)]
 fn emit_cell(
     boxes: &mut CellBoxes,
     cell: &CellLines,
