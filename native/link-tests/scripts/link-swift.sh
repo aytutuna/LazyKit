@@ -10,12 +10,13 @@ rm -rf "$out"
 mkdir -p "$out"
 
 cd "$root/rust"
+target="${CARGO_TARGET_DIR:-$PWD/target}"
 cargo build --locked -p lazy-link-ffi --features dev-roots
-cargo run --locked -q -p uniffi-bindgen -- generate --library target/debug/liblazy_link_ffi.dylib --language swift --out-dir "$out/gen"
+cargo run --locked -q -p uniffi-bindgen -- generate --library "$target/debug"/liblazy_link_ffi.dylib --language swift --out-dir "$out/gen"
 
 swiftc -swift-version 5 -O \
   "$out/gen/lazy_link_ffi.swift" "$root/native/link-tests/apple/main.swift" \
   -Xcc -fmodule-map-file="$out/gen/lazy_link_ffiFFI.modulemap" -I "$out/gen" \
-  -L target/debug -llazy_link_ffi -Xlinker -rpath -Xlinker "$PWD/target/debug" \
+  -L "$target/debug" -llazy_link_ffi -Xlinker -rpath -Xlinker "$target/debug" \
   -o "$out/check"
 "$out/check"

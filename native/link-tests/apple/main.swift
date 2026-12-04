@@ -16,6 +16,13 @@ let accountBase = base.replacingOccurrences(of: "/relay/", with: "/account/")
 let sink = env["MAIL_SINK"] ?? "http://127.0.0.1:8790"
 let password = "correct horse battery"
 
+// The Mac that runs CI is reached over SSH, where the keychain cannot be changed, so the authority is handed over here
+if let ca = env["RELAY_CA"] {
+    let pem = try String(contentsOfFile: ca, encoding: .utf8)
+    let body = pem.split(separator: "\n").filter { !$0.hasPrefix("-----") }.joined()
+    trustDevelopmentRoot(der: Data(base64Encoded: body)!)
+}
+
 func newId() -> String { (0..<16).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined() }
 func newRoom() -> String { newId() + newId() }
 func who(_ device: String) -> Login { Login(app: "lazysend", device: device, label: nil) }
