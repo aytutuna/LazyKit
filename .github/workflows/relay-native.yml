@@ -1,10 +1,10 @@
 name: relay-native
 
-# The account and relay clients, TLS in Rust included, called from C# on Windows, Swift on macOS and Kotlin on an Android
-# emulator, each against the relay under wrangler dev with its mail sink. The relay's certificate comes from a
-# development authority: Windows and macOS trust it in their system stores, since the client asks the system there;
-# on Android, which checks against bundled roots, the test adds it by hand (trustDevelopmentRoot). The build environment
-# aws-lc needs is rust/scripts/build-env.sh.
+# The account and relay clients, TLS in Rust included, called from C# on Windows and Kotlin on an Android emulator, each
+# against the relay under wrangler dev with its mail sink (the Swift run is a Mac job, scripts/mac_ci.sh mac). The relay's
+# certificate comes from a development authority: Windows trusts it in its system store, since the client asks the system
+# there; on Android, which checks against bundled roots, the test adds it by hand (trustDevelopmentRoot), as the Swift test
+# does. The build environment aws-lc needs is rust/scripts/build-env.sh.
 on:
   push:
     branches: [main, 'ci/**']
@@ -59,33 +59,6 @@ jobs:
         env:
           RELAY_URL: https://localhost:8788/relay/v1
         run: bash native/link-tests/scripts/link-cs.sh
-
-  apple:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Build environment
-        shell: bash
-        run: bash "$GITHUB_WORKSPACE/rust/scripts/build-env.sh" >> "$GITHUB_ENV"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: relay/package-lock.json
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          workspaces: rust
-          key: relay-native
-      - run: npm ci
-        working-directory: relay
-      - name: Start the relay with TLS
-        run: bash relay/scripts/dev-tls.sh 8788
-      - name: Trust the development authority
-        run: sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain relay/.dev-tls/ca.pem
-      - name: Swift relay client tests
-        env:
-          RELAY_URL: https://localhost:8788/relay/v1
-        run: bash native/link-tests/scripts/link-swift.sh
 
   android:
     runs-on: ubuntu-latest

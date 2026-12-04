@@ -85,42 +85,6 @@ jobs:
         shell: bash
         run: ls -l target/${{ matrix.target }}/release/lazy_link_ffi.dll | awk '{print "${{ matrix.target }} dll", $5}' | tee -a "$GITHUB_STEP_SUMMARY"
 
-  apple:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Build environment
-        shell: bash
-        run: bash "$GITHUB_WORKSPACE/rust/scripts/build-env.sh" >> "$GITHUB_ENV"
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          workspaces: rust
-      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin x86_64-apple-darwin
-      - run: cargo test --locked --workspace
-      - name: Static libraries
-        run: |
-          for target in aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin x86_64-apple-darwin; do
-            cargo build --locked --release -p lazy-link-ffi --target $target
-          done
-      - name: XCFramework
-        run: |
-          mkdir -p out/macos out/headers
-          lipo -create target/aarch64-apple-darwin/release/liblazy_link_ffi.a target/x86_64-apple-darwin/release/liblazy_link_ffi.a -output out/macos/liblazy_link_ffi.a
-          cargo run --locked -q -p uniffi-bindgen -- generate --library target/aarch64-apple-darwin/release/liblazy_link_ffi.dylib --language swift --out-dir out/gen
-          cp out/gen/lazy_link_ffiFFI.h out/headers/
-          cp out/gen/lazy_link_ffiFFI.modulemap out/headers/module.modulemap
-          xcodebuild -create-xcframework \
-            -library out/macos/liblazy_link_ffi.a -headers out/headers \
-            -library target/aarch64-apple-ios/release/liblazy_link_ffi.a -headers out/headers \
-            -library target/aarch64-apple-ios-sim/release/liblazy_link_ffi.a -headers out/headers \
-            -output out/LazyLinkFfi.xcframework
-      - name: Size
-        run: |
-          {
-            ls -l out/macos/liblazy_link_ffi.a target/aarch64-apple-ios/release/liblazy_link_ffi.a target/aarch64-apple-ios-sim/release/liblazy_link_ffi.a | awk '{print $9, $5}'
-            du -sk out/LazyLinkFfi.xcframework | awk '{print "xcframework", $1 " KB"}'
-          } | tee -a "$GITHUB_STEP_SUMMARY"
-
   android:
     runs-on: ubuntu-latest
     steps:
@@ -187,7 +151,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     env:
       LAZY_SCAN_REQUIRE_MODEL: 1
@@ -285,56 +249,3 @@ jobs:
           arch: x86_64
           working-directory: rust
           script: cargo ndk -t x86_64 -P 26 test --locked --release -p lazy-scan --features ort --config "target.x86_64-linux-android.runner=['bash','${{ github.workspace }}/rust/scripts/run-android.sh']" -- --nocapture
-
-  scan-ios:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Build environment
-        shell: bash
-        run: bash "$GITHUB_WORKSPACE/rust/scripts/build-env.sh" >> "$GITHUB_ENV"
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          workspaces: rust
-          key: scan-ios
-      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
-      - uses: actions/cache@v4
-        with:
-          path: rust/lazy-scan-model/models
-          key: scan-models-ios-${{ hashFiles('rust/lazy-scan-model/scripts/fetch.sh', 'tools/patch_einsum.py') }}
-      - run: bash lazy-scan-model/scripts/fetch.sh lazy-scan-model/models models
-      - run: bash lazy-scan-model/scripts/fetch.sh lazy-scan-model/models ios
-      - name: Lint the linked backend
-        run: |
-          export ORT_IOS_XCFWK_LOCATION="$PWD/lazy-scan-model/models/ios/onnxruntime.xcframework"
-          cargo clippy --locked -p lazy-scan -p lazy-scan-model --all-targets --features ort-linked --target aarch64-apple-ios -- -D warnings
-      - name: Lint and build the binding linked for iPhone
-        run: |
-          export ORT_IOS_XCFWK_LOCATION="$PWD/lazy-scan-model/models/ios/onnxruntime.xcframework"
-          for target in aarch64-apple-ios aarch64-apple-ios-sim; do
-            cargo clippy --locked -p lazy-scan-ffi --no-default-features --features ort-linked --target $target -- -D warnings
-            cargo build --locked --release -p lazy-scan-ffi --no-default-features --features ort-linked --target $target
-            ls -l target/$target/release/liblazy_scan_ffi.a | awk '{print "'$target'", $5}' | tee -a "$GITHUB_STEP_SUMMARY"
-            # the apps link the link core and the scanner as one static library
-            cargo build --locked --release -p lazy-apple-ffi --no-default-features --features ort-linked --target $target
-            ls -l target/$target/release/liblazy_apple_ffi.a | awk '{print "'$target'", $5}' | tee -a "$GITHUB_STEP_SUMMARY"
-          done
-      - name: Build the tests linked with the ONNX Runtime xcframework
-        run: |
-          export ORT_IOS_XCFWK_LOCATION="$PWD/lazy-scan-model/models/ios/onnxruntime.xcframework"
-          # Rust links with -nodefaultlibs, and the runtime's @available and stack probe helpers come from clang's library
-          runtime="$(xcrun clang --print-resource-dir)/lib/darwin"
-          test -f "$runtime/libclang_rt.ios.a" -a -f "$runtime/libclang_rt.iossim.a"
-          export CARGO_TARGET_AARCH64_APPLE_IOS_RUSTFLAGS="-C link-arg=$runtime/libclang_rt.ios.a"
-          export CARGO_TARGET_AARCH64_APPLE_IOS_SIM_RUSTFLAGS="-C link-arg=$runtime/libclang_rt.iossim.a"
-          cargo test --locked --no-run --release -p lazy-scan --features ort-linked --target aarch64-apple-ios
-          cargo test --locked --no-run --release -p lazy-scan --features ort-linked --target aarch64-apple-ios-sim --test fixtures --message-format=json | jq -r 'select(.executable != null) | .executable' > target/ios-sim-tests.txt
-      - name: Run the linked tests in a simulator
-        run: |
-          udid="$(xcrun simctl list devices available | grep -m1 iPhone | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}')"
-          xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid" -b
-          export SIMCTL_CHILD_LAZYKIT_ROOT="$GITHUB_WORKSPACE"
-          export SIMCTL_CHILD_LAZY_SCAN_MODELS="$PWD/lazy-scan-model/models"
-          export SIMCTL_CHILD_LAZY_SCAN_REQUIRE_MODEL=1
-          xcrun simctl spawn "$udid" "$(cat target/ios-sim-tests.txt)" --nocapture

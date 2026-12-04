@@ -43,23 +43,6 @@ jobs:
       - run: rustup target add ${{ matrix.target }}
       - run: cargo build --locked -p lazy-link --features relay --target ${{ matrix.target }}
 
-  apple:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Build environment
-        shell: bash
-        run: bash "$GITHUB_WORKSPACE/rust/scripts/build-env.sh" >> "$GITHUB_ENV"
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          workspaces: rust
-          key: relay
-      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin
-      - run: |
-          for target in aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin; do
-            cargo build --locked -p lazy-link --features relay --target $target
-          done
-
   android:
     runs-on: ubuntu-latest
     steps:
