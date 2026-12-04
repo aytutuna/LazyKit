@@ -239,7 +239,11 @@ fn dedup_ignoring_case(names: &mut Vec<String>) {
 
 // The font file's glyphs for the texts, and the pieces of the Type0 font made from them; none for a file that is no
 // font this layer can embed.
-fn try_font(file: &FontFile, texts: &[String], check_scripts: bool) -> Option<(EmbeddedFont, LineShaper)> {
+fn try_font(
+    file: &FontFile,
+    texts: &[String],
+    check_scripts: bool,
+) -> Option<(EmbeddedFont, LineShaper)> {
     let measure = TrueTypeFont::parse(&file.data, file.collection_index)?;
     let lines = match if file.trusted {
         HarfShaper::trusted(&file.data, file.collection_index)
