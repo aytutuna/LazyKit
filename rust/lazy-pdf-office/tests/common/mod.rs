@@ -385,8 +385,8 @@ pub fn read_layout_cases(input: &str) -> Vec<(String, Document)> {
     cases
 }
 
-/// What the layout put on its pages, as text; the content streams (lines starting with "| ") are separate.
-pub fn dump_layout(layout: &Layout) -> String {
+/// What the layout put on its pages, as text, each page followed by its content stream as lines starting with "| ".
+pub fn dump_layout(layout: &Layout, contents: &[Vec<u8>]) -> String {
     let mut out = String::new();
     for (i, page) in layout.pages.iter().enumerate() {
         out.push_str(&format!("page {} {} {}\n", i + 1, num(page.width), num(page.height)));
@@ -429,6 +429,10 @@ pub fn dump_layout(layout: &Layout) -> String {
                 )),
             }
         }
+        let stream: String = contents[i].iter().map(|&b| b as char).collect();
+        for line in stream.trim_end_matches('\n').split('\n') {
+            out.push_str(&format!("| {line}\n"));
+        }
     }
     for s in &layout.skipped {
         out.push_str(&format!("skipped {} {}\n", s.kind, s.count));
@@ -438,16 +442,6 @@ pub fn dump_layout(layout: &Layout) -> String {
         out.push_str(&format!("missing {}\n", list.join(" ")));
     }
     out
-}
-
-/// The expected output with its content-stream lines taken out, split by case.
-pub fn without_streams(expected: &str) -> String {
-    expected
-        .lines()
-        .filter(|l| !l.starts_with("| "))
-        .collect::<Vec<_>>()
-        .join("\n")
-        + "\n"
 }
 
 /// Every family is the script font; each family gets a copy of its own, so that the layout keeps the names apart.

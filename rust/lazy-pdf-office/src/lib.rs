@@ -10,6 +10,7 @@ pub mod model;
 mod opc;
 mod paginator;
 mod paragraph;
+pub mod pdf;
 mod script_runs;
 mod table;
 mod xml;

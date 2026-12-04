@@ -14,9 +14,11 @@ fn run_with(fonts: &lazy_pdf_office::OfficeFontSource, input: &str, output: &str
     for (name, document) in read_layout_cases(&golden(input)) {
         out.push_str(&format!("> {name}\n"));
         let laid = layout(&document, fonts, work_budget(0)).unwrap_or_else(|e| panic!("{name}: {e}"));
-        out.push_str(&dump_layout(&laid));
+        let mut contents = Vec::new();
+        lazy_pdf_office::pdf::create(&laid, fonts, Some(&mut contents)).unwrap_or_else(|e| panic!("{name}: {e}"));
+        out.push_str(&dump_layout(&laid, &contents));
     }
-    assert_lines(&without_streams(&golden(output)), &out);
+    assert_lines(&golden(output), &out);
 }
 
 #[test]

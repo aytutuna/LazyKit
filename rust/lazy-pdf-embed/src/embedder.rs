@@ -66,6 +66,7 @@ const ARABIC_FAMILIES: [&str; 6] = [
 /// the text it is to draw.
 pub struct Embedder<'a> {
     source: Option<&'a dyn FontSource>,
+    check_scripts: bool,
 }
 
 /// A font chosen and built but not yet in a document, so that a caller can find out whether text can be drawn before
@@ -109,8 +110,18 @@ impl Prepared {
 }
 
 impl<'a> Embedder<'a> {
+    /// Draws text a font lacks the shaping tables for with what the font has (its missing-glyph box for letters it has
+    /// none of) instead of refusing the font. For callers that lay out with the same fonts and report what is missing.
+    pub fn without_script_check(mut self) -> Embedder<'a> {
+        self.check_scripts = false;
+        self
+    }
+
     pub fn new(source: Option<&'a dyn FontSource>) -> Embedder<'a> {
-        Embedder { source }
+        Embedder {
+            source,
+            check_scripts: true,
+        }
     }
 
     /// A font that can draw `texts`, or none when none can: no file from the source, a file that cannot be embedded,
@@ -181,7 +192,7 @@ impl<'a> Embedder<'a> {
             let Some(file) = source.find(name, style) else {
                 continue;
             };
-            let Some(found) = try_font(&file, texts) else {
+            let Some(found) = try_font(&file, texts, self.check_scripts) else {
                 continue;
             };
             let better = best
@@ -228,7 +239,7 @@ fn dedup_ignoring_case(names: &mut Vec<String>) {
 
 // The font file's glyphs for the texts, and the pieces of the Type0 font made from them; none for a file that is no
 // font this layer can embed.
-fn try_font(file: &FontFile, texts: &[String]) -> Option<(EmbeddedFont, LineShaper)> {
+fn try_font(file: &FontFile, texts: &[String], check_scripts: bool) -> Option<(EmbeddedFont, LineShaper)> {
     let measure = TrueTypeFont::parse(&file.data, file.collection_index)?;
     let lines = match if file.trusted {
         HarfShaper::trusted(&file.data, file.collection_index)
@@ -239,7 +250,7 @@ fn try_font(file: &FontFile, texts: &[String]) -> Option<(EmbeddedFont, LineShap
         None => LineShaper::new(measure),
     };
     // A font without the tables its script needs would draw broken letters.
-    if !texts.iter().all(|t| lines.supports(t)) {
+    if check_scripts && !texts.iter().all(|t| lines.supports(t)) {
         return None;
     }
     let measure = lines.font();
