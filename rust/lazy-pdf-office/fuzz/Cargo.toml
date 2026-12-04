@@ -1,0 +1,37 @@
+[package]
+name = "lazy-pdf-office-fuzz"
+version = "0.0.0"
+edition = "2024"
+license-file = "../../../LICENSE"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+
+[dependencies.lazy-pdf-office]
+path = ".."
+
+[dependencies.lazy-pdf-embed]
+path = "../../lazy-pdf-embed"
+
+[dependencies.lazy-office-zip]
+path = "../../lazy-office-zip"
+
+[[bin]]
+name = "package"
+path = "fuzz_targets/package.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "body"
+path = "fuzz_targets/body.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
