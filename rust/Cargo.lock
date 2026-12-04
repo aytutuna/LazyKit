@@ -1496,6 +1496,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "lazy-pdf-office"
+version = "0.1.0"
+dependencies = [
+ "lazy-office-zip",
+ "lazy-pdf-embed",
+ "lazy-pdf-filters",
+ "lazy-pdf-fonts",
+ "lazy-pdf-syntax",
+ "lazy-pdf-text",
+]
+
+[[package]]
 name = "lazy-pdf-optimize"
 version = "0.1.0"
 dependencies = [
