@@ -63,6 +63,12 @@ fn clamp(v: f64) -> i32 {
     v.clamp(0.0, MAX_VALUE as f64) as i32
 }
 
+// A label never shows more than MAX_LABEL characters, so what a level's text or names add past a short bound is never
+// read; keeping only that much stops a huge value from being copied for every list paragraph.
+fn bounded(s: &str, chars: usize) -> String {
+    s.chars().take(chars).collect()
+}
+
 fn val<'a>(l: &'a Element, name: &str) -> Option<&'a str> {
     l.child(W, name).and_then(|c| c.attr_ns(W, "val"))
 }
@@ -73,13 +79,13 @@ fn read_level(l: &Element) -> Option<(usize, Level)> {
         return None;
     }
     let level = Level {
-        format: val(l, "numFmt").unwrap_or("decimal").to_string(),
-        text: val(l, "lvlText").unwrap_or("").to_string(),
+        format: bounded(val(l, "numFmt").unwrap_or("decimal"), 32),
+        text: bounded(val(l, "lvlText").unwrap_or(""), 1024),
         start: number(val(l, "start")).map_or(1, clamp),
         restart: number(val(l, "lvlRestart")).map(clamp),
         legal: l.child(W, "isLgl").is_some_and(|e| on(e)),
-        suffix: val(l, "suff").unwrap_or("tab").to_string(),
-        style: val(l, "pStyle").map(str::to_string),
+        suffix: bounded(val(l, "suff").unwrap_or("tab"), 32),
+        style: val(l, "pStyle").map(|s| bounded(s, 256)),
         p_pr: l.child(W, "pPr").cloned(),
         r_pr: l.child(W, "rPr").cloned(),
     };

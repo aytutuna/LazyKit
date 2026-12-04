@@ -64,13 +64,15 @@ pub fn create(
     let embedder = Embedder::new(Some(fonts)).without_script_check();
 
     let mut texts: Vec<(FontKey, Vec<String>)> = Vec::new();
+    let mut slot: HashMap<FontKey, usize> = HashMap::new();
     for page in &layout.pages {
         for b in &page.boxes {
             if let PlacedBox::Text(t) = b {
                 let key = (t.family.clone(), style_of(t));
-                let at = match texts.iter().position(|(k, _)| *k == key) {
-                    Some(at) => at,
+                let at = match slot.get(&key) {
+                    Some(&at) => at,
                     None => {
+                        slot.insert(key.clone(), texts.len());
                         texts.push((key, Vec::new()));
                         texts.len() - 1
                     }

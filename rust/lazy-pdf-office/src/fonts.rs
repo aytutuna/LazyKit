@@ -87,7 +87,7 @@ impl OfficeFontSource {
     // Names the bundled source does not know all end up at the default; handing back the same file keeps a document
     // with thousands of made-up names from reading and parsing the default font once per name.
     fn find_bundled(&self, family: &str, style: FontStyles) -> Option<Arc<FontFile>> {
-        let key = (family.to_string(), style);
+        let key = (fold(family), style);
         if let Some(known) = self.loaded.lock().ok()?.get(&key) {
             return known.clone();
         }
@@ -190,7 +190,7 @@ impl<'a> LayoutFonts<'a> {
     }
 
     pub fn find(&self, family: &str, style: FontStyles) -> Option<Rc<FontFace>> {
-        let key = (family.to_string(), style);
+        let key = (fold(family), style);
         if let Some(known) = self.faces.borrow().get(&key) {
             return known.clone();
         }
