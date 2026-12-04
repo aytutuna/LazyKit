@@ -33,7 +33,7 @@ pub use embedder::{Embedder, Prepared};
 pub use line::{BaseLevel, LineGlyph, LineShaper, ShapedGlyph, ShapedLine, cmap_shape};
 pub use scripts::{
     has_arabic, has_hebrew, is_arabic, is_bidi_control, is_complex, is_hebrew, is_invisible,
-    needs_bidi, needs_joining, needs_shaping,
+    needs_bidi, needs_bidi_cp, needs_joining, needs_shaping,
 };
 pub use shaper::{HarfShaper, Shaper};
 pub use show::{show, show_run};

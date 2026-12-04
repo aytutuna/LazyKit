@@ -3,8 +3,33 @@
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
 mod error;
+mod fonts;
+pub mod linebreak;
+pub mod model;
 mod opc;
+mod paginator;
+mod paragraph;
+mod table;
 mod xml;
 mod zip;
 
 pub use error::{Error, Problem, Result};
+pub use fonts::{DEFAULT_FAMILY, OfficeFontSource};
+pub use paginator::MAX_PAGES;
+
+use fonts::LayoutFonts;
+
+/// The work a document of `input_len` bytes may cost the layout, in characters and lines. Text packs to well under
+/// four characters a byte in a real file; a hostile one that claims more is refused instead of laid out.
+pub fn work_budget(input_len: usize) -> u64 {
+    (1_000_000 + 4 * input_len as u64).min(64 << 20)
+}
+
+/// Sets a document on pages. `budget` is the work it may cost (see `work_budget`).
+pub fn layout(
+    document: &model::Document,
+    fonts: &OfficeFontSource,
+    budget: u64,
+) -> Result<model::Layout> {
+    paginator::paginate(document, &LayoutFonts::new(fonts, budget))
+}
