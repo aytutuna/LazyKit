@@ -2,6 +2,7 @@
 //! them on pages and writes the pages as a PDF with embedded subset fonts.
 //! Copyright (c) 2026 Alazy Inc. All rights reserved.
 
+pub mod docx;
 mod error;
 mod fonts;
 pub mod linebreak;
@@ -9,10 +10,12 @@ pub mod model;
 mod opc;
 mod paginator;
 mod paragraph;
+mod script_runs;
 mod table;
 mod xml;
 mod zip;
 
+pub use docx::{read as read_docx, read_with as read_docx_with};
 pub use error::{Error, Problem, Result};
 pub use fonts::{DEFAULT_FAMILY, OfficeFontSource};
 pub use paginator::MAX_PAGES;
